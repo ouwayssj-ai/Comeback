@@ -53,5 +53,5 @@ jobs:
               raise SystemExit(1)
           account = accounts[0]["id"]
           read(f"/accounts/{account}/workers/scripts", "Workers")
-          read(f"/accounts/{account}/d1/database", "D1")
+          read(f"/accounts/{account}/workers/durable_objects/namespaces", "Durable Objects")
           PY
