@@ -1,0 +1,51 @@
+name: Whop connection check
+on:
+  push:
+    paths:
+      - '.github/workflows/whop-check.yml'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      WHOP_CHECKOUT_API_KEY: ${{ secrets.WHOP_CHECKOUT_API_KEY }}
+      WHOP_PRODUCTS_API_KEY: ${{ secrets.WHOP_PRODUCTS_API_KEY }}
+    steps:
+      - name: Verify configured keys without payment or secret disclosure
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request, urllib.error
+          account="biz_qv7kuIQzGpCaXk"
+          product="prod_IsUEYOMNnpqjD"
+          plan="plan_SNCZuXgIiC8l6"
+          def get(key, path, label):
+              secret=os.environ.get(key,"")
+              if not secret:
+                  print(label+": secret missing")
+                  return False, None
+              req=urllib.request.Request("https://api.whop.com/api/v1"+path, headers={"Authorization":"Bearer "+secret,"Api-Version-Date":"2026-12-16-2"})
+              try:
+                  with urllib.request.urlopen(req,timeout=12) as res:
+                      data=json.load(res)
+                      print(label+": HTTP "+str(res.status))
+                      return True,data
+              except urllib.error.HTTPError as err:
+                  print(label+": HTTP "+str(err.code))
+                  return False,None
+              except Exception:
+                  print(label+": connection error")
+                  return False,None
+          checkout="WHOP_CHECKOUT_API_KEY"
+          products="WHOP_PRODUCTS_API_KEY"
+          a,_=get(checkout,"/checkout_configurations?account_id="+account+"&first=1","Checkout key / checkout read")
+          b,p=get(products,"/products/"+product,"Products key / hidden product read")
+          c,v=get(products,"/variants/"+plan,"Products key / founder plan read")
+          d,_=get(checkout,"/memberships?account_id="+account+"&first=1","Checkout key / membership list")
+          e,_=get(products,"/memberships?account_id="+account+"&first=1","Products key / membership list")
+          print("Expected product confirmed: "+str(b and isinstance(p,dict) and p.get("id")==product))
+          print("Expected plan confirmed: "+str(c and isinstance(v,dict) and v.get("id")==plan))
+          if not (a and b and c and (d or e)):
+              raise SystemExit(1)
+          PY
