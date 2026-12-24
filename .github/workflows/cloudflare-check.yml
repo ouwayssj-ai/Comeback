@@ -34,4 +34,24 @@ jobs:
               print("::error::Cloudflare token not active")
               raise SystemExit(1)
           print("Cloudflare token verified and active.")
+          def read(path, label):
+              req = urllib.request.Request("https://api.cloudflare.com/client/v4" + path, headers={"Authorization": "Bearer " + token})
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as response:
+                      result = json.load(response)
+              except urllib.error.HTTPError as error:
+                  print(f"::error::{label}: HTTP {error.code}")
+                  raise SystemExit(1)
+              if not result.get("success"):
+                  print(f"::error::{label}: API refused access")
+                  raise SystemExit(1)
+              print(f"{label}: accessible")
+              return result["result"]
+          accounts = read("/accounts?per_page=50", "Cloudflare account")
+          if len(accounts) != 1:
+              print("::error::One account must be selected before testing resources")
+              raise SystemExit(1)
+          account = accounts[0]["id"]
+          read(f"/accounts/{account}/workers/scripts", "Workers")
+          read(f"/accounts/{account}/d1/database", "D1")
           PY
