@@ -155,6 +155,14 @@ jobs:
           if(!z.success||z.result.length!==1)throw Error('Zone non accessible');
           const zone=z.result[0];
           console.log('CB-FINAL zone',zone.status,'plan',zone.plan?.name);
+          if(zone.status==='pending'){
+            const names=await resolveNs(host).catch(()=>[]);
+            if(names.sort().join(',')==='mitchell.ns.cloudflare.com,wanda.ns.cloudflare.com'){
+              const ar=await fetch('https://api.cloudflare.com/client/v4/zones/'+zone.id+'/activation_check',{method:'PUT',headers});
+              const aj=await ar.json();
+              console.log('CB-FINAL activation-check',ar.status,aj.success,(aj.errors||[]).map(x=>x.code).join(','));
+            }
+          }
           const d=await api('accounts/'+zone.account.id+'/workers/domains');
           console.log('CB-FINAL binding',d.success,!!d.result?.find?.(x=>x.hostname===host&&x.service==='comeback-prive-25'));
           const sec=await api('zones/'+zone.id+'/dnssec');
