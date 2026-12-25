@@ -178,19 +178,18 @@ export class Comeback extends DurableObject{
    return J(updated)
   }
   if(op==='unsubscribe'){this.run('DELETE FROM devices WHERE uid=?',a.uid);return J({ok:true})}
-  if(op==='push-test'){
-   this.rate('push'+a.uid,8,HOUR)
+  if(op==='push-test'||op==='subscribe'){
+   const test=op==='push-test'
+   this.rate((test?'push-test-v2:':'push-subscribe-v2:')+a.uid,test?10:4,60000)
    const sub=parse(subscription,b.sub)
    let status=0
-   try{status=await push(this.get('vapid'),sub,url.origin,'Test réussi. Ta prochaine victoire commence maintenant.','test-'+t)}catch{}
-   if(status<200||status>299)fail(502,'Le service de notification n’a pas accepté le test. Vérifie les autorisations de ton téléphone et réessaie.')
-   return J({ok:true,acceptedAt:new Date().toISOString()})
-  }
-  if(op==='subscribe'){
-   this.rate('push'+a.uid,8,HOUR)
-   const sub=parse(subscription,b.sub)
-   const status=await push(this.get('vapid'),sub,url.origin,'Tu es prêt. Tes rappels COMEBACK sont activés.','test')
-   if(status<200||status>299)fail(502,'Le service de notification a refusé le test. Réessaie sur ton téléphone.')
+   try{status=await push(this.get('vapid'),sub,url.origin,test?'Test réussi. Ta prochaine victoire commence maintenant.':'Tu es prêt. Tes rappels COMEBACK sont activés.',test?'test-'+t:'activation-'+t)}catch{}
+   if(status<200||status>299){
+    const expired=[404,410].includes(status)
+    const message=expired?'L’abonnement push de cet appareil a expiré.':status===429?'Le service push demande une courte pause. Réessaie dans une minute.':status===0?'Le serveur n’a pas pu communiquer avec le service push. Réessaie.':'Le service push a refusé la notification (code '+status+').'
+    return Response.json({error:message,code:expired?'PUSH_EXPIRED':'PUSH_FAILED',providerStatus:status},{status:expired?409:502})
+   }
+   if(test)return J({ok:true,acceptedAt:new Date().toISOString()})
    this.run('INSERT OR REPLACE INTO devices VALUES(?,?,?,?,?)',a.uid,sub.endpoint,JSON.stringify(sub),url.origin,'Test transmis')
    await this.schedule()
    return J({ok:true})
