@@ -142,6 +142,31 @@ jobs:
             console.log('CB-TOKEN token-admin',d.result.policies.some(p=>p.effect==='allow'&&p.permission_groups.some(g=>/API Tokens (Write|Edit)/i.test(g.name||''))))
           }
           JS
+      - name: Vérifier la délégation et le domaine HTTPS
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[verification-finale]') }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          import {resolveNs,resolve4,resolveAny} from 'node:dns/promises';
+          const host='comebackappio.com',headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN};
+          const api=async p=>{const r=await fetch('https://api.cloudflare.com/client/v4/'+p,{headers});const j=await r.json();return {status:r.status,success:j.success,result:j.result}};
+          const z=await api('zones?name='+host);
+          if(!z.success||z.result.length!==1)throw Error('Zone non accessible');
+          const zone=z.result[0];
+          console.log('CB-FINAL zone',zone.status,'plan',zone.plan?.name);
+          const d=await api('accounts/'+zone.account.id+'/workers/domains');
+          console.log('CB-FINAL binding',d.success,!!d.result?.find?.(x=>x.hostname===host&&x.service==='comeback-prive-25'));
+          const sec=await api('zones/'+zone.id+'/dnssec');
+          console.log('CB-FINAL dnssec',sec.status,sec.success,sec.result?.status||'unknown');
+          try{console.log('CB-FINAL NS',(await resolveNs(host)).sort().join(' '));console.log('CB-FINAL IPv4',(await resolve4(host)).join(' '))}catch(e){console.log('CB-FINAL public DNS pending',e.code)}
+          for(const path of ['/','/app.js','/api/me','/api/checkout']){
+            try{
+              const response=await fetch('https://'+host+path,{redirect:'manual',signal:AbortSignal.timeout(8000)});
+              console.log('CB-FINAL HTTPS',path,response.status,response.headers.get('cache-control')?.includes('no-store')||false,path==='/'?(await response.text()).includes('Accès privé'):true)
+            }catch(e){console.log('CB-FINAL HTTPS pending',path,e.cause?.code||e.name)}
+          }
+          JS
       - run: npm ci --no-fund --no-audit
         if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[lecture-domaine]') }}
       - name: Créer l’adresse si elle est libre et contrôler les deux accès
