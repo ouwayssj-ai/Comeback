@@ -28,7 +28,7 @@ try{
 }finally{fs.rmSync(dir,{recursive:true,force:true})}
 for(let n=0;n<10;n++){
  try{
-   for(const p of ['/','/index.html','/hero.webp','/dawn.webp','/mark.svg','/app.js','/api/me','/api/checkout','/app.webmanifest']){
+   for(const p of ['/','/index.html','/hero.webp','/dawn.webp','/climb-ridge.webp','/mark.svg','/app.js','/api/me','/api/checkout','/app.webmanifest']){
     const r=await fetch(origin+p,{redirect:'manual'})
     if(r.status!==401||!r.headers.get('cache-control')?.includes('no-store')) throw Error('Verrou non vérifié '+p+' '+r.status)
    }

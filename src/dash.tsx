@@ -35,13 +35,15 @@ function Today(){
 export function TaskList({date}:any){
  const {s,d,open,entry}=ui(),e=s.log[date]||blank,ls=tasks(s,date),future=date>d
  const done=e.done||[],n=ls.filter(t=>done.includes(t.id)).length
+ const [saving,setSaving]=useState(''),lock=useRef(false)
+ const toggle=async(t)=>{if(lock.current)return;lock.current=true;setSaving(t.id);try{await entry(date,{done:done.includes(t.id)?done.filter(k=>k!==t.id):[...done,t.id]})}catch{}finally{lock.current=false;setSaving('')}}
  const reduce=()=>entry(date,{short:!e.short,base:undefined})
  const next=Array.from({length:7},(_,i)=>add(date,i+1)).find(k=>s.p.days.includes(wd(k)))
  return <div className="stack">
  {!ls.length?<div className="rest"><Sun size={32}/><h4>{date<s.p.start?'Avant ton départ':'Journée de repos'}</h4><p>{date<s.p.start?'Ton parcours commence le '+nice(s.p.start)+'.':'Prochain rendez-vous le '+nice(next)+'. Prends du temps pour toi.'}</p></div>:
  <><div className="row"><small>{n} / {ls.length} terminées</small>{!future&&!n&&ls.some(t=>['sport','business'].includes(t.id))&&<button className="link" onClick={reduce}>{e.short?'Plan complet':'Peu de temps ?'}</button>}</div>
  <div>{ls.map(t=><div key={t.id} className={'task '+(done.includes(t.id)?'done':'')}>
- <button aria-pressed={done.includes(t.id)} disabled={future} aria-label={'Valider '+t.title} className="tick" onClick={()=>entry(date,{done:done.includes(t.id)?done.filter(k=>k!==t.id):[...done,t.id]})}>{done.includes(t.id)&&<Check size={19}/>}</button>
+ <button aria-pressed={done.includes(t.id)} disabled={future||!!saving} aria-busy={saving===t.id} aria-label={'Valider '+t.title} className="tick" onClick={()=>toggle(t)}>{done.includes(t.id)&&<Check size={19}/>}</button>
  <button className="grow textleft" onClick={()=>open('session',{task:t,date})}><strong>{t.title}</strong><small>{modes[t.id]||'Perso'} · {t.minutes} min · +20 XP</small></button>
  {t.id!=='business'&&t.id!=='sport'&&<IconBtn title="Modifier la mission" onClick={()=>open('custom',{date,t})}><PenLine size={17}/></IconBtn>}
  <IconBtn title={'Ouvrir '+t.title} onClick={()=>open('session',{task:t,date})}>{done.includes(t.id)||future?<ChevronRight size={20}/>:<Play size={18}/>}</IconBtn></div>)}</div>
@@ -52,7 +54,7 @@ export function TaskList({date}:any){
 export function Session({data}:any){
  const {entry,s,d,close,notify,save}=ui(),{task:t,date}=data,ex=t.list,focus=t.id==='focus',readonly=date>d
  const [index,idx]=useState(0),[effort,rate]=useState(1),[minutes,set]=useState(t.minutes),[left,tick]=useState(ex?ex[0][2]:minutes*60),[end,until]=useState(0),[elapsed,time]=useState(0),[record,note]=useState(s.log[date]?.record||'')
- const prev=useRef(0),e=s.log[date]||blank
+ const prev=useRef(0),locking=useRef(false),[saving,setSaving]=useState(false),e=s.log[date]||blank
  const finished=ex?index>=ex.length:left<=0
  function skip(){until(0);idx(index+1);tick(ex?.[index+1]?.[2]||0)}
  useEffect(()=>{
@@ -62,9 +64,12 @@ export function Session({data}:any){
   const i=setInterval(run,250);return()=>clearInterval(i)
  },[end])
  const finish=async()=>{
+  if(locking.current)return;locking.current=true;setSaving(true)
+  try{
   if(focus){await save({...s,focus:s.focus+elapsed})}
   else {await entry(date,{done:[...new Set([...(e.done||[]),t.id])],time:(e.time||0)+elapsed,...(ex?{effort,record}:{})})}
   close();if(focus||e.done?.includes(t.id))notify(focus?'Temps enregistré':'Mission mise à jour')
+  }catch{}finally{locking.current=false;setSaving(false)}
  }
  return <div className="stack session"><Label>{focus?'Concentration':modes[t.id]||'Mission personnelle'}</Label><h2>{t.title}</h2><p className="pre">{t.body}</p>
  {ex&&<><small>Les étapes s’enchaînent automatiquement. Arrête-toi en cas de douleur. Prolonge les pauses si nécessaire. Les durées sont indicatives.</small><details><summary>Déroulé de la séance <ChevronDownIcon/></summary><ol>{ex.map(([a,b,c],i)=><li key={i}>{a} · {c} s</li>)}</ol></details></>}
@@ -76,7 +81,7 @@ export function Session({data}:any){
  <Button onClick={()=>until(end?0:Date.now()+left*1000)} icon={false}>{end?<Pause/>:<Play/>}{end?'Pause':elapsed?'Reprendre':'Démarrer'}</Button>
  {ex&&<IconBtn title="Étape suivante" onClick={skip}><SkipForward size={21}/></IconBtn>}</div></div>:<div className="hint">Temps écoulé. Prends un moment pour souffler.</div>}
  {ex&&<><b>Comment était la séance ?</b><Choices value={effort} items={['Facile','Adaptée','Trop dure']} change={rate}/><Field label="Ma performance (facultatif)" placeholder="Ex. 10 répétitions sans pause" maxLength={150} value={record} onChange={e=>note(e.target.value)}/></>}
- <Button style="secondary" disabled={focus&&!elapsed} onClick={finish} icon={false}><Check/>{focus?'Enregistrer ce temps':e.done?.includes(t.id)?'Enregistrer':'Valider la mission'}</Button></>}</div>
+ <Button style="secondary" disabled={saving||focus&&!elapsed} onClick={finish} icon={false}><Check/>{saving?'Enregistrement…':focus?'Enregistrer ce temps':e.done?.includes(t.id)?'Enregistrer':'Valider la mission'}</Button></>}</div>
 }
 function ChevronDownIcon(){return <Plus size={17}/>}
 export function Custom({data}:any){
@@ -146,7 +151,7 @@ function Results(){
  <h4>{n} / {sum} missions réalisées</h4><p>{prev?'La semaine précédente, tu avais validé '+prev+' mission'+(prev!==1?'s':'')+'. ':''}{sum===0?'Aucune mission prévue sur cette période.':n===sum?'Tout est fait. Garde ce rythme s’il te convient.':n<sum/2?'Un rythme plus léger pourrait t’aider. Essaie la version courte.':'Continue à ton rythme. Pense aussi à tes pauses.'}</p>
  <button className="link" onClick={()=>open('wizard')}>Ajuster mon objectif <ArrowRight size={17}/></button></div>
  <div className="box stack"><h4>Journal et performances</h4>{!notes.length&&<p>Tu retrouveras ici tes notes et les résultats de tes séances.</p>}{notes.map(([k,a])=><button key={k} className="line textleft" onClick={()=>open('journal',k)}><div><b>{nice(k)}</b><small>{[a.record,a.note].filter(Boolean).join(' · ')}</small></div><PenLine size={17}/></button>)}</div>
- </div><div className="stack"><div className="box stack"><h4>Mes repères</h4><div className="row"><span>Niveau {st.level}</span><b>{st.xp} XP</b></div><Progress v={st.xp%150/1.5}/><div className="row"><span>Missions terminées</span><b>{st.total}</b></div><div className="row"><span>Sommets atteints</span><b>{st.finished}</b></div>
+ </div><div className="stack"><div className="box stack"><h4>Mes repères</h4><div className="row"><span>Niveau {st.level}</span><b>{st.xp} XP</b></div><Progress v={st.xp%150/1.5}/><div className="row"><span>Missions terminées</span><b>{st.total}</b></div><div className="row"><span>Journées terminées</span><b>{st.finished}</b></div>
  {[[st.sport,'Séances'],[st.business,'Missions business'],[Math.floor((s.focus+Object.values<any>(s.log).reduce((a,v)=>a+(v.time||0),0))/60),'Minutes chronométrées'],[st.streak,'Jours de série']].map(([n,k])=><div className="row" key={k}><span>{k}</span><b>{n}</b></div>)}</div>
  <div className="box stack"><h4>Mes badges</h4>{badges.map(([k,v])=><div className={'row '+(v?'accent':'muted')} key={String(k)}><Award/><b className="grow">{k}</b>{v?<Check size={18}/>:<LockKeyhole size={15}/>}</div>)}</div>
  <button className="box row textleft" onClick={()=>open('letter')}><Mail color="var(--a)"/><div className="grow"><b>Lettre à moi-même</b><small>{!s.letter?'Écris au futur toi':s.unlock<=d?'Ta lettre est ouverte':'À ouvrir le '+nice(s.unlock)}</small></div><ChevronRight/></button>

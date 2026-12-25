@@ -107,3 +107,13 @@ export function chapter(s,d){
  const progress=Math.min(1,summits/Math.max(1,target))
  return {first,last,number:index+1,elapsed:offset%p.horizon+1,target,summits,progress}
 }
+
+// A day's camp begins where the preceding completed stage ended. Today's fraction
+// counts toward the long expedition, but never animates earlier days again.
+export function ascentProgress(s,d){
+ const c=chapter(s,d),list=tasks(s,d),count=list.length
+ const n=list.filter(t=>s.log[d]?.done?.includes(t.id)).length
+ const prior=Object.keys(s.log).filter(k=>k>=c.first&&k<d&&complete(s,k)).length
+ const position=count?n/count:0,den=Math.max(1,c.target)
+ return {...c,count,n,position,camp:Math.min(1,prior/den),progress:Math.min(1,(prior+position)/den)}
+}

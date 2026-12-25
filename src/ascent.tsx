@@ -1,184 +1,208 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {Check,ChevronRight,Mountain,Play,RotateCcw,Flag, X} from 'lucide-react'
-import {ui,IconBtn,Label} from './ui'
-import {tasks,add,wd,diff,stats,nice,chapter} from './plan'
+import {Check,ChevronRight,Mountain,Flag,X,ArrowUpRight} from 'lucide-react'
+import {ui,IconBtn} from './ui'
+import {tasks,stats,nice,chapter,ascentProgress} from './plan'
+
 type Point=[number,number]
 type Pen=CanvasRenderingContext2D
-const TAU=Math.PI*2
+const W=1200,H=800,TAU=Math.PI*2
 const sat=(x:number)=>Math.max(0,Math.min(1,x))
-const ease=(x:number)=>x*x*(3-2*x)
+const mix=(a:number,b:number,t:number)=>a+(b-a)*t
+const ease=(t:number)=>t*t*(3-2*t)
 const rand=(i:number)=>{const a=Math.sin(i*12.189+21.05)*23188;return a-Math.floor(a)}
-function path(c:Pen,arr:Point[],color:string){
- c.fillStyle=color;c.beginPath();arr.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()
+// Ridge contact points, in the coordinates of the photographic background.
+const ridge:Point[]=[[0,680],[120,654],[240,627],[360,601],[480,574],[600,554],[720,527],[840,511],[960,481],[1080,451],[1200,406]]
+function ground(x:number){
+ const found=ridge.findIndex((p,j)=>j>0&&p[0]>=x),i=found<0?ridge.length-2:found-1
+ if(x<=ridge[0][0])return ridge[0][1]
+ const [a,b]=[ridge[i],ridge[i+1]]
+ return mix(a[1],b[1],sat((x-a[0])/(b[0]-a[0])))
 }
-function line(c:Pen,a:Point,b:Point,width:number,color:string){
- c.lineWidth=width;c.strokeStyle=color;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()
+const stroke=(c:Pen,a:Point,b:Point,width:number,color:string)=>{c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()}
+function shape(c:Pen,arr:Point[],fill:string|CanvasGradient){
+ c.fillStyle=fill;c.beginPath();arr.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()
 }
-function circle(c:Pen,x:number,y:number,r:number,color:string){
- c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,TAU);c.fill()
+function oval(c:Pen,x:number,y:number,rx:number,ry:number,fill:string|CanvasGradient){
+ c.fillStyle=fill;c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fill()
 }
-function joint(a:Point,b:Point,l:number,dir:number):Point{
- const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1
- const offset=Math.sqrt(Math.max(0,l*l-d*d/4))*dir/d
- return [(a[0]+b[0])/2+dy*offset,(a[1]+b[1])/2-dx*offset]
+function tone(c:Pen,a:Point,b:Point,colors:string[]){
+ const g=c.createLinearGradient(...a,...b);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g
 }
-function limb(c:Pen,a:Point,b:Point,w1:number,w2:number,fill:string,rim:string){
- const angle=Math.atan2(b[1]-a[1],b[0]-a[0]),len=Math.hypot(b[1]-a[1],b[0]-a[0])
- c.save();c.translate(...a);c.rotate(angle)
- path(c,[[0,-w1],[len*.76,-w2-.8],[len,-w2],[len,w2],[len*.63,w2+1.5],[0,w1]],fill)
- circle(c,0,0,w1,fill);circle(c,len,0,w2,fill)
- line(c,[1,-w1+.3],[len*.74,-w2],.8,rim)
+// Two-bone inverse kinematics: knee/elbow bend while the foot is fixed to the rock.
+function joint(a:Point,b:Point,length:number,side:number):Point{
+ const dx=b[0]-a[0],dy=b[1]-a[1],dist=Math.hypot(dx,dy)||1
+ const h=Math.sqrt(Math.max(0,length*length-dist*dist/4))*side/dist
+ return [(a[0]+b[0])/2+dy*h,(a[1]+b[1])/2-dx*h]
+}
+function limb(c:Pen,a:Point,b:Point,r1:number,r2:number,colors:string[]){
+ const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)
+ c.save();c.translate(...a);c.rotate(Math.atan2(dy,dx))
+ const g=tone(c,[0,-r1],[0,r1],colors)
+ c.fillStyle=g;c.beginPath();c.moveTo(0,-r1);c.quadraticCurveTo(len*.56,-r1*.94,len,-r2);c.quadraticCurveTo(len+r2,0,len,r2);c.quadraticCurveTo(len*.45,r1*.9,0,r1);c.quadraticCurveTo(-r1,0,0,-r1);c.fill()
  c.restore()
 }
-// The ankle stays planted for the support phase. The knee is solved from both joints.
-function hiker(c:Pen,travel:number,walking:number,phase:number,slope:number,breath:number){
- const boot='#100e0d',shadow='#29190f',near='#171411',edge='#ea7932',cold='#514032'
- const kick=Math.cos(phase*TAU),bounce=Math.sin(phase*TAU*2)*1.45*walking
- const hip:Point=[0,-49-bounce],shoulder:Point=[9+2*walking,hip[1]-26-breath*.65]
+// Full profile rig: mountain boots, load-bearing knees, rain shell, pack and trekking pole.
+// Travel drives feet, not time, so the step cadence slows naturally while the camera stops.
+function hiker(c:Pen,x:number,travel:number,motion:number,scale:number,breath:number){
+ const y=ground(x),slope=(ground(x-5)-ground(x+5))/10
+ const stride=47,cycle=(travel/scale/stride)%1
+ const bounce=Math.sin(cycle*TAU*2)*1.8*motion
+ const hip:Point=[0,-51-bounce],shoulder:Point=[9+3*motion,hip[1]-29-breath*.35]
+ const foot=(back:boolean)=>{
+  const phase=(cycle+(back?.5:0))%1
+  const rel=phase<.55?stride*(.275-phase):mix(-stride*.275,stride*.275,ease((phase-.55)/.45))
+  const lift=phase<.55?0:Math.sin(Math.PI*(phase-.55)/.45)*11
+  const dx=mix(back?-8:8,rel,motion)
+  return [dx,(ground(x+dx*scale)-y)/scale-4-lift*motion] as Point
+ }
+ c.save();c.translate(x,y);c.scale(scale,scale);c.lineJoin='round';c.lineCap='round'
+ // Soft contact shadow, following the incline instead of floating above it.
+ c.save();c.rotate(-Math.atan(slope));const sh=c.createRadialGradient(1,1,1,1,1,30);sh.addColorStop(0,'rgba(6,5,5,.65)');sh.addColorStop(1,'rgba(6,5,5,0)');c.scale(1,.17);oval(c,1,4,36,22,sh);c.restore()
  const legs=(back:boolean)=>{
-  const t=(phase+(back?.5:0))%1
-  const forward=(t<.5?1-t*4:2*ease((t-.5)*2)-1)
-  const dx=forward*15*walking+(back?-9:9)*(1-walking)
-  const lift=t<=.5?0:Math.sin((t-.5)*TAU)*11*walking
-  const ankle:Point=[dx,-4.5-slope*dx-lift]
-  const knee=joint(hip,ankle,26,1)
-  const color=back?shadow:near,lit=back?'#975226':'#844425'
-  limb(c,hip,knee,7.8,5.1,color,lit);limb(c,knee,ankle,5.2,3.8,color,lit)
-  c.save();c.translate(...ankle);c.rotate(-Math.atan(slope)+lift*.038)
-  path(c,[[-5,-4],[4,-4],[6,-.6],[12,1],[13,4],[-5,4.7]],boot)
-  line(c,[-4,4],[12,3.6],1.6,'#392218')
-  line(c,[4,-2],[10,1],.8,edge);c.restore()
+  const ankle=foot(back),knee=joint(hip,ankle,26.5,1)
+  const colors=back?['#664833','#292421','#171718']:['#a17a50','#45403c','#222326']
+  limb(c,hip,knee,7.8,5.6,colors);limb(c,knee,ankle,5.4,3.8,colors)
+  stroke(c,[knee[0]-2,knee[1]+3],[ankle[0]-2,ankle[1]-4],.75,back?'#493b2c':'#76604b')
+  c.save();c.translate(...ankle);c.rotate(-Math.atan(slope)+Math.max(0,-(ankle[1]-(ground(x+ankle[0]*scale)-y)/scale+4))*.025)
+  shape(c,[[-5,-5],[4,-5],[6,-1],[12,0],[14,3],[-6,4]],'#171515')
+  stroke(c,[-5,4],[13,3.5],2,'#aa7850');stroke(c,[1,-3],[8,0],.9,'#c29b70');c.restore()
  }
  const arm=(back:boolean)=>{
-  const swing=(back?1:-1)*kick*walking
-  const hand:Point=[shoulder[0]+(back?17:4)+swing*11,shoulder[1]+22-swing*4]
-  const elbow=joint(shoulder,hand,17.2,-1)
-  if(back){
-    const end:Point=[hand[0]-12+5*swing,-slope*(hand[0]-12+5*swing)-1]
-    line(c,[hand[0]+1,hand[1]-4],end,1.3,'#21160e')
-    line(c,[hand[0]+1,hand[1]-4],hand,3.3,boot)
+  const swing=Math.cos(cycle*TAU)*(back?1:-1)*motion
+  const hand:Point=[shoulder[0]+(back?20:11)+swing*11,shoulder[1]+24-swing*4]
+  const elbow=joint(shoulder,hand,17,-1)
+  if(!back){
+   const endX=hand[0]+12, endY=(ground(x+endX*scale)-y)/scale
+   stroke(c,[hand[0]-1,hand[1]-5],[endX,endY],1.2,'#242325')
+   stroke(c,[hand[0]-1,hand[1]-5],hand,3,'#151616')
+   stroke(c,[endX-3,endY-4],[endX+3,endY-4],1.5,'#433322')
   }
-  limb(c,shoulder,elbow,4.7,3.9,back?shadow:near,back?edge:'#914622')
-  limb(c,elbow,hand,4,2.7,back?shadow:near,back?edge:cold)
-  circle(c,...hand,3.3,boot)
+  const colors=back?['#ae5d28','#67351f','#2a2826']:['#f5a257','#a64f29','#553123']
+  limb(c,shoulder,elbow,4.9,4,colors);limb(c,elbow,hand,4,2.7,colors)
+  oval(c,...hand,3.6,3.4,'#272322')
  }
- c.lineCap='round';c.lineJoin='round'
  legs(true);arm(true);legs(false)
- c.save();c.translate(...hip)
- c.rotate(.23+.055*walking+.01*breath)
- path(c,[[-9,2],[-10,-18],[-8,-29],[0,-34],[10,-28],[10,-12],[8,-3],[10,3],[-8,4]],'#191411')
- line(c,[10,-26],[10,-14],1,edge);line(c,[9,-10],[8,-5],.9,edge)
- // Jacket hood, collar, neck, profile, brim and backpack.
- path(c,[[-9,-25],[-9,-34],[-2,-38],[7,-35],[11,-30],[6,-26]],near)
- path(c,[[-2,-28],[-1,-37],[6,-42],[10,-35],[7,-29]],boot)
- c.save();c.translate(4,-39-breath*.6);c.rotate(-.16-.07*kick*walking)
- circle(c,0,-1,6.8,boot)
- path(c,[[0,-5],[6,-4],[6.5,-1],[8.3,1.5],[6.5,2.4],[6,6],[1,6.5],[-3,3]],'#2a170e')
- line(c,[6,-3],[8,1.6],.8,'#ffb25d')
- line(c,[7,3],[6,6],.9,edge)
- path(c,[[-7,-1],[-6,-6],[-1,-8],[4,-7],[7,-4],[11,-3],[10,-2],[3,-2]],boot)
- line(c,[2,-7.3],[6,-4.4],.9,edge);c.restore()
- c.translate(-1,-1.2*walking*Math.abs(kick))
- path(c,[[-6,-29],[-12,-34],[-20,-31],[-23,-24],[-22,-6],[-18,-2],[-8,-4],[-7,-21]],'#211a16')
- line(c,[-19,-29],[-21,-9],3,'#13100e');line(c,[-17,-24],[-18,-9],2,'#ac451a')
- line(c,[-18,-31],[-11,-32],1.6,'#ff752e');line(c,[-22,-16],[-10,-15],1.6,'#100d0b')
- line(c,[-11,-25],[-10,-6],1.4,'#100d0b');line(c,[-1,-30],[-5,-15],2.2,'#653319')
- c.restore();arm(false)
+ c.save();c.translate(...hip);c.rotate(.20+.045*motion)
+ const jacket=tone(c,[-10,-25],[12,-12],['#bd713e','#8b4329','#362b27'])
+ c.fillStyle=jacket;c.beginPath();c.moveTo(-9,3);c.bezierCurveTo(-12,-9,-10,-27,-3,-33);c.quadraticCurveTo(6,-37,12,-27);c.lineTo(9,-4);c.quadraticCurveTo(8,3,11,5);c.closePath();c.fill()
+ stroke(c,[9,-26],[7,-5],.8,'#e1a369');stroke(c,[-6,-8],[6,-9],.8,'#603c29')
+ // Collar and neck, side-lit face tucked under a cap.
+ shape(c,[[-6,-30],[-5,-38],[3,-39],[8,-35],[9,-29]],'#292525')
+ c.save();c.translate(4,-41-breath*.48);c.rotate(-.16-.07*motion*Math.cos(cycle*TAU))
+ oval(c,-.8,-1,7.2,8.2,'#282421')
+ shape(c,[[0,-6],[5,-5],[6,-2],[9,1],[6,2],[5,6],[1,7],[-2,4]],tone(c,[0,0],[7,0],['#74513c','#bc8b64']))
+ stroke(c,[5,-2],[6,-2],.85,'#201e1c')
+ c.fillStyle='#24282a';c.beginPath();c.ellipse(-1,-5,7.7,4.5,0,Math.PI,0);c.lineTo(10,-2);c.lineTo(8,0);c.lineTo(-8,-2);c.closePath();c.fill()
+ stroke(c,[-5,-7],[4,-7],.95,'#ba854d');c.restore()
+ // Structured technical backpack with straps and a reflective seam.
+ c.fillStyle=tone(c,[-23,-24],[-6,-15],['#b98650','#55504a','#2c2d2e'])
+ c.beginPath();c.moveTo(-8,-29);c.quadraticCurveTo(-17,-36,-23,-28);c.quadraticCurveTo(-27,-17,-23,-7);c.quadraticCurveTo(-19,0,-9,-4);c.closePath();c.fill()
+ stroke(c,[-21,-27],[-23,-9],2,'#2b2b2b');stroke(c,[-21,-14],[-10,-15],1.5,'#d58d44')
+ stroke(c,[-11,-29],[-8,-5],2.7,'#262424');stroke(c,[-7,-31],[2,-14],1.9,'#3a3330')
+ c.restore();arm(false);c.restore()
 }
-function scene(c:Pen,w:number,h:number,start:number,goal:number,r:number,t:number,animated:boolean){
- const margin=w*.115,span=w*.69
- const terrain=(x:number)=>{
-  const u=(x-margin)/span
-  return h*(.795-.321*u-.014*Math.sin(6*u)+.009*Math.sin(17*u))
+const location=(camp:number,stage:number)=>W*(.18+.25*sat(camp)+.225*sat(stage))
+function render(c:Pen,w:number,h:number,img:HTMLImageElement|null,camp:number,from:number,to:number,t:number,walking:boolean,wide:boolean){
+ const a=location(camp,from),b=location(camp,to),r=ease(t)
+ const x=mix(a,b,r),y=ground(x),delta=b-a
+ // Wide card stays composed. The cinematic view follows the character, only within the current stage.
+ const person=wide?96:127,scale=Math.max(w/W,h/H,h*(wide?.35:.39)/person)
+ const vw=w/scale,vh=h/scale
+ const cameraX= Math.max(0,Math.min(W-vw,(walking?mix(a,b,r*.72):x)-vw*(wide?.43:.43)))
+ const cameraY=Math.max(0,Math.min(H-vh,(walking?mix(ground(a),ground(b),r*.60):y)-vh*(wide?.72:.69)))
+ c.clearRect(0,0,w,h);c.fillStyle='#241e1c';c.fillRect(0,0,w,h)
+ c.save();c.scale(scale,scale);c.translate(-cameraX,-cameraY)
+ if(img&&img.complete&&img.naturalWidth)c.drawImage(img,0,0,W,H)
+ else{
+  c.fillStyle=tone(c,[0,0],[0,H],['#292529','#916242','#342522']);c.fillRect(0,0,W,H)
+  shape(c,[[0,H],...ridge,[W,H]],'#241d18')
  }
- const unit=Math.min(h/276,w/382)
- const k=terrain
- c.clearRect(0,0,w,h)
- const ground=c.createLinearGradient(0,.42*h,0,h);ground.addColorStop(0,'#49210e');ground.addColorStop(.45,'#22150e');ground.addColorStop(1,'#0d0e10')
- const points:Point[]=[[0,h]]
- for(let i=0;i<210;i++){const x=i*w/209;points.push([x,k(x)+(rand(i)-.6)*6*unit])}
- points.push([w,h]);path(c,points,ground as any)
- for(let i=0;i<330;i++){
-   const x=rand(i+9)*w,size=(4+rand(i+80)*30)*unit,y=k(x)+Math.pow(rand(i+33),1.85)*h*.43-1
-   const high=y-k(x)<6*unit
-   path(c,[[x-size,y+size*.6],[x-size*.32,y+2],[x,y],[x+size*.28,y+1],[x+size,y+size*.8]],['#151110','#211713','#2c1c15','#130e0c'][i%4])
-   if(high||i%4===0)path(c,[[x-size*.41,y+3],[x,y],[x+size*.32,y+1],[x+size*.12,y+size*.12]],high?'#a24e22':'#432218')
+ const motion=walking?Math.min(1,t*12,(1-t)*9):0
+ // Three restrained dust motes at ground level during contact, not a screen-wide confetti effect.
+ if(motion>.2){
+  for(let i=0;i<5;i++){
+   const k=(r*5+rand(i+9))%1,px=x-5-k*24,py=ground(px)-2-k*8
+   oval(c,px,py,.8+rand(i+2),.7+rand(i+2),'rgba(223,169,100,'+(.35*(1-k)*motion)+')')
+  }
  }
- const fog=c.createLinearGradient(0,h*.66,0,h);fog.addColorStop(0,'transparent');fog.addColorStop(1,'#0e0e10');c.fillStyle=fog;c.fillRect(0,h*.6,w,h*.4)
- const xFlag=margin+span+w*.087,fy=k(xFlag),flagHeight=unit*54
- line(c,[xFlag,fy+1],[xFlag,fy-flagHeight],2*unit,'#26150d')
- const wind=Math.sin(t*.006)*unit*2.7
- path(c,[[xFlag,fy-flagHeight],[xFlag+unit*12,fy-flagHeight+wind],[xFlag+unit*27,fy-flagHeight+9*unit+wind],[xFlag+unit*10,fy-flagHeight+13*unit+wind],[xFlag,fy-flagHeight+15*unit]],'#ff5708')
- const pos=start+(goal-start)*r,x=margin+span*pos,y=k(x),slope=(k(x-7)-k(x+7))/14
- const stride=Math.max(1,Math.round((goal-start)*span/(unit*55)))
- const phase=(r*stride+.08)%1
- const moving=animated?Math.min(1,r*24,(1-r)*24):0
- c.save();c.translate(x,y);c.scale(unit,unit)
- if(moving>0)for(let i=0;i<23;i++){
-   const f=(t/850+rand(i+5))%1
-   circle(c,-6-f*rand(i+19)*40,-1-f*rand(i+54)*9,rand(i+7)*1.7,'rgba(255,176,77,'+(.61*(1-f)*moving)+')')
- }
- hiker(c,r,moving,phase,slope,Math.sin(t*.003))
+ hiker(c,x,Math.abs(delta)*r,motion,1.08,Math.sin(t*TAU)*.7)
  c.restore()
+ // Fade only the edges: the character and the terrain are the focus.
+ const top=c.createLinearGradient(0,0,0,h*.36);top.addColorStop(0,'#0809098c');top.addColorStop(1,'#08090900')
+ c.fillStyle=top;c.fillRect(0,0,w,h*.36)
+ const bottom=c.createLinearGradient(0,h*.78,0,h);bottom.addColorStop(0,'#0e0e1000');bottom.addColorStop(1,'#0e0e10bb');c.fillStyle=bottom;c.fillRect(0,h*.78,w,h*.22)
 }
-export function Climb({from=0,to=0,play=false,compact=false,label='du sommet du jour',onEnd=()=>{}}:any){
+export function Climb({from=0,to=0,camp=0,play=false,compact=false,onEnd=()=>{}}:any){
  const ref=useRef<HTMLCanvasElement>(null),end=useRef(onEnd)
  end.current=onEnd
  useEffect(()=>{
-  const el=ref.current,pen=el.getContext('2d')
+  const el=ref.current,pen=el?.getContext('2d');if(!el||!pen)return
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-  let frame=0,begin=0,ended=false,old=0,w=0,h=0
-  const resize=()=>{const ratio=Math.min(2,window.devicePixelRatio||1);w=el.clientWidth;h=el.clientHeight;el.width=w*ratio;el.height=h*ratio;pen.setTransform(ratio,0,0,ratio,0,0)}
-  resize()
-  const draw=(t:number)=>{
-   if(!begin)begin=t
-   if(t-old<29&&frame){frame=requestAnimationFrame(draw);return}old=t
-   const a=(!play||reduced||from===to)?1:sat((t-begin-170)/(1400+2200*Math.abs(to-from)))
-   const r=.55*a+.45*ease(a)
-   scene(pen,w,h,from,to,r,t,play&&!reduced)
-   if(a<1)frame=requestAnimationFrame(draw)
-   else if(!ended){ended=true;end.current()}
+  let frame=0,begin=0,finished=false,progress=0,w=0,h=0,active=true
+  let photo:HTMLImageElement|null=null
+  const resize=()=>{const ratio=Math.min(2,window.devicePixelRatio||1);w=el.clientWidth;h=el.clientHeight;el.width=Math.max(1,w*ratio);el.height=Math.max(1,h*ratio);pen.setTransform(ratio,0,0,ratio,0,0)}
+  const draw=()=>render(pen,w,h,photo,camp,from,to,progress,play&&!reduced,compact)
+  const tick=(time:number)=>{
+   if(!active)return
+   if(!begin)begin=time
+   progress=(!play||reduced||from===to)?1:sat((time-begin-300)/(2300+1300*Math.abs(to-from)))
+   draw()
+   if(progress<1)frame=requestAnimationFrame(tick)
+   else if(!finished){finished=true;draw();end.current()}
   }
-  const obs=new ResizeObserver(()=>{resize();if(ended)scene(pen,w,h,from,to,1,0,false)})
-  obs.observe(el);frame=requestAnimationFrame(draw)
-  return()=>{obs.disconnect();cancelAnimationFrame(frame)}
- },[from,to,play])
- return <div className={'ridge '+(compact?'mini':'')}><canvas aria-label={'Grimpeur à '+Math.round(100*to)+' % '+label} role="img" ref={ref}/></div>
+  const ready=(img:HTMLImageElement|null)=>{if(!active)return;photo=img;frame=requestAnimationFrame(tick)}
+  const im=new Image();im.onload=()=>ready(im);im.onerror=()=>ready(null);im.src='/climb-ridge.webp'
+  resize()
+  const obs=new ResizeObserver(()=>{resize();if(photo||finished)draw()})
+  obs.observe(el)
+  return()=>{active=false;obs.disconnect();cancelAnimationFrame(frame);im.onload=null;im.onerror=null}
+ },[from,to,camp,play,compact])
+ return <div className={'ridge ridgeCinematic '+(compact?'mini':'')}><canvas aria-label={'Grimpeur : '+Math.round(100*to)+' % de l’étape du jour'} role="img" ref={ref}/></div>
+}
+function Meter({value,total=0,n=0}:any){
+ return <div className="ascentMeter"><div className="ascentMeterTrack" role="progressbar" aria-label="Progression du jour" aria-valuenow={Math.round(value*100)} aria-valuemin={0} aria-valuemax={100}><span style={{width:Math.round(value*100)+'%'}}/></div>{total>0&&total<=8&&<div className="ascentSteps" aria-hidden="true">{Array.from({length:total},(_,i)=><span key={i} className={i<n?'passed':''}/>)}</div>}</div>
 }
 export function Expedition({s,d}:any){
  const {showClimb}=ui()
- const count=tasks(s,d).length,n=tasks(s,d).filter(a=>s.log[d]?.done?.includes(a.id)).length
- const st=stats(s,d),length=diff(d,s.p.start)+1
- const position=count?n/count:0
- return <button className="expedition" onClick={()=>showClimb({date:d,from:0,to:position,preview:!n,review:true})} aria-label={n?'Revoir mon ascension':'Découvrir l’ascension'}>
- <Climb compact to={position}/><div className="alttext"><span><Mountain size={15}/> Jour {length}</span><strong>{count?Math.round(position*100)+' %':'Repos'}</strong></div>
- <div className="trailcaption"><span>{st.finished} sommet{st.finished>1?'s':''} atteint{st.finished>1?'s':''}</span><span>{n?'Revoir':'Aperçu'} <Play size={12} fill="currentColor"/></span></div></button>
+ const {count,n,position,camp,progress,elapsed,target}=ascentProgress(s,d)
+ return <button className="expedition ascentCard" onClick={()=>showClimb({date:d,from:position,to:position,review:true,count,n,camp,progress,elapsed,target})} aria-label="Voir mon étape du jour">
+  <Climb compact from={position} to={position} camp={camp}/>
+  <div className="ascentTop"><span><Mountain size={15}/> Ton ascension</span><ArrowUpRight size={17}/></div>
+  <div className="ascentCardFoot"><div className="ascentMeta"><div><small>Étape du jour · Jour {elapsed}</small><strong>{!count?'Repos':n===count?'Camp atteint':n===0?'Prêt à partir':Math.round(position*100)+' %'}</strong></div><b>{n}/{count} <small>missions</small></b></div>
+  <Meter value={position} total={count} n={n}/><div className="ascentCaption"><span>{Math.round(progress*100)} % du grand parcours</span><span>Voir l’étape <ChevronRight size={14}/></span></div></div>
+ </button>
 }
 export function Celebration({data,exit}:any){
- const {s,d}=ui(),ref=useRef<HTMLDialogElement>(null),[done,finish]=useState(false),[loop,replay]=useState(0)
- const goal=data.preview?1:data.to
- useEffect(()=>{const el=ref.current;el.showModal();const before=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{el.close();document.body.style.overflow=before}},[])
- useEffect(()=>{
-  if(!done||data.review)return
-  const t=setTimeout(exit,2000);return()=>clearTimeout(t)
- },[done,data.review])
- const again=()=>{finish(false);replay(i=>i+1)}
- const finished=goal===1
- const total=stats(s,d).finished
- return <dialog className="climbDialog" ref={ref} aria-label="Mon ascension" onCancel={e=>{e.preventDefault();exit()}} onClick={e=>{if(e.target===ref.current)exit()}}>
- <div className="scene"><Climb key={loop} from={data.from} to={goal} play onEnd={()=>finish(true)}/>
- <div className="over"><span className="eyebrow"><Mountain size={17}/>{data.preview?'Aperçu':nice(data.date,{day:'numeric',month:'long'})}</span><IconBtn title="Fermer l’ascension" onClick={exit}><X size={20}/></IconBtn></div>
- <div className="reward"><div className="row"><h3 aria-live="polite">{data.preview?'Ton ascension':done&&finished?'Sommet atteint !':data.review?'Ton chemin':'Mission validée !'}</h3>{!data.review&&<b>+20 XP</b>}</div>
- <p>{data.preview?'Chaque mission te rapproche du sommet du jour. Demain, la montée reprend au pied d’une nouvelle pente.':finished?total+' sommet'+(total>1?'s':'')+' à ton actif. Ta progression est enregistrée.':Math.round(goal*100)+' % du chemin parcouru aujourd’hui.'}</p>
- <div className="row"><button onClick={again} className="link"><RotateCcw size={16}/> Rejouer</button><button className="btn" onClick={exit}>Continuer <ChevronRight size={17}/></button></div></div></div></dialog>
+ const {s}=ui(),ref=useRef<HTMLDialogElement>(null),[done,finish]=useState(!!data.review),[skip,skipMotion]=useState(false)
+ const current=ascentProgress(s,data.date),goal=data.to
+ const camp=data.camp??current.camp, count=data.count??current.count,n=data.n??current.n
+ const reached=!data.review&&goal>=1
+ const summit=reached&&(data.progress??current.progress)>=1&&camp<1
+ useEffect(()=>{const el=ref.current;el.showModal();const before=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{el.close();document.body.style.overflow=document.querySelector('dialog[open]')?'hidden':before}},[])
+ const finished=done||skip||data.review
+ return <dialog className="climbDialog cinematicDialog" ref={ref} aria-label="Ton ascension" onCancel={e=>{e.preventDefault();exit()}} onClick={e=>{if(e.target===ref.current)exit()}}>
+  <div className="cinemaVisual">
+   <Climb from={skip?goal:data.from} to={goal} camp={camp} play={!data.review&&!skip} onEnd={()=>finish(true)}/>
+   <div className="cinemaHeader"><div><span className="cinemaKicker"><Mountain size={15}/> JOUR {data.elapsed??current.elapsed}</span><small>{nice(data.date,{day:'numeric',month:'long'})}</small></div><IconBtn title="Fermer l’ascension" onClick={exit}><X size={20}/></IconBtn></div>
+   <div className={'cinemaStatus '+(finished?'arrived':'')}><span className="cinemaDot"/>{data.review?'Ton étape':finished?'Progression enregistrée':'En ascension'}</div>
+  </div>
+  <div className="cinemaReward">
+   {!data.review&&<div className="cinemaRewardTop"><span className="cinemaCheck"><Check size={18}/></span><span>{data.title||'Mission accomplie'}</span><b>+20 XP</b></div>}
+   <h3 aria-live="polite">{data.review?'Ton étape du jour':!finished?'Un pas de plus.':summit?'Sommet atteint.':reached?'Camp du jour atteint.':'Tu gagnes du terrain.'}</h3>
+   <div className="cinemaMetrics"><span>Étape du jour</span><b>{finished?n:Math.max(0,n-1)}/{count} missions</b></div>
+   <Meter value={finished?goal:data.from} total={count} n={finished?n:Math.max(0,n-1)}/>
+   <p>{data.review?(count?'Chaque mission te fait avancer. Le chemin continue demain.':'Aujourd’hui, tu récupères.'):!finished?'Chaque pas compte, même le plus petit.':summit?'Ton objectif de parcours est atteint. Tu peux être fier de toi.':reached?'Tes missions sont terminées. Demain, tu pars du camp suivant.':'Tu as validé cette étape. Reprends exactement là où tu t’es arrêté.'}</p>
+   <div className="cinemaActions"><button className="btn" onClick={finished?exit:()=>{skipMotion(true);finish(true)}}>{finished?'Continuer':'Passer l’animation'} <ChevronRight size={17}/></button></div>
+  </div>
+ </dialog>
 }
 export function Traverse({s,d}:any){
- const {first,last,elapsed,target,summits,progress,number}=chapter(s,d)
- const [again,key]=useState(0)
+ const a=ascentProgress(s,d),{first,last,number,elapsed,target,summits,progress}=chapter(s,d)
  return <section className="longHill box">
- <div className="row"><Label>Cycle {number} · Jour {elapsed} sur {s.p.horizon}</Label><IconBtn title="Rejouer le parcours" onClick={()=>key(again+1)}><RotateCcw size={17}/></IconBtn></div>
- <div className="trailLong"><Climb key={again} compact play from={0} to={progress} label="de ton parcours"/><div className="trailLongLabel"><b>{summits} / {target}</b><small>sommets atteints</small></div></div>
- <p>{progress>=1?'Objectif atteint. Toutes tes prochaines missions compteront aussi dans ton historique.':'Chaque journée terminée te fait monter d’un cran sur cette pente.'}</p>
- <div className="row"><small>{nice(first,{day:'numeric',month:'long'})}</small><small>{nice(last,{day:'numeric',month:'long'})}</small></div>
+  <div className="row"><span className="eyebrow"><Mountain size={15}/> Mon grand parcours</span><small>Cycle {number}</small></div>
+  <div className="ascentPanorama"><div><small>JOUR {elapsed} / {s.p.horizon}</small><strong>{Math.round(a.progress*100)} %</strong><span>Vers le sommet</span></div><Flag size={23}/></div>
+  <div className="cinemaMetrics"><span>Journées terminées</span><b>{summits} / {target}</b></div><Meter value={a.progress}/>
+  <p>{progress>=1?'Objectif atteint. Tes prochaines missions comptent aussi dans ton historique.':'Chaque mission fait avancer ton étape ; chaque journée achevée te rapproche du sommet du cycle.'}</p>
+  <div className="row"><small>{nice(first,{day:'numeric',month:'long'})}</small><small>{nice(last,{day:'numeric',month:'long'})}</small></div>
  </section>
 }

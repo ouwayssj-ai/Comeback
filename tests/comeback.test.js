@@ -154,3 +154,24 @@ test('Web Push moderne aes128gcm : déchiffrement indépendant et signature VAPI
  const {kty,crv,x,y}=key.privateJWK
  assert(verifySignature('sha256',Buffer.from(match[1]+'.'+match[2]),{key:createPublicKey({key:{kty,crv,x,y},format:'jwk'}),dsaEncoding:'ieee-p1363'},Buffer.from(match[3],'base64url')))
 })
+import {ascentProgress} from '../src/plan.js'
+test('L’ascension avance seulement de la fraction de mission, et le jour suivant reprend au camp précédent',()=>{
+ const s=state('total')
+ assert.equal(ascentProgress(s,d).position,0)
+ const target=ascentProgress(s,d).target
+ s.log[d]={done:['sport']}
+ const half=ascentProgress(s,d)
+ assert.equal(half.position,.5);assert.equal(half.progress,.5/target)
+ s.log[d].done.push('business')
+ const end=ascentProgress(s,d)
+ assert.equal(end.position,1);assert.equal(end.progress,1/target)
+ const tomorrow=ascentProgress(s,add(d,1))
+ assert.equal(tomorrow.position,0);assert.equal(tomorrow.camp,1/target)
+ assert.equal(tomorrow.progress,end.progress)
+})
+test('Une seule mission complète une étape quotidienne, pas toute la montagne',()=>{
+ const s=state('business')
+ s.log[d]={done:['business']}
+ const a=ascentProgress(s,d)
+ assert.equal(a.position,1);assert(a.progress>0&&a.progress<1)
+})

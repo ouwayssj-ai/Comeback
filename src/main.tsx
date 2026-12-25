@@ -5,7 +5,7 @@ import {Landing,Wizard,Preview} from './start'
 import {Dash,Session,Custom,Journal,Letter,Deal} from './dash'
 import {Admin,Reminders,Account,Pay} from './settings'
 import {Legal} from './legal'
-import {day,tasks} from './plan'
+import {day,tasks,ascentProgress} from './plan'
 import './app.css'
 import './motion.css'
 import {Celebration} from './ascent'
@@ -45,7 +45,11 @@ function App(){
   await save(state)
   const list=tasks(state,date),total=list.length
   const before=list.filter(t=>old.done?.includes(t.id)).length,after=list.filter(t=>next.done?.includes(t.id)).length
-  if(total&&after>before){msg('');showClimb({date,from:before/total,to:after/total})}
+  if(total&&after>before){
+   const a=ascentProgress(state,date)
+   const mission=list.find(t=>next.done?.includes(t.id)&&!old.done?.includes(t.id))
+   msg('');showClimb({date,from:before/total,to:after/total,n:after,count:total,camp:a.camp,progress:a.progress,elapsed:a.elapsed,title:mission?.title})
+  }
  }
  const [modal,data]=historyStack.at(-1)||[]
  if(offline)return <div className="fullpage"><div className="box stack"><Logo/><p>La connexion a été interrompue ou ton accès privé a expiré.</p><button className="btn" onClick={()=>location.reload()}>Réessayer</button></div></div>
