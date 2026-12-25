@@ -12,7 +12,7 @@ export function saveFile(blob,name){
  const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
 }
 export const money=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(n)
-export function Logo(){return <a className="logo" href="/" aria-label="COMEBACK, accueil"><svg viewBox="0 0 100 59" width="40" fill="currentColor"><path d="M0 56 41 2H58L18 56zm29 0L66 6 99 56H78L65 37 50 56Z"/></svg>COMEBACK</a>}
+export function Logo(){return <a className="logo" href="/" aria-label="COMEBACK, accueil"><img width="42" height="33" src="/mark.svg" alt=""/>COMEBACK</a>}
 export function Button({children,style='',icon=true,...props}:any){return <button className={'btn '+style} {...props}>{children}{icon&&<ArrowRight size={19}/>}</button>}
 export function IconBtn({title,children,...props}:any){return <button type="button" className="iconbtn" aria-label={title} title={title} {...props}>{children}</button>}
 export function Label({children}:any){return <div className="eyebrow"><span/>{children}</div>}
@@ -58,7 +58,7 @@ export function Auth({type,resetKey=''}:any){
   }catch(e){err(e.message)}finally{busy(false)}
  }
  return <div className="stack"><Logo/><h2>{signup?'Crée ton compte':reset?'Retrouve ton accès':'Bon retour'}</h2>
- {signup&&<p>{app.private?'Ton accès privé inclut tous les parcours. Aucun paiement ne sera demandé.':'Un compte pour tes objectifs sport et business. Abonnement à 3,99 € tous les 30 jours.'}</p>}
+ {signup&&<p>{app.private?'Ton accès privé inclut tous les parcours. Aucun paiement ne sera demandé.':'Un compte pour tes objectifs sport et business. Abonnement à 3,99 € tous les 30 jours, hors taxes éventuelles.'}</p>}
  {reset&&<p>Utilise le code de secours reçu à l’inscription{app.mail?' ou demande un lien par e-mail':''}. Le nouveau code remplacera le précédent.</p>}
  <form className="stack" onSubmit={e=>handle(e)}>
  <Field label="Adresse e-mail" type="email" name="email" autoComplete="email" required value={email} onChange={e=>mail(e.target.value)}/>

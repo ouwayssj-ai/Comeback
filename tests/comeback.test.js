@@ -72,3 +72,58 @@ test('Construction Web Push avec une souscription de test sans envoi réseau',as
  globalThis.fetch=async (url,opt)=>{assert.equal(url,sub.endpoint);assert.equal(opt.method,'POST');assert(opt.body.byteLength>0);checked=true;return new Response(null,{status:201})}
  try{assert.equal(await push(v,sub,'https://example.org','Essai','matin'),201);assert(checked)}finally{globalThis.fetch=actual}
 })
+import {chapter} from '../src/plan.js'
+import {gear,zones,styles,sectors,priorities,sports} from '../src/personal.js'
+test('Une nouvelle journée remet le grimpeur en bas, les sommets restent dans le cycle et dans l’historique',()=>{
+ const s=state()
+ s.log[d]={done:['sport']}
+ assert.equal(chapter(s,d).summits,0)
+ s.log[d].done.push('business')
+ assert.equal(chapter(s,d).summits,1)
+ assert.equal(chapter(s,add(d,2)).summits,1)
+ assert(!complete(s,add(d,2)))
+ assert.equal(chapter(s,add(d,30)).summits,0)
+ assert.equal(stats(s,add(d,30)).finished,1)
+})
+test('Les anciens profils sont acceptés sans migration ni perte du journal',()=>{
+ const s=state()
+ for(const k of ['zones','style','priority','specialty','sportDetail','audience'])delete s.p[k]
+ s.log[d]={note:'Jour 1',done:['sport'],base:tasks(s,d)}
+ const restored=model.parse(s)
+ assert.equal(restored.log[d].note,'Jour 1')
+ assert.equal(tasks(restored,add(d,2)).length,2)
+})
+test('Le parcours prend en compte les zones et le matériel',()=>{
+ const s=state('sport')
+ Object.assign(s.p,{zones:['Dos','Bras','Épaules'],equipment:'Avec élastique',style:'Tout debout',sport:'Renforcer mon corps'})
+ const plan=tasks(s,d)[0]
+ assert.match(plan.title,/Dos \+ Bras \+ Épaules/)
+ assert(plan.list.some(a=>a[0]==='Écartés avec élastique'))
+ assert(plan.list.some(a=>a[0]==='Serrer les omoplates'))
+ assert(!plan.list.some(a=>a[0]==='Pont fessier'))
+ s.p.zones=['Jambes','Dos','Bras','Épaules']
+ assert.equal(model.safeParse(s).success,false)
+})
+test('La spécialité et la priorité changent la prochaine étape business',()=>{
+ const s=state('business')
+ Object.assign(s.p,{sector:'Montage vidéo',priority:'Décrocher un premier client',specialty:'Formats courts',audience:'Créateurs'})
+ const initial=tasks(s,d)[0]
+ assert.match(initial.body,/Formats courts · Créateurs/)
+ assert.match(initial.body,/quinze secondes/)
+ s.p.priority='Mieux m’organiser'
+ assert.notEqual(initial.title,tasks(s,d)[0].title)
+})
+test('Tous les objectifs et variantes sont enregistrables sans dépasser le créneau',()=>{
+ const s=state()
+ for(const sport of sports)for(const style of styles)for(const equipment of gear){
+   s.p={...s.p,sport,style,equipment,level:2,zones:['Jambes','Abdos et gainage','Dos']}
+   const base=tasks(s,d)
+   assert(base.reduce((n,a)=>n+a.minutes,0)<=s.p.minutes)
+   assert(model.safeParse({...s,log:{[d]:{base,done:[]}}}).success)
+ }
+ for(const sector of sectors)for(const priority of priorities){
+   Object.assign(s.p,{sector,priority})
+   const task=tasks(s,d)[1]
+   assert(!task.body.includes('undefined'));assert(task.title.length>0)
+ }
+})

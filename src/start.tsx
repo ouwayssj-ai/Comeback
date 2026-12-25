@@ -1,7 +1,7 @@
 import React,{useState} from 'react'
 import {ArrowUpRight,ArrowRight,ArrowLeft,Check,ChevronDown,ChevronRight,Download,Dumbbell,Flame,TrendingUp,Mountain,Play,Bell,CalendarDays,ChartNoAxesCombined,CheckCircle2,Menu,Footprints,X,Target,Minus,Plus} from 'lucide-react'
 import {Button,Label,Logo,ui,Footer,Field,Choices,IconBtn,Progress,api} from './ui'
-import {newProfile,day,fresh,days,sports,sectors,modes,stages,plan} from './plan'
+import {newProfile,day,fresh,days,sports,sectors,modes,stages,plan,zones,gear,styles,priorities,audiences} from './plan'
 export const tracks=[
  ['sport','Sport','Des séances adaptées à ton niveau, ton matériel et ton emploi du temps.',Dumbbell],
  ['business','Business','Des actions pour affiner ton offre, trouver des clients et suivre tes revenus.',TrendingUp],
@@ -35,7 +35,7 @@ export function Landing(){
  <section className="wrap method section" id="methode"><div><Label>Comment ça marche</Label><h2>De l’intention<br/>à <em>l’action.</em></h2>
  {[[Target,'Définis ton cap','Choisis un objectif, tes jours disponibles et le temps que tu veux y consacrer.'],[CalendarDays,'Lance ta mission du jour','Une séance guidée, une relance client ou une tâche que tu as choisie. Tu sais par où commencer.'],[ChartNoAxesCombined,'Vois ce qui change','Retrouve tes séances, ton chiffre d’affaires et tes bilans de semaine. Ajuste ton rythme au fil du temps.']].map(([Icon,t,p]:any)=><div className="feature" key={t}><Icon/><div><strong>{t}</strong><p>{p}</p></div></div>)}
  </div><Preview/></section>
- <section id="tarif" className="wrap section"><div className="pricing"><div><Label>Tout inclus</Label><h2>Un abonnement.<br/><em>Trois parcours.</em></h2><p>Sport, Business et Total avec missions, progression et rappels personnalisables.</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><Button onClick={()=>start()}>Créer mon parcours</Button><small>Renouvellement automatique. Résiliable à tout moment.</small></div></div></section>
+ <section id="tarif" className="wrap section"><div className="pricing"><div><Label>Tout inclus</Label><h2>Un abonnement.<br/><em>Trois parcours.</em></h2><p>Sport, Business et Total avec missions, progression et rappels personnalisables.</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><Button onClick={()=>start()}>Créer mon parcours</Button><small>Hors taxes éventuelles. Renouvellement automatique. Résiliable à tout moment.</small></div></div></section>
  <section className="wrap faq section" id="faq"><div><Label>FAQ</Label><h2>Des questions <em>?</em></h2></div><div>{faq.map(([q,a])=><details key={q}><summary>{q}<Plus/></summary><p>{a}</p></details>)}</div></section>
  <div className="wrap"><Footer/></div></div>
 }
@@ -45,12 +45,41 @@ export function Preview(){
  return <div className="preview box"><div className="row"><Label>Journée exemple</Label><Flame color="var(--a)"/></div><h3>{size===3?'Objectif atteint !':'Mes missions'}</h3><Progress v={size*100/3}/><p>{size} sur 3 terminées · {size*20} XP</p>
  {['Séance de renforcement','Préparer une proposition','Noter une victoire du jour'].map((m,i)=><button aria-pressed={done[i]} className={'task '+(done[i]?'done':'')} key={i} onClick={()=>update(done.map((x,j)=>j===i?!x:x))}><span className="tick">{done[i]&&<Check size={18}/>}</span>{m}</button>)}<p className="muted">Touche une mission pour tester le suivi.</p></div>
 }
+function Picker({label,value,options,change}:any){
+ return <label className="picker">{label}<select value={value||options[0]} onChange={e=>change(e.target.value)}>{options.map(x=><option key={x}>{x}</option>)}</select></label>
+}
+function SportOptions({p,patch}:any){
+ const selected=p.zones||[zones[0]]
+ const toggle=z=>{
+  if(z===zones[0])return patch({zones:[z]})
+  const next=selected.includes(z)?selected.filter(v=>v!==z):[...selected.filter(v=>v!==zones[0]),z]
+  patch({zones:next.length?next:[zones[0]]})
+ }
+ return <>
+ <Picker label="Quel est ton objectif ?" value={p.sport} options={sports} change={sport=>patch({sport})}/>
+ {p.sport===sports.at(-1)&&<Field label="Ton objectif personnel" maxLength={85} value={p.sportDetail||''} required onChange={e=>patch({sportDetail:e.target.value})} placeholder="Ex. Me préparer pour une randonnée"/>}
+ <div className="group"><div className="row"><b>Quelles zones travailler ?</b><small>3 max.</small></div>
+ <div className="choices zonePills">{zones.map(z=><button type="button" className={selected.includes(z)?'selected':''} key={z} aria-pressed={selected.includes(z)} disabled={z!==zones[0]&&selected.length===3&&!selected.includes(z)} onClick={()=>toggle(z)}>{selected.includes(z)&&<Check size={14}/>} {z}</button>)}</div></div>
+ <div className="group"><b>Ton niveau</b><Choices items={['Débutant','Intermédiaire','Régulier']} value={p.level} change={level=>patch({level})}/></div>
+ <div className="pickGrid"><Picker label="Matériel" value={p.equipment} options={gear} change={equipment=>patch({equipment})}/><Picker label="Type de séance" value={p.style} options={styles} change={style=>patch({style})}/></div>
+ <small>Après chaque séance, ton ressenti aide à ajuster la suivante.</small></>
+}
+function BusinessOptions({p,patch}:any){
+ return <><Field label="Nom de ton projet" placeholder="Ex. Studio vidéo" required value={p.project} onChange={e=>patch({project:e.target.value})} maxLength={45}/>
+ <Picker label="Tu travailles dans quoi ?" value={p.sector} options={sectors} change={sector=>patch({sector})}/>
+ <Field label={p.sector===sectors.at(-1)?'Ton activité':'Ta spécialité (facultatif)'} maxLength={85} value={p.specialty||''} required={p.sector===sectors.at(-1)} onChange={e=>patch({specialty:e.target.value})} placeholder="Ex. Montage de vidéos courtes"/>
+ <Picker label="Où en es-tu ?" value={stages[p.stage]} options={stages} change={v=>patch({stage:stages.indexOf(v)})}/>
+ <Picker label="Ta priorité du moment" value={p.priority} options={priorities} change={priority=>patch({priority})}/>
+ <Picker label="À qui s’adresse ton offre ?" value={p.audience} options={audiences} change={audience=>patch({audience})}/>
+ <Field label="Chiffre d’affaires visé sur la période (€)" type="number" min={1} max={10000000} required value={p.target||''} onChange={e=>patch({target:+e.target.value})}/></>
+}
 export function Wizard({edit=false}){
  const {mode,save,s,close,app,open,notify}=ui()
  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Paris'
  const [p,set]=useState<any>(()=>edit?s.p:newProfile(day(new Date(),tz),tz,mode))
  const [step,go]=useState(0),[saving,busy]=useState(false)
  const patch=obj=>set({...p,...obj})
+ React.useLayoutEffect(()=>{const dialog=document.querySelector('dialog[open]');if(dialog)dialog.scrollTop=0;else window.scrollTo({top:0,behavior:'instant'})},[step])
  const steps=['Ton point de départ',...p.mode!=='business'?['Ton sport']:[],...p.mode!=='sport'?['Ton business']:[],'Ton rythme','Ton engagement']
  const current=steps[step],last=step===steps.length-1
  const next=async e=>{
@@ -60,8 +89,13 @@ export function Wizard({edit=false}){
   if(!last){go(step+1);return}
   busy(true)
   try{
-   const next=edit?{...s,p}:fresh(p)
-   if(edit){let d=day(new Date(),p.tz),entry=s.log[d];if(entry&&!entry.done?.length)next.log={...s.log,[d]:{...entry,base:undefined}}}
+   const profile={...p,sportDetail:p.sport===sports.at(-1)?p.sportDetail?.trim()||'':''}
+   const next=edit?{...s,p:profile}:fresh(profile)
+   if(edit){let d=day(new Date(),p.tz),entry=s.log[d];if(entry){
+      const updated=plan(next,d,entry.short).filter(t=>t.id==='business'||t.id==='sport')
+      const keep=(entry.base||[]).filter(t=>entry.done?.includes(t.id))
+      next.log={...s.log,[d]:{...entry,base:keep.length?[...keep,...updated.filter(t=>!entry.done.includes(t.id))]:undefined}}
+   }}
    await save(next);close();notify(edit?'Parcours mis à jour':'Bienvenue, '+p.name+' !');window.scrollTo(0,0)
   }catch{}finally{busy(false)}
  }
@@ -72,15 +106,15 @@ export function Wizard({edit=false}){
  <form onSubmit={next} className="stack" key={step}>
  {!step&&<><Field label="Comment veux-tu qu’on t’appelle ?" placeholder="Prénom ou pseudo" value={p.name} onChange={e=>patch({name:e.target.value})} required maxLength={32}/>
  <div className="group"><b>Choisis ton parcours</b>{tracks.map(([key,t,desc,Icon])=><button type="button" className={'choice '+(p.mode===key?'selected':'')} aria-pressed={p.mode===key} key={key} onClick={()=>patch({mode:key})}><Icon/><div><b>{t}</b><small>{desc}</small></div>{p.mode===key&&<Check/>}</button>)}</div></>}
- {current==='Ton sport'&&<>{group('Ton objectif',sports,'sport')}{group('Ton niveau',['Débutant','Intermédiaire','Régulier'],'level',true)}{group('Ton matériel',['Sans matériel','Avec haltères','En salle'],'equipment')}<small>Adapte chaque mouvement à tes capacités. Pendant la séance, tu pourras faire une pause ou passer un exercice.</small></>}
- {current==='Ton business'&&<><Field label="Nom de ton projet" placeholder="Ex. Studio vidéo" required value={p.project} onChange={e=>patch({project:e.target.value})} maxLength={45}/>
- {group('Ton activité',sectors,'sector')}{group('Où en es-tu ?',stages,'stage',true)}<Field label="Objectif de chiffre d’affaires sur la période (€)" type="number" min={1} max={10000000} required value={p.target||''} onChange={e=>patch({target:+e.target.value})}/></>}
+ {current==='Ton sport'&&<SportOptions p={p} patch={patch}/>}
+ {current==='Ton business'&&<BusinessOptions p={p} patch={patch}/>}
  {current==='Ton rythme'&&<><div className="group"><b>Quels jours peux-tu avancer ?</b>
  <div className="daypick">{days.map((k,i)=><button key={i} aria-pressed={p.days.includes(i)} type="button" className={p.days.includes(i)?'selected':''} onClick={()=>patch({days:p.days.includes(i)?p.days.filter(v=>v!==i):[...p.days,i]})}>{k}</button>)}</div>
  <small>Les autres jours sont réservés au repos. Ils ne cassent pas ta série.</small></div>
  {<div className="group"><b>Temps disponible par jour</b><Choices value={[15,30,45,60,90].indexOf(p.minutes)} items={['15 min','30 min','45 min','1 h','1 h 30']} change={i=>patch({minutes:[15,30,45,60,90][i]})}/></div>}
  <div className="group"><b>Durée de ton objectif</b><Choices value={[14,30,60,90].indexOf(p.horizon)} items={['14 jours','30 jours','60 jours','90 jours']} change={i=>patch({horizon:[14,30,60,90][i]})}/></div></>}
- {last&&<><p>{p.name}, tu réserves {p.minutes} minutes, {p.days.length} jour{p.days.length>1?'s':''} par semaine à ton comeback {modes[p.mode].toLowerCase()}.</p><label>Qu’est-ce qui te donne envie de revenir ?<textarea rows={3} value={p.why} placeholder="Je veux pouvoir me dire que…" onChange={e=>patch({why:e.target.value})} maxLength={300}/></label>
+ {last&&<><p>{p.name}, tu réserves {p.minutes} minutes, {p.days.length} jour{p.days.length>1?'s':''} par semaine à ton comeback {modes[p.mode].toLowerCase()}.</p>
+ <div className="reviewPlan">{p.mode!=='business'&&<div><Dumbbell size={19}/><span><b>{p.sport===sports.at(-1)?p.sportDetail:p.sport}</b><small>{(p.zones||[zones[0]]).join(' · ')} · {p.equipment}</small></span></div>}{p.mode!=='sport'&&<div><TrendingUp size={19}/><span><b>{p.project}</b><small>{p.specialty||p.sector} · {p.priority&&p.priority!==priorities[0]?p.priority:stages[p.stage]}</small></span></div>}</div><label>Qu’est-ce qui te donne envie de revenir ?<textarea rows={3} value={p.why} placeholder="Je veux pouvoir me dire que…" onChange={e=>patch({why:e.target.value})} maxLength={300}/></label>
  {group('Quel ton préfères-tu ?',['Direct','Encourageant'],'tone',true)}<div className="hint">{p.tone?'Ton objectif compte toujours.':'Hé, souviens-toi de ce que tu t’étais promis.'} On s’y remet cinq minutes ?</div></>}
  <div className="row">{step>0&&<IconBtn title="Étape précédente" onClick={()=>go(step-1)}><ArrowLeft/></IconBtn>}<Button disabled={saving||(!p.days.length&&current==='Ton rythme')}>{last?(edit?'Enregistrer':'Démarrer mon comeback'):'Continuer'}</Button></div>
  </form></div></div>

@@ -1,0 +1,40 @@
+.homeGrid{display:grid;grid-template-columns:1.35fr 1fr;grid-template-areas:'climb tasks' 'extras tools';gap:18px;align-items:start}
+.ascentHome{grid-area:climb;min-width:0}.todayList{grid-area:tasks;min-width:0;align-self:stretch}.homeExtras{grid-area:extras}.shortcutRow{grid-area:tools;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.shortcutRow button{display:flex;align-items:center;justify-content:center;gap:10px;font-size:14px;padding:20px 10px}
+.shortcutRow button svg{color:var(--a)}.levelRow{padding:18px 22px;gap:18px}.levelRow .track{height:5px;margin-top:8px}
+.todayList>.stack{gap:4px;margin-top:10px}.mainMission{width:100%;margin-top:14px;min-height:50px}
+.todayList .task{padding:12px 0}.todayList .tick{position:relative}.tick:before{content:'';position:absolute;inset:-8px}.task .tick,.task .tick:hover{position:relative}.todayList .task:first-child .grow strong{font-size:16px}
+.expedition{display:block;width:100%;position:relative;overflow:hidden;border-radius:20px;text-align:left;background:#181313;isolation:isolate;border:1px solid #ffffff0f;color:white!important}
+.ridge{isolation:isolate;position:relative;width:100%;height:clamp(265px,42vw,390px);background:url('/dawn.webp') 66% center /cover no-repeat,#793810;overflow:hidden}
+.ridge.mini{height:clamp(292px,24vw,368px)}.ridge canvas{display:block;width:100%;height:100%;position:relative;z-index:1}
+.ridge:before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#0b06068c,transparent 36%),linear-gradient(140deg,#0006,transparent 42%)}
+.alttext,.over{position:absolute;left:25px;right:25px;top:20px}.alttext span,.trailcaption span{display:inline-flex;align-items:center;gap:6px}.alttext span{font-size:12px;letter-spacing:1.6px;text-transform:uppercase}.alttext strong{display:block;font:400 44px/1.1 Anton;margin-top:5px;text-transform:uppercase}.trailcaption{position:absolute;inset:auto 0 0 0;display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:32px 25px 20px;background:linear-gradient(transparent,#0b0b0bf2)}.trailcaption span+span{font-size:12px;background:#ffffff1a;border:1px solid #fff3;backdrop-filter:blur(8px);padding:7px 12px;border-radius:24px}
+.expedition:hover .trailcaption span+span{background:var(--a);color:#110b07}
+.climbDialog{max-width:min(94vw,730px);border:1px solid #ffffff25;background:#0e0e10}
+.reward{padding:8px 26px 26px}.reward h3{font-size:clamp(29px,4.2vw,45px)}.reward b{font-size:14px;color:#ff9145;white-space:nowrap}.reward p{margin:12px auto 20px;min-height:24px}.reward .btn{min-height:47px;font-size:14px}
+.over{display:flex;align-items:center;justify-content:space-between;top:15px}.over .eyebrow{color:#fff}.over .iconbtn{background:#0007;border-color:#fff4}
+@media(max-width:865px){
+ .homeGrid{grid-template-columns:1fr;grid-template-areas:'climb' 'tasks' 'tools' 'extras';gap:13px}.ridge.mini{height:clamp(214px,52vw,295px)}.alttext{top:17px;left:18px}.alttext strong{font-size:32px}.alttext span{font-size:10px}.trailcaption{padding:19px 16px 12px;font-size:12px}.trailcaption span+span{padding:6px 10px}.dash .top.todayTop{margin:18px 0}.todayTop h2{font-size:32px}.todayList .task{min-height:62px;padding:9px 0}.todayList>.stack{margin-top:4px}.dash .shortcutRow .box{font-size:13px;padding:16px 4px;gap:6px}.homeExtras .inspiration{padding-bottom:10px}.reward{padding:5px 18px 22px}.over{left:16px;right:16px}.todayList .mainMission{margin-top:8px}.expedition{border-radius:17px}
+}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+ @keyframes wordIn{from{opacity:0;filter:blur(3px);transform:translateY(15px) skewX(-5deg)}to{opacity:1;filter:none;transform:translateY(0) skewX(-5deg)}}
+ @keyframes ticked{0%{transform:scale(.7)}60%{transform:scale(1.2)}100%{transform:none}}
+ @keyframes arrow{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+ @keyframes light{0%,100%{filter:brightness(.95)}55%{filter:brightness(1.07)}}
+ .hero h1{animation:wordIn .64s cubic-bezier(.15,.9,.24,1) both}.heroin>p,.heroin .ctas{animation:enter .53s .14s ease both}.heroin .ctas{animation-delay:.22s}.hero:before{animation:light 10s ease-in-out infinite}.down svg{animation:arrow 2.2s ease-in-out infinite}
+ .task.done .tick,.reward b{animation:ticked .38s ease-out}.dash .inner,.wizard form,dialog[open],details[open]>p,.routecontent .go{animation:enter .28s cubic-bezier(.21,.76,.43,1) both}
+ .btn:hover>svg:last-child{transform:translateX(3px)}.btn svg{transition:transform .23s}.shortcutRow .box:hover{transform:translateY(-3px);border-color:#ff8a4866}.dash .task,.line{transition:color .25s,background .25s}
+ .homeGrid .inspiration{animation:enter .35s ease-out both}
+}
+.over{flex-direction:row-reverse;justify-content:flex-end;gap:12px}.over .eyebrow{letter-spacing:.1em}.trailcaption{padding-top:10px}
+.picker select{width:100%;margin-top:7px;padding:12px 13px;font-size:15px;line-height:1.55}.picker{min-width:0}
+.pickGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.zonePills{gap:7px}.zonePills button{min-height:40px;padding:8px 12px;font-size:13px}
+.reviewPlan{display:grid;gap:12px;padding:17px;border-radius:12px;background:#ffffff06}.reviewPlan>div{display:flex;align-items:center;gap:15px;font-size:14px}.reviewPlan svg{color:var(--a)}
+@media(max-width:430px){.pickGrid{grid-template-columns:1fr}.wizard .group .row>b{font-size:14px}.zonePills button{padding:9px 10px}.wizard form{gap:14px}.wizard .choices:not(.zonePills){gap:6px}.wizard .choices:not(.zonePills) button{padding:8px 9px}}
+.logo img{display:block;width:43px;height:auto;flex-shrink:0}.logo{gap:9px}
+@media(max-width:670px){.logo img{width:34px}.logo{gap:7px}}
+.longHill{display:grid;gap:15px}.trailLong{position:relative;overflow:hidden;border-radius:13px}.trailLong .ridge.mini{height:clamp(200px,33vw,276px)}.trailLongLabel{position:absolute;left:20px;top:15px;text-shadow:0 2px 6px #0008}.trailLongLabel b{font:400 36px Anton}.trailLongLabel small{color:#fff}.longHill>.row .eyebrow{letter-spacing:.07em}
+@media(min-width:866px){.homeExtras{display:grid;grid-column:1;grid-row:2}.shortcutRow{grid-column:2;grid-row:2}}
+@media(max-width:425px){.trailLongLabel{left:13px;top:10px}.trailLongLabel b{font-size:30px}}
