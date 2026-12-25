@@ -178,6 +178,14 @@ export class Comeback extends DurableObject{
    return J(updated)
   }
   if(op==='unsubscribe'){this.run('DELETE FROM devices WHERE uid=?',a.uid);return J({ok:true})}
+  if(op==='push-test'){
+   this.rate('push'+a.uid,8,HOUR)
+   const sub=parse(subscription,b.sub)
+   let status=0
+   try{status=await push(this.get('vapid'),sub,url.origin,'Test réussi. Ta prochaine victoire commence maintenant.','test-'+t)}catch{}
+   if(status<200||status>299)fail(502,'Le service de notification n’a pas accepté le test. Vérifie les autorisations de ton téléphone et réessaie.')
+   return J({ok:true,acceptedAt:new Date().toISOString()})
+  }
   if(op==='subscribe'){
    this.rate('push'+a.uid,8,HOUR)
    const sub=parse(subscription,b.sub)
