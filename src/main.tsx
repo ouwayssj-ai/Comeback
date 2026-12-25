@@ -1,0 +1,53 @@
+import React,{useState,useEffect,useRef} from 'react'
+import {createRoot} from 'react-dom/client'
+import {Context,Dialog,Auth,Backup,api,Install,Logo} from './ui'
+import {Landing,Wizard,Preview} from './start'
+import {Dash,Session,Custom,Journal,Letter,Deal} from './dash'
+import {Admin,Reminders,Account,Pay} from './settings'
+import {Legal} from './legal'
+import {day,tasks} from './plan'
+import './app.css'
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
+const resetKey=location.hash.startsWith('#reset=')?location.hash.slice(7):''
+if(resetKey)history.replaceState(null,'','/')
+function App(){
+ const [app,set]=useState<any>(),[mode,setMode]=useState('total'),[tab,page]=useState('Aujourd’hui'),[selected,date]=useState(''),[historyStack,push]=useState<any[]>(resetKey?[['reset',null]]:[]),[toast,msg]=useState(''),[offline,down]=useState(false),[,clock]=useState(0)
+ const busy=useRef(false),timer=useRef<any>(null)
+ const refresh=async()=>{const v=await api('me');set(v);down(false)}
+ const notify=x=>{msg(x);clearTimeout(timer.current);timer.current=setTimeout(()=>msg(''),4400)}
+ useEffect(()=>{
+  refresh().catch(()=>down(true))
+  const error=e=>{e.preventDefault();notify(e.reason?.message||'Impossible de terminer cette action.')}
+  window.addEventListener('unhandledrejection',error)
+  const i=setInterval(()=>clock(v=>v+1),30000)
+  return()=>{clearInterval(i);window.removeEventListener('unhandledrejection',error)}
+ },[])
+ const open=(name,data=null)=>push(v=>[...v,[name,data]])
+ const replace=(name,data=null)=>push(v=>[...v.slice(0,-1),[name,data]])
+ const close=()=>push(v=>v.slice(0,-1))
+ const nav=(t,k='')=>{page(t);date(k);window.scrollTo(0,0)}
+ const a=app?.profile,s=a?.state,d=day(new Date(),s?.p.tz)
+ const save=async state=>{
+  if(busy.current)throw Error('Enregistrement en cours, réessaie dans un instant.')
+  busy.current=true
+  try{
+   const {revision}=await api('state',{state,revision:a.revision})
+   set(v=>({...v,profile:{...v.profile,state,revision}}))
+  }catch(e){notify(e.message);throw e}finally{busy.current=false}
+ }
+ const entry=(date,delta)=>{
+  const old=s.log[date]||{},next={...old,...delta}
+  if(!('base' in delta)&&!old.base&&date<=d)next.base=tasks(s,date).filter(t=>['business','sport'].includes(t.id))
+  return save({...s,log:{...s.log,[date]:next}})
+ }
+ const [modal,data]=historyStack.at(-1)||[]
+ if(offline)return <div className="fullpage"><div className="box stack"><Logo/><p>La connexion a été interrompue ou ton accès privé a expiré.</p><button className="btn" onClick={()=>location.reload()}>Réessayer</button></div></div>
+ if(!app)return <div className="fullpage"><Logo/></div>
+ const contents={login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:<Legal name={data}/>,reminders:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>}
+ return <Context.Provider value={{s,d,app,save,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify}}>
+ {!a?<Landing/>:!a.access?<Pay/>:!s?<Wizard/>:<Dash/>}
+ {modal&&<Dialog key={modal} title={data&&typeof data==='string'&&modal==='legal'?data:'COMEBACK'} wide={['admin','legal','wizard'].includes(modal)} sticky={modal==='backup'}>{contents[modal]}{toast&&<div role="status" className="toast insideToast">{toast}</div>}</Dialog>}
+ {!modal&&toast&&<div role="status" className="toast">{toast}</div>}
+ </Context.Provider>
+}
+createRoot(document.getElementById('root')).render(<App/>)

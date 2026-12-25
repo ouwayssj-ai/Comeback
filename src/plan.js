@@ -43,7 +43,7 @@ export const add=(date,n)=>new Date(Date.parse(date)+86400000*n).toISOString().s
 export const diff=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/86400000)
 export const wd=d=>(new Date(d).getUTCDay()+6)%7
 export const weekstart=d=>add(d,-wd(d))
-export const nice=(d,options={weekday:'long',day:'numeric',month:'long'})=>new Date(d+'T12:00Z').toLocaleDateString('fr-FR',{...options,timeZone:'UTC'})
+export const nice=(d,options=undefined)=>new Date(d+'T12:00Z').toLocaleDateString('fr-FR',{...(options||{weekday:'long',day:'numeric',month:'long'}),timeZone:'UTC'})
 export const quote=d=>quotes[Math.floor(Date.parse(d)/86400000)%quotes.length]
 export function newProfile(date,tz,mode='total'){
  return {name:'',mode,tz,start:date,days:[wd(date),(wd(date)+2)%7,(wd(date)+4)%7],minutes:30,sport:sports[0],level:0,equipment:'Sans matériel',project:'',sector:sectors[0],stage:0,target:500,why:'',horizon:30,reminders:['08:00','12:30','17:00','20:30'],tone:0}
@@ -60,11 +60,11 @@ export function workout(p,n=0,short=false,effort=0){
  const level=Math.max(0,Math.min(2,p.level+effort)), endurance=p.sport===sports[2], light=short||p.sport===sports[3]
  const reps=[5,8,10][level]+Math.min(2,Math.floor(n/6)), strength=p.sport===sports[1]
  const minutes=short?5:Math.floor(p.minutes/(p.mode==='total'?2:1))
- const sets=light?1:Math.min(level+1,Math.max(1,Math.floor(minutes/7)))
+ const sets=light?1:Math.min(level+1,Math.max(1,Math.floor((minutes-1)/6)))
  const equip=p.equipment==='Avec haltères'?'Flexions avec charge légère':p.equipment==='En salle'?'Vélo à allure facile':'Assis-debout sur une chaise'
  const list=[['Mise en route','Marche tranquille, épaules relâchées',60]]
  for(let i=0;i<sets;i++){
-  const block=endurance||light?[['Marche active','Garde une allure qui te permet de parler.',light?60:120+level*30],['Pas de côté','Garde le mouvement confortable.',40],['Marche lente','Ralentis pour récupérer.',60]]:[
+  const block=endurance||light?[['Marche active','Garde une allure qui te permet de parler.',light?50:120+level*30],['Pas de côté','Garde le mouvement confortable.',40],['Marche lente','Ralentis pour récupérer.',60]]:[
  [equip,p.equipment==='En salle'?'Garde une résistance confortable.':reps+' répétitions lentes, pieds bien à plat.',50],
  [strength?'Pompes au mur':'Montées sur les pointes',reps+' répétitions contrôlées.',45],
  ['Marche sur place','Bouge les bras sans forcer.',45],
@@ -82,7 +82,7 @@ export function plan(s,d,short=false){
   if(p.mode!=='business'){
     const past=hist.filter(([,a])=>a.done?.includes('sport')),last=past.at(-1)?.[1]?.effort
     const light=last===2||past.filter(([k])=>diff(d,k)<3).length>=2
-    const list=workout(p,count('sport'),short||light,light?-1:last===0&&past.length>=3?1:0)
+    const list=workout(p,count('sport'),short||light||minutes<8,light?-1:last===0&&past.length>=3?1:0)
     tasks.push({id:'sport',title:light?'Récupération active':short?'Bouger cinq minutes':p.sport===sports[2]?'Endurance douce':p.sport===sports[1]?'Renforcement complet':'Remise en mouvement',body:light?'Après tes derniers efforts, garde une allure douce.':p.sport+' · '+p.equipment,minutes:Math.ceil(list.reduce((a,b)=>a+Number(b[2]),0)/60),list})
   }
   if(p.mode!=='sport'){

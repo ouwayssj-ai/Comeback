@@ -6,7 +6,7 @@ export async function keys(){
  return {privateJWK:await crypto.subtle.exportKey('jwk',pair.privateKey),pub:Buffer.from(await crypto.subtle.exportKey('raw',pair.publicKey)).toString('base64url')}
 }
 export async function push(key,subscription,origin,body,tag){
- const args=await buildPushHTTPRequest({privateJWK:key.privateJWK,subscription,message:{payload:{title:'COMEBACK',body,tag},adminContact:origin}})
+ const args=await buildPushHTTPRequest({privateJWK:key.privateJWK,subscription,message:{payload:{title:'COMEBACK',body,tag},adminContact:origin,options:{ttl:900}}})
  return (await fetch(args.endpoint,{method:'POST',headers:args.headers,body:args.body,redirect:'error',signal:AbortSignal.timeout(7000)})).status
 }
 export function readyReminders(s,now){

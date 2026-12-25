@@ -10,7 +10,7 @@ const parse=(schema,value)=>{const a=schema.safeParse(value);if(!a.success)fail(
 const valid=pass=>{if(!code.safeParse(pass).success)fail(400,'Choisis un mot de passe de 10 à 128 caractères.');return pass}
 const harden=r=>{
  const res=new Response(r.body,r)
- for(const [k,v] of Object.entries({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'self'; base-uri 'none'; script-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; connect-src 'self'",'Permissions-Policy':'geolocation=(), microphone=(), camera=()'}))res.headers.set(k,v)
+ for(const [k,v] of Object.entries({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'same-origin','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'self'; base-uri 'none'; script-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; connect-src 'self'",'Permissions-Policy':'geolocation=(), microphone=(), camera=()'}))res.headers.set(k,v)
  return res
 }
 export default {async fetch(req,e){

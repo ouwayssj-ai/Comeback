@@ -35,7 +35,7 @@ export async function whop(e,route,body){
  return r.json()
 }
 export const whopUrl=url=>{try{let u=new URL(url);return /^https:$/.test(u.protocol)&&/(^|\.)whop\.com$/.test(u.hostname)&&!/fondateur/i.test(decodeURIComponent(u.href))}catch{return false}}
-export function memberOK(m,e){return m.product_id===e.WHOP_PRODUCT&&m.variant_id===e.WHOP_VARIANT&&(!m.account_id||m.account_id===e.WHOP_ACCOUNT)&&/^user_\w+$/.test(m.user_id)&&/^mem_\w+$/.test(m.id)}
+export function memberOK(m,e){return m.product_id===e.WHOP_PRODUCT&&m.variant_id===e.WHOP_VARIANT&&(m.account_id||m.account?.id)===e.WHOP_ACCOUNT&&/^user_\w+$/.test(m.user_id)&&/^mem_\w+$/.test(m.id)}
 export function gatePage(bad=false){
  return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accès privé · COMEBACK</title><style>
  *{box-sizing:border-box}body{display:grid;place-items:center;min-height:100svh;margin:0;background:radial-gradient(ellipse at 75% 110%,#462512,transparent 58%),#0c0c0d;color:#fff;font:16px system-ui}

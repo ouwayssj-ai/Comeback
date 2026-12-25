@@ -1,0 +1,82 @@
+import React,{useEffect,useState} from 'react'
+import {Bell,CalendarDays,Settings2,Download,ArrowRight,ChevronRight,LogOut,KeyRound,FileText,ShieldCheck,Check,Plus,LockKeyhole,Mail,LifeBuoy,Wallet} from 'lucide-react'
+import {api,ui,Button,Field,Label,saveFile,Logo,Footer,Choices} from './ui'
+import {modes} from './plan'
+export function Settings(){
+ const {app,s,open,notify}=ui(),a=app.profile
+ const exportData=async()=>saveFile(new Blob([JSON.stringify(await api('export',{}),null,2)],{type:'application/json'}),'COMEBACK-donnees.json')
+ const list=(items:any[])=>items.map(([t,Icon,op])=><button key={t} className="line textleft" onClick={()=>typeof op==='function'?op():open(op)}><Icon size={20}/><span className="grow">{t}</span><ChevronRight size={17}/></button>)
+ return <><div className="top"><Label>Mon profil</Label><h2>{s.p.name}</h2><p>{a.email}</p></div><div className="grid2"><div className="stack">
+ <div className="box stack"><h4>Comeback {modes[s.p.mode]}</h4><p>{s.p.days.length} jours par semaine · {s.p.minutes} min par jour</p>{list([['Modifier mon parcours',Settings2,'wizard'],['Mes notifications',Bell,'reminders'],['Installer l’application',Download,'install'],['Contacter le support',LifeBuoy,()=>open('legal','Support')]])}</div>
+ <div className="box stack"><h4>Abonnement</h4><p>{app.private?'Accès privé · Aucun paiement':'3,99 € tous les 30 jours · Renouvellement automatique'}</p>
+ {a.manage&&<a href={a.manage} className="link">Gérer sur Whop <ArrowRight/></a>}
+ {['Résilier votre contrat','Renoncer au contrat ici','Remboursement'].map(k=><button className="link" key={k} onClick={()=>open('legal',k)}>{k}</button>)}
+ {a.tickets.map(t=><small key={t.key}>{t.kind} · {new Date(t.created).toLocaleDateString('fr-FR')} · {t.status}</small>)}</div>
+ </div><div className="stack"><div className="box stack"><h4>Compte et confidentialité</h4>
+ {list([['Nouveau code de secours',KeyRound,'renew'],['Exporter mes données',Download,exportData],['Confidentialité',FileText,()=>open('legal','Confidentialité')],['Me déconnecter',LogOut,'logout']])}
+ <button className="danger" onClick={()=>open('delete')}>Supprimer mon compte</button></div>
+ {app.admin&&<div className="box stack"><h4>Administration</h4><p>Renseigne les informations de ton entreprise, le support et les mentions légales.</p><Button style="secondary" onClick={()=>open('admin')}>Gérer COMEBACK</Button></div>}</div></div></>
+}
+export function Account({type}:any){
+ const {replace,refresh,close,notify}=ui(),del=type==='delete',out=type==='logout'
+ return <form className="stack" onSubmit={async e=>{e.preventDefault()
+  const data=await api(out?'logout':del?'delete':'backup',Object.fromEntries(new FormData(e.currentTarget)))
+  if(data.backup){replace('backup',data.backup);return}
+  location.replace('/')
+ }}><Label>Mon compte</Label><h2>{out?'Se déconnecter ?':del?'Supprimer mon compte ?':'Code de secours'}</h2>
+ <p>{out?'Tes données enregistrées restent disponibles. Les rappels seront désactivés.':del?'Tes missions, notes, dossiers et données de compte seront supprimés définitivement. Exporte-les si tu veux en garder une copie. Les pièces de paiement soumises à des obligations de conservation restent gérées par Whop.':'Générer un nouveau code invalide immédiatement l’ancien.'}</p>
+ {!out&&<Field type="password" autoComplete="current-password" name="password" label="Ton mot de passe" required/>}<Button>{out?'Me déconnecter':del?'Supprimer définitivement':'Générer mon code'}</Button></form>
+}
+export function Reminders(){
+ const {app,s,save,refresh,notify,close}=ui(),[v,set]=useState(s.p.reminders),[pending,busy]=useState(false),[error,err]=useState('')
+ const available='Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window
+ const [on,mark]=useState(false)
+ useEffect(()=>{if(available&&app.profile.device)navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(sub=>mark(!!sub))},[])
+ const action=async off=>{
+  busy(true);err('')
+  try{
+   if(off){await api('unsubscribe',{});if(available)await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe();mark(false)}
+   else{
+    if(!available)throw Error('Ajoute COMEBACK à ton écran d’accueil puis réessaie dans l’application installée.')
+    if(!v.some(Boolean)||new Set(v.filter(Boolean)).size!==v.filter(Boolean).length)throw Error('Choisis au moins un horaire et évite les doublons.')
+    if(await Notification.requestPermission()!=='granted')throw Error('Autorise les notifications dans les réglages de ton navigateur puis réessaie.')
+    const reg=await navigator.serviceWorker.ready
+    if(!on){
+     const key=Uint8Array.from(atob(app.pub.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
+     const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
+     await api('subscribe',{sub:sub.toJSON()});mark(true)
+    }
+    await save({...s,p:{...s.p,reminders:v,tz:Intl.DateTimeFormat().resolvedOptions().timeZone}})
+   }
+   await refresh();close();notify(off?'Rappels désactivés':'Rappels enregistrés')
+  }catch(e){err(e.message)}finally{busy(false)}
+ }
+ return <div className="stack"><Label>Rythme quotidien</Label><h2>Mes rappels</h2><p>Jusqu’à quatre notifications par jour sur un appareil. Après la pensée du jour, les rappels s’arrêtent quand tes missions sont terminées. Efface une heure pour la désactiver.</p>
+ {['Pensée du jour','Pause de midi','Missions en attente','Dernier rappel'].map((l,i)=><div className="row" key={i}><label className="grow" htmlFor={'time'+i}>{l}</label><input id={'time'+i} type="time" value={v[i]} onChange={e=>set(v.map((x,j)=>j===i?e.target.value:x))}/><button className="link" onClick={()=>set(v.map((x,j)=>j===i?x?'':['08:00','12:30','17:00','20:30'][i]:x))}>{v[i]?'Couper':'Activer'}</button></div>)}
+ <small>{Intl.DateTimeFormat().resolvedOptions().timeZone} · Les heures sont indicatives. La réception dépend du téléphone et du réseau.</small>
+ {!available&&<div className="hint">Sur iPhone, ajoute le site à l’écran d’accueil via Safari, puis ouvre son icône. Sur Android, utilise Chrome.</div>}{error&&<div className="warn">{error}</div>}
+ <Button disabled={pending||!available} onClick={()=>action(false)}>{on?'Enregistrer':'Activer et tester'}</Button>
+ {app.profile.device&&<button disabled={pending} className="danger" onClick={()=>action(true)}>Désactiver tous les rappels</button>}</div>
+}
+const fields={company:'Nom légal ou raison sociale',form:'Forme juridique et capital si applicable',address:'Adresse du siège ou de domiciliation',register:'SIREN, immatriculation et ville du registre',vat:'N° TVA ou régime applicable',director:'Directeur de publication',phone:'Téléphone professionnel',support:'E-mail de support et de remboursement',mediator:'Médiateur de la consommation, adresse et site',host:'Hébergeur, raison sociale, adresse et téléphone',transfers:'Pays de traitement et garanties de transfert des données',data:'Durées de conservation, responsable et contact RGPD',guarantee:'Garantie légale des services numériques, encadré réglementaire et conditions applicables'}
+export function Admin(){
+ const {app,refresh,notify}=ui(),[a,set]=useState<any>(),[info,edit]=useState<any>({}),[busy,wait]=useState(false)
+ const load=()=>api('admin').then(v=>{set(v);edit(v.info)})
+ useEffect(()=>{load()},[])
+ if(!a)return <p>Chargement…</p>
+ const save=async e=>{e.preventDefault();wait(true);try{await api('admin',{info});await refresh();await load();notify('Informations enregistrées dans le test privé.')}finally{wait(false)}}
+ return <div className="stack"><Label>Accès propriétaire</Label><h2>Administration</h2>
+ <p>Le test privé contient {a.users} compte(s) et {a.devices.length} appareil(s) inscrit(s). Les ventes et les e-mails sortants sont désactivés.</p>
+ <div className="hint">Ces informations apparaîtront sur les pages légales. Ne renseigne aucun mot de passe ni aucune clé. Vérifie les textes avant leur utilisation commerciale.</div>
+ <details open><summary>Entreprise et support <Plus/></summary><form onSubmit={save} className="stack">{Object.entries(fields).map(([k,l])=><label key={k}>{l}{['guarantee','transfers','data','mediator','host'].includes(k)?<textarea rows={3} value={info[k]||''} maxLength={2000} onChange={e=>edit({...info,[k]:e.target.value})}/>:<input type={k==='support'?'email':'text'} value={info[k]||''} maxLength={300} onChange={e=>edit({...info,[k]:e.target.value})}/>}</label>)}<Button disabled={busy}>Enregistrer les informations</Button></form></details>
+ <details><summary>État des services <Plus/></summary>{[['Informations légales',a.legal],['Clé Whop paiement',a.checkout],['Clé Whop produits',a.products],['Signature des événements Whop',a.hook],['Expéditeur e-mail',a.mail],['Envoi de bienvenue sur Whop',false]].map(([k,b])=><div className="row status" key={k}><span>{k}</span><b>{b?'Renseigné':'À configurer'}</b></div>)}
+ <p>La présence d’une clé ne confirme pas une transaction. La récupération par code fonctionne indépendamment du service e-mail.</p>{a.devices.map((o,i)=><small key={i}>{o.result}</small>)}</details>
+ <details><summary>Message de bienvenue Whop <Plus/></summary><p className="pre">{a.welcome}</p><Button onClick={async()=>{await navigator.clipboard.writeText(a.welcome);notify('Message copié')}}>Copier le message</Button></details>
+ <details><summary>Demandes reçues ({a.tickets.length}) <Plus/></summary>{a.tickets.map(t=><div key={t.key} className="stack"><b>{t.kind} · {t.status}</b><small>{new Date(t.created).toLocaleString('fr-FR')} · {t.key}</small><p>{t.body}</p>{t.status!=='Traité'&&<button className="link" onClick={async()=>{await api('ticket-close',{key:t.key});load()}}>Marquer traité</button>}</div>)}</details></div>
+}
+export function Pay(){
+ const {app,open}=ui()
+ return <div className="fullpage"><div className="box stack wizard"><Logo/><Label>Ton abonnement</Label><h2>Accès complet</h2><h4>3,99 € TTC tous les 30 jours</h4><p>Sport, Business et Total. Renouvellement automatique, résiliation possible à tout moment. Ton accès démarre dès confirmation du paiement par Whop.</p>
+ {app.sales?<form className="stack" onSubmit={async e=>{e.preventDefault();const r=await api('checkout',{agree:true});location.assign(r.url)}}><label className="check"><input type="checkbox" required/><span>J’accepte les <button type="button" className="link" onClick={()=>open('legal','CGV')}>CGV</button> et demande expressément l’accès dès le paiement, avant la fin du délai de rétractation.</span></label><Button>Commander et payer 3,99 €</Button></form>:<p>Les inscriptions sont fermées.</p>}
+ <button onClick={()=>location.reload()} className="link">Vérifier mon accès</button><button onClick={()=>open('logout')}>Me déconnecter</button><Footer/></div></div>
+}
