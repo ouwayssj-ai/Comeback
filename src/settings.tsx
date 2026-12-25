@@ -32,20 +32,30 @@ export function Reminders(){
  const available='Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window
  const [on,mark]=useState(false)
  useEffect(()=>{if(available&&app.profile.device)navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(sub=>mark(!!sub)).catch(()=>{})},[])
- const getSubscription=async()=>{
+ const getSubscription=async(reset=false)=>{
   if(!available)throw Error('Ajoute COMEBACK à ton écran d’accueil puis réessaie dans l’application installée.')
   if(await Notification.requestPermission()!=='granted')throw Error('Autorise les notifications dans les réglages de ton navigateur puis réessaie.')
   const reg=await Promise.race([navigator.serviceWorker.ready,new Promise<never>((_,reject)=>setTimeout(()=>reject(Error('L’application n’est pas encore prête. Recharge cette page puis réessaie.')),10000))])
   const key=Uint8Array.from(atob(app.pub.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
-  return await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
+  let sub=await reg.pushManager.getSubscription()
+  if(sub){
+   const old=sub.options.applicationServerKey&&new Uint8Array(sub.options.applicationServerKey)
+   if(reset||old&&(old.length!==key.length||old.some((v,i)=>v!==key[i]))){await sub.unsubscribe();sub=null;mark(false)}
+  }
+  return sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
+ }
+ const send=async(op,sub)=>{
+  try{return await api(op,{sub:sub.toJSON()})}catch(e){if(e.code!=='PUSH_EXPIRED')throw e}
+  const renewed=await getSubscription(true)
+  return api(op,{sub:renewed.toJSON()})
  }
  const test=async()=>{
   busy('test');err('');done('')
   try{
    const sub=await getSubscription()
-   await api('push-test',{sub:sub.toJSON()})
+   await send('push-test',sub)
    done('Notification acceptée par le service push. Regarde tes notifications sur ce téléphone. Tes horaires n’ont pas changé.')
-  }catch(e){err(e.message)}finally{busy('')}
+  }catch(e){err(e.status===429?'Tu as effectué plusieurs essais. Attends une minute et réessaie.':e.message)}finally{busy('')}
  }
  const action=async off=>{
   busy(off?'off':'save');err('');done('')
@@ -54,11 +64,11 @@ export function Reminders(){
    else{
     if(!v.some(Boolean)||new Set(v.filter(Boolean)).size!==v.filter(Boolean).length)throw Error('Choisis au moins un horaire et évite les doublons.')
     const sub=await getSubscription()
-    if(!on){await api('subscribe',{sub:sub.toJSON()});mark(true)}
+    if(!on){await send('subscribe',sub);mark(true)}
     await save({...s,p:{...s.p,reminders:v,tz:Intl.DateTimeFormat().resolvedOptions().timeZone}})
    }
    await refresh();close();notify(off?'Rappels désactivés':'Rappels enregistrés')
-  }catch(e){err(e.message)}finally{busy('')}
+  }catch(e){err(e.status===429?'Tu as effectué plusieurs essais. Attends une minute et réessaie.':e.message)}finally{busy('')}
  }
  return <div className="stack"><Label>Rythme quotidien</Label><h2>Mes rappels</h2><p>Jusqu’à quatre notifications par jour sur un appareil. Après la pensée du jour, les rappels s’arrêtent quand tes missions sont terminées. Efface une heure pour la désactiver.</p>
  <div className="box stack"><div className="row"><Bell size={20}/><h4 className="grow">Tester sur ce téléphone</h4></div><p>Reçois une vraie notification push immédiatement, même si tes rappels quotidiens ne sont pas activés.</p><Button style="secondary" icon={false} disabled={!!pending||!available} onClick={test}><Bell size={18}/>{pending==='test'?'Envoi en cours…':'Envoyer une notification de test'}</Button>{success&&<div className="hint" role="status">{success}</div>}</div>
