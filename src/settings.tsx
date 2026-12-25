@@ -28,35 +28,45 @@ export function Account({type}:any){
  {!out&&<Field type="password" autoComplete="current-password" name="password" label="Ton mot de passe" required/>}<Button>{out?'Me déconnecter':del?'Supprimer définitivement':'Générer mon code'}</Button></form>
 }
 export function Reminders(){
- const {app,s,save,refresh,notify,close}=ui(),[v,set]=useState(s.p.reminders),[pending,busy]=useState(false),[error,err]=useState('')
+ const {app,s,save,refresh,notify,close}=ui(),[v,set]=useState(s.p.reminders),[pending,busy]=useState(''),[error,err]=useState(''),[success,done]=useState('')
  const available='Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window
  const [on,mark]=useState(false)
- useEffect(()=>{if(available&&app.profile.device)navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(sub=>mark(!!sub))},[])
+ useEffect(()=>{if(available&&app.profile.device)navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(sub=>mark(!!sub)).catch(()=>{})},[])
+ const getSubscription=async()=>{
+  if(!available)throw Error('Ajoute COMEBACK à ton écran d’accueil puis réessaie dans l’application installée.')
+  if(await Notification.requestPermission()!=='granted')throw Error('Autorise les notifications dans les réglages de ton navigateur puis réessaie.')
+  const reg=await Promise.race([navigator.serviceWorker.ready,new Promise<never>((_,reject)=>setTimeout(()=>reject(Error('L’application n’est pas encore prête. Recharge cette page puis réessaie.')),10000))])
+  const key=Uint8Array.from(atob(app.pub.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
+  return await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
+ }
+ const test=async()=>{
+  busy('test');err('');done('')
+  try{
+   const sub=await getSubscription()
+   await api('push-test',{sub:sub.toJSON()})
+   done('Notification acceptée par le service push. Regarde tes notifications sur ce téléphone. Tes horaires n’ont pas changé.')
+  }catch(e){err(e.message)}finally{busy('')}
+ }
  const action=async off=>{
-  busy(true);err('')
+  busy(off?'off':'save');err('');done('')
   try{
    if(off){await api('unsubscribe',{});if(available)await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe();mark(false)}
    else{
-    if(!available)throw Error('Ajoute COMEBACK à ton écran d’accueil puis réessaie dans l’application installée.')
     if(!v.some(Boolean)||new Set(v.filter(Boolean)).size!==v.filter(Boolean).length)throw Error('Choisis au moins un horaire et évite les doublons.')
-    if(await Notification.requestPermission()!=='granted')throw Error('Autorise les notifications dans les réglages de ton navigateur puis réessaie.')
-    const reg=await navigator.serviceWorker.ready
-    if(!on){
-     const key=Uint8Array.from(atob(app.pub.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
-     const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})
-     await api('subscribe',{sub:sub.toJSON()});mark(true)
-    }
+    const sub=await getSubscription()
+    if(!on){await api('subscribe',{sub:sub.toJSON()});mark(true)}
     await save({...s,p:{...s.p,reminders:v,tz:Intl.DateTimeFormat().resolvedOptions().timeZone}})
    }
    await refresh();close();notify(off?'Rappels désactivés':'Rappels enregistrés')
-  }catch(e){err(e.message)}finally{busy(false)}
+  }catch(e){err(e.message)}finally{busy('')}
  }
  return <div className="stack"><Label>Rythme quotidien</Label><h2>Mes rappels</h2><p>Jusqu’à quatre notifications par jour sur un appareil. Après la pensée du jour, les rappels s’arrêtent quand tes missions sont terminées. Efface une heure pour la désactiver.</p>
+ <div className="box stack"><div className="row"><Bell size={20}/><h4 className="grow">Tester sur ce téléphone</h4></div><p>Reçois une vraie notification push immédiatement, même si tes rappels quotidiens ne sont pas activés.</p><Button style="secondary" icon={false} disabled={!!pending||!available} onClick={test}><Bell size={18}/>{pending==='test'?'Envoi en cours…':'Envoyer une notification de test'}</Button>{success&&<div className="hint" role="status">{success}</div>}</div>
  {['Pensée du jour','Pause de midi','Missions en attente','Dernier rappel'].map((l,i)=><div className="row" key={i}><label className="grow" htmlFor={'time'+i}>{l}</label><input id={'time'+i} type="time" value={v[i]} onChange={e=>set(v.map((x,j)=>j===i?e.target.value:x))}/><button className="link" onClick={()=>set(v.map((x,j)=>j===i?x?'':['08:00','12:30','17:00','20:30'][i]:x))}>{v[i]?'Couper':'Activer'}</button></div>)}
  <small>{Intl.DateTimeFormat().resolvedOptions().timeZone} · Les heures sont indicatives. La réception dépend du téléphone et du réseau.</small>
- {!available&&<div className="hint">Sur iPhone, ajoute le site à l’écran d’accueil via Safari, puis ouvre son icône. Sur Android, utilise Chrome.</div>}{error&&<div className="warn">{error}</div>}
- <Button disabled={pending||!available} onClick={()=>action(false)}>{on?'Enregistrer':'Activer et tester'}</Button>
- {app.profile.device&&<button disabled={pending} className="danger" onClick={()=>action(true)}>Désactiver tous les rappels</button>}</div>
+ {!available&&<div className="hint">Sur iPhone, ajoute le site à l’écran d’accueil via Safari, puis ouvre son icône. Sur Android, utilise Chrome.</div>}{error&&<div className="warn" role="alert">{error}</div>}
+ <Button disabled={!!pending||!available} onClick={()=>action(false)}>{pending==='save'?'Enregistrement…':on?'Enregistrer':'Activer et tester les rappels'}</Button>
+ {app.profile.device&&<button disabled={!!pending} className="danger" onClick={()=>action(true)}>Désactiver tous les rappels</button>}</div>
 }
 const fields={company:'Nom légal ou raison sociale',form:'Forme juridique et capital si applicable',address:'Adresse du siège ou de domiciliation',register:'SIREN, immatriculation et ville du registre',vat:'N° TVA ou régime applicable',director:'Directeur de publication',phone:'Téléphone professionnel',support:'E-mail de support et de remboursement',mediator:'Médiateur de la consommation, adresse et site',host:'Hébergeur, raison sociale, adresse et téléphone',transfers:'Pays de traitement et garanties de transfert des données',data:'Durées de conservation, responsable et contact RGPD',guarantee:'Garantie légale des services numériques, encadré réglementaire et conditions applicables'}
 export function Admin(){
