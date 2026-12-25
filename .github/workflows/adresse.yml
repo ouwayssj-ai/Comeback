@@ -18,8 +18,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Contrôler les permissions Cloudflare en lecture seule
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN}
+          async function get(path){
+            const r=await fetch('https://api.cloudflare.com/client/v4/'+path,{headers})
+            const data=await r.json()
+            return {status:r.status,success:data.success,result:data.result}
+          }
+          const a=await get('accounts?per_page=50')
+          console.log('CB-CHECK account',a.status,a.success)
+          if(!a.success||a.result.length!==1)process.exit(0)
+          const base='accounts/'+a.result[0].id+'/'
+          const z=await get('zones?name=comebackappio.com&account.id='+a.result[0].id)
+          console.log('CB-CHECK zone',z.status,z.success,z.success?z.result.length:0)
+          if(z.success&&z.result.length===1){
+            console.log('CB-CHECK zone-state',z.result[0].status)
+            console.log('CB-CHECK nameservers',(z.result[0].name_servers||[]).filter(n=>/^[a-z0-9.-]+$/.test(n)).join(' '))
+          }
+          const d=await get(base+'workers/domains')
+          console.log('CB-CHECK domain-list',d.status,d.success,!!d.result?.find?.(x=>x.hostname==='comebackappio.com'))
+          const w=await get(base+'workers/scripts')
+          console.log('CB-CHECK private-worker',w.success,!!w.result?.some?.(x=>x.id==='comeback-prive-25'))
+          JS
       - run: npm ci --no-fund --no-audit
+        if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[lecture-domaine]') }}
       - name: Créer l’adresse si elle est libre et contrôler les deux accès
+        if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[lecture-domaine]') }}
         run: node adresse/deploy.mjs
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
