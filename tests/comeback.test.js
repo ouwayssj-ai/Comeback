@@ -127,3 +127,30 @@ test('Tous les objectifs et variantes sont enregistrables sans dépasser le cré
    assert(!task.body.includes('undefined'));assert(task.title.length>0)
  }
 })
+
+// A receiver implemented independently with Node's crypto must decrypt the exact
+// single-record Web Push body and verify its VAPID signature.
+import {createECDH,hkdfSync,createDecipheriv,createPublicKey,verify as verifySignature} from 'node:crypto'
+import {makePushRequest} from '../server/notify.js'
+test('Web Push moderne aes128gcm : déchiffrement indépendant et signature VAPID',async()=>{
+ const ua=createECDH('prime256v1');ua.generateKeys()
+ const auth=Buffer.from(crypto.getRandomValues(new Uint8Array(16))),key=await keys()
+ const sub={endpoint:'https://fcm.googleapis.com/fcm/send/testing',keys:{auth:auth.toString('base64url'),p256dh:ua.getPublicKey().toString('base64url')}}
+ const r=await makePushRequest(key,sub,'https://comebackappio.com','Notification réelle','test')
+ assert.equal(r.headers['Content-Encoding'],'aes128gcm');assert.equal(r.headers.Urgency,'high')
+ assert.equal(r.body.readUInt32BE(16),4096);assert.equal(r.body[20],65)
+ const salt=r.body.subarray(0,16),as=r.body.subarray(21,86),encrypted=r.body.subarray(86)
+ const secret=ua.computeSecret(as)
+ const ikm=hkdfSync('sha256',secret,auth,Buffer.concat([Buffer.from('WebPush: info\0'),ua.getPublicKey(),as]),32)
+ const cek=hkdfSync('sha256',ikm,salt,Buffer.from('Content-Encoding: aes128gcm\0'),16)
+ const nonce=hkdfSync('sha256',ikm,salt,Buffer.from('Content-Encoding: nonce\0'),12)
+ const decipher=createDecipheriv('aes-128-gcm',Buffer.from(cek),Buffer.from(nonce))
+ decipher.setAuthTag(encrypted.subarray(-16))
+ const plain=Buffer.concat([decipher.update(encrypted.subarray(0,-16)),decipher.final()])
+ assert.equal(plain.at(-1),2);assert.deepEqual(JSON.parse(plain.subarray(0,-1).toString()),{title:'COMEBACK',body:'Notification réelle',tag:'test'})
+ const match=r.headers.Authorization.match(/^vapid t=([^.]+)\.([^.]+)\.([^,]+), k=(.+)$/)
+ assert(match);assert.equal(match[4],key.pub)
+ assert.equal(JSON.parse(Buffer.from(match[2],'base64url')).aud,'https://fcm.googleapis.com')
+ const {kty,crv,x,y}=key.privateJWK
+ assert(verifySignature('sha256',Buffer.from(match[1]+'.'+match[2]),{key:createPublicKey({key:{kty,crv,x,y},format:'jwk'}),dsaEncoding:'ieee-p1363'},Buffer.from(match[3],'base64url')))
+})
