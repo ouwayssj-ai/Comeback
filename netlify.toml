@@ -1,0 +1,15 @@
+# The only static file is a fallback. The application and its secrets stay on Cloudflare.
+[build]
+  publish = "netlify/verrou"
+  command = "node --test netlify/route.test.mjs"
+  ignore = 'test -n "$CACHED_COMMIT_REF" && test -n "$COMMIT_REF" && git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- netlify netlify.toml'
+
+[[edge_functions]]
+  function = "comeback"
+  path = "/*"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "private, no-store"
+    X-Robots-Tag = "noindex, nofollow"
