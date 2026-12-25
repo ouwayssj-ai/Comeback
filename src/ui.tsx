@@ -5,7 +5,7 @@ export const ui=()=>useContext(Context)
 export async function api(op:string,b?:any){
  const r=await fetch('/api/'+op,b===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})
  const j=await r.json().catch(()=>({}))
- if(!r.ok)throw Error(j.error||'Connexion interrompue. Réessaie.')
+ if(!r.ok)throw Object.assign(Error(j.error||'Connexion interrompue. Réessaie.'),{code:j.code,status:r.status})
  return j
 }
 export function saveFile(blob,name){
