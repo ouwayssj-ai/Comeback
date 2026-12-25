@@ -1,0 +1,31 @@
+name: Vérification Cloudflare COMEBACK
+on:
+  push:
+    paths: ['.github/workflows/infra.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Vérifier le domaine et les ressources sans modification
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          const api = async path => {
+            const response = await fetch('https://api.cloudflare.com/client/v4/'+path, {headers:{Authorization:'Bearer '+process.env.TOKEN}})
+            const value=await response.json()
+            if(!value.success) console.log('Code API', response.status, value.errors?.[0]?.code)
+            return value.result
+          }
+          const accounts = await api('accounts?per_page=50')
+          if(accounts?.length!==1) throw Error('Compte Cloudflare ambigu')
+          const base = 'accounts/'+accounts[0].id+'/workers/'
+          const namespace = await api(base+'subdomain')
+          console.log('Domaine Workers disponible',!!namespace?.subdomain)
+          const scripts = await api(base+'scripts')
+          console.log('Nom déjà utilisé',scripts?.some(s=>s.id==='comeback-prive-25'))
+          JS
