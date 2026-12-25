@@ -18,7 +18,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Vérifier les adresses disponibles chez Cloudflare
-        run: node adresse/inspect.mjs
+      - run: npm ci --no-fund --no-audit
+      - name: Créer l’adresse si elle est libre et contrôler les deux accès
+        run: node adresse/deploy.mjs
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -1,0 +1,9 @@
+{
+  "name": "comeback",
+  "main": "bridge.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {"PUBLIC_ORIGIN": "https://comeback.ouwayssj.workers.dev"},
+  "services": [{"binding": "PRIVATE_APP", "service": "comeback-prive-25"}]
+}
