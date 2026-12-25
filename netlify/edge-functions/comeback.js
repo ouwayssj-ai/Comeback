@@ -1,12 +1,17 @@
-// Only the canonical Netlify hostname can reach the locked COMEBACK Worker.
+// Netlify handles the primary domain and its www alias. Keep previews closed.
 // All credential checks, cookies, data and payment controls stay on that Worker.
+const allowedOrigins=new Set([
+  'https://comebackappio.com',
+  'https://www.comebackappio.com',
+  'https://toncomeback.netlify.app'
+])
 const target='https://comeback-prive-25.ouwayssj.workers.dev'
 const privateHeaders={'cache-control':'private, no-store','netlify-cdn-cache-control':'no-store','x-robots-tag':'noindex, nofollow'}
 const stop=status=>new Response('COMEBACK · Accès privé',{status,headers:privateHeaders})
 
 export default async function handle(request,context){
   const u=new URL(request.url)
-  if(!context.site?.name||u.origin!=='https://'+context.site.name+'.netlify.app')return stop(404)
+  if(context.site?.name!=='toncomeback'||!allowedOrigins.has(u.origin))return stop(404)
   if(!['GET','HEAD','POST'].includes(request.method))return stop(405)
   if(u.pathname.startsWith('/.netlify/')||u.pathname.startsWith('/cdn-cgi/')||u.pathname==='/api/whop')return stop(404)
   const post=request.method==='POST'

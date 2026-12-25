@@ -5,12 +5,29 @@ const origin='https://toncomeback.netlify.app'
 const context={site:{name:'toncomeback'}}
 const call=(path='/',options={})=>handle(new Request(origin+path,options),context)
 test('Refuse les autres domaines, les aperçus et les formulaires externes',async()=>{
-  for(const host of ['https://other.invalid','https://preview--toncomeback.netlify.app']){
+  for(const host of ['https://other.invalid','https://preview--toncomeback.netlify.app',
+    'https://comebackappio.com.invalid','http://comebackappio.com','https://demo.comebackappio.com']){
     assert.equal((await handle(new Request(host),context)).status,404)
   }
   assert.equal((await call('/unlock',{method:'POST',headers:{origin:'https://other.invalid'}})).status,403)
   assert.equal((await call('/api/whop',{method:'POST'})).status,404)
 })
+for(const host of ['https://comebackappio.com','https://www.comebackappio.com']){
+  test('Accès privé et retour de connexion sur '+host,async t=>{
+    const hook=t.mock.method(globalThis,'fetch',async()=>new Response('Accès privé',{status:401}))
+    const unlock=from=>handle(new Request(host+'/unlock',{method:'POST',headers:{origin:from},body:'key=test'}),context)
+    assert.equal((await unlock(origin)).status,403)
+    assert.equal((await handle(new Request(host),{site:{name:'another'}})).status,404)
+    assert.equal(hook.mock.calls.length,0)
+    assert.equal((await handle(new Request(host),context)).status,401)
+    hook.mock.mockImplementation(async()=>new Response(null,{status:303,headers:{location:'/?source=app#home','set-cookie':'__Host-cbg=abc; HttpOnly; Secure; Path=/'}}))
+    const res=await unlock(host)
+    assert.equal(res.status,303)
+    assert.equal(res.headers.get('location'),host+'/?source=app#home')
+    assert.equal(res.headers.get('set-cookie'),'__Host-cbg=abc; HttpOnly; Secure; Path=/')
+    assert.equal(res.headers.get('cache-control'),'private, no-store')
+  })
+}
 test('Conserve le verrou et empêche la mise en cache des données privées',async t=>{
   t.mock.method(globalThis,'fetch',async()=>new Response('Accès privé',{status:401,headers:{'cache-control':'public'}}))
   const res=await call()
