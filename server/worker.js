@@ -1,7 +1,7 @@
 import {DurableObject} from 'cloudflare:workers'
 import {unwrapWebhook} from '@whop/sdk/helpers'
 import {id,sha,same,password,fail,model,email,code,subscription,legalSchema,legalReady,canSell,mailOK,whop,whopUrl,memberOK,gatePage} from './common.js'
-import {keys,push,readyReminders,sendMail,welcome} from './notify.js'
+import {keys,push,probePush,readyReminders,sendMail,welcome} from './notify.js'
 const HOUR=3600000,DAY=24*HOUR
 const J=(obj,h={})=>Response.json(obj,{headers:h})
 const cookie=(name,v,seconds=30*86400)=>'__Host-cb'+name+'='+v+'; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age='+seconds
@@ -89,6 +89,10 @@ export class Comeback extends DurableObject{
   if(op==='me'&&!post){
     const access=a&&(!this.live||await this.access(a))
     return J({info,admin,private:!this.live,sales,mail:this.live&&mailOK(e),pub:this.get('vapid').pub,profile:a?{email:a.email,uid:a.uid,revision:a.revision,state:access?JSON.parse(a.state||'null'):null,access,paid:a.paid,manage:a.manage,device:!!this.first('SELECT uid FROM devices WHERE uid=?',a.uid),tickets:this.run('SELECT key,kind,created,status FROM tickets WHERE uid=? ORDER BY created DESC',a.uid)}:null})
+  }
+  if(op==='push-diagnostic'&&admin&&!post){
+   this.rate('push-diagnostic:'+ip,6,60000)
+   return J({probe:await probePush(this.get('vapid'),url.origin),latest:this.get('push-diagnostic')})
   }
   if(op==='admin'&&admin&&!post)return J({info,legal:legalReady(info),mail:mailOK(e),checkout:!!e.WHOP_CHECKOUT_API_KEY,products:!!e.WHOP_PRODUCTS_API_KEY,hook:!!e.WHOP_WEBHOOK_SECRET,devices:this.run('SELECT result FROM devices'),users:this.first('SELECT COUNT(*) AS n FROM accounts').n,tickets:this.run('SELECT * FROM tickets ORDER BY created DESC LIMIT 100'),welcome})
   if(!post)fail(405,'Action invalide.')
@@ -182,11 +186,12 @@ export class Comeback extends DurableObject{
    const test=op==='push-test'
    this.rate((test?'push-test-v2:':'push-subscribe-v2:')+a.uid,test?10:4,60000)
    const sub=parse(subscription,b.sub)
-   let status=0
-   try{status=await push(this.get('vapid'),sub,url.origin,test?'Test réussi. Ta prochaine victoire commence maintenant.':'Tu es prêt. Tes rappels COMEBACK sont activés.',test?'test-'+t:'activation-'+t)}catch{}
+   let status=0,diagnostic=null
+   try{status=await push(this.get('vapid'),sub,url.origin,test?'Test réussi. Ta prochaine victoire commence maintenant.':'Tu es prêt. Tes rappels COMEBACK sont activés.',test?'test-'+t:'activation-'+t)}catch(e){diagnostic={stage:e.stage||'UNKNOWN',reason:e.reason||'OTHER'}}
+   if(!this.live)this.set('push-diagnostic',{at:new Date(t).toISOString(),status,...diagnostic})
    if(status<200||status>299){
     const expired=[404,410].includes(status)
-    const message=expired?'L’abonnement push de cet appareil a expiré.':status===429?'Le service push demande une courte pause. Réessaie dans une minute.':status===0?'Le serveur n’a pas pu communiquer avec le service push. Réessaie.':'Le service push a refusé la notification (code '+status+').'
+    const message=expired?'L’abonnement push de cet appareil a expiré.':status===429?'Le service push demande une courte pause. Réessaie dans une minute.':status===0?'Envoi push impossible ('+(diagnostic?.stage||'UNKNOWN')+' / '+(diagnostic?.reason||'OTHER')+'). Réessaie.':'Le service push a refusé la notification (code '+status+').'
     return Response.json({error:message,code:expired?'PUSH_EXPIRED':'PUSH_FAILED',providerStatus:status},{status:expired?409:502})
    }
    if(test)return J({ok:true,acceptedAt:new Date().toISOString()})
