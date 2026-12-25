@@ -76,6 +76,34 @@ jobs:
           const linked=check(await api(worker+'domains'),'verify-worker-domains').find(x=>x.hostname===hostname&&x.service===service);
           console.log('CB-DNS private-domain-binding',!!linked);
           JS
+      - name: Vérifier les droits de gestion de la clé Cloudflare
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[controle-token]') }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN}
+          async function get(path){
+            const r=await fetch('https://api.cloudflare.com/client/v4/'+path,{headers})
+            const j=await r.json(); return {status:r.status,success:j.success,result:j.result,codes:(j.errors||[]).map(x=>x.code)}
+          }
+          let base='user/tokens',v=await get(base+'/verify')
+          console.log('CB-TOKEN user-verify',v.status,v.success)
+          if(!v.success){
+            const a=await get('accounts?per_page=50')
+            if(!a.success||a.result.length!==1)throw Error('Compte non déterminé')
+            base='accounts/'+a.result[0].id+'/tokens'
+            v=await get(base+'/verify')
+            console.log('CB-TOKEN account-verify',v.status,v.success)
+          }
+          if(!v.success||!v.result?.id)throw Error('Clé non identifiée')
+          const d=await get(base+'/'+v.result.id)
+          console.log('CB-TOKEN policy-read',d.status,d.success,d.codes.join(','))
+          if(d.success){
+            console.log('CB-TOKEN granted-groups',d.result.policies.flatMap(p=>p.permission_groups.map(g=>String(g.name||'').replace(/[^a-zA-Z0-9 _-]/g,''))).filter(Boolean).join(', '))
+            console.log('CB-TOKEN token-admin',d.result.policies.some(p=>p.effect==='allow'&&p.permission_groups.some(g=>/API Tokens (Write|Edit)/i.test(g.name||''))))
+          }
+          JS
       - run: npm ci --no-fund --no-audit
         if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[lecture-domaine]') }}
       - name: Créer l’adresse si elle est libre et contrôler les deux accès
