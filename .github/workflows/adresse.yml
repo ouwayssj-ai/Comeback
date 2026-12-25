@@ -60,38 +60,18 @@ jobs:
           const zones=check(await api('zones?name='+hostname),'zone');
           if(zones.length!==1||zones[0].name!==hostname||!['pending','active'].includes(zones[0].status)||zones[0].name_servers.sort().join(',')!=='mitchell.ns.cloudflare.com,wanda.ns.cloudflare.com')throw Error('Zone inattendue');
           const zone=zones[0],base='zones/'+zone.id+'/dns_records',worker='accounts/'+zone.account.id+'/workers/';
-          const list=check(await api(base+'?per_page=100'),'records');
-          console.log('CB-DNS state',zone.status,'record-count',list.length);
-          const expected=[
-            {type:'CNAME',name:'key-amfr001._domainkey.'+hostname,content:'key-amfr001._domainkey.securemail.pro',proxied:false,ttl:3600},
-            {type:'CNAME',name:'key-amfr002._domainkey.'+hostname,content:'key-amfr002._domainkey.securemail.pro',proxied:false,ttl:3600},
-            {type:'CNAME',name:'pim.'+hostname,content:'pim-fr.webapps.net',proxied:false,ttl:3600},
-            {type:'SRV',name:'_autodiscover._tcp.'+hostname,data:{priority:10,weight:10,port:443,target:'ms-fr.securemail.pro'},ttl:3600}
-          ];
-          for(const rec of expected){
-            const same=list.filter(x=>x.name===rec.name);
-            if(same.length){console.log('CB-DNS preserve',rec.name);continue;}
-            check(await api(base,'POST',rec),'add '+rec.name);
-          }
-          const after=check(await api(base+'?per_page=100'),'verify-records');
-          for(const rec of expected){
-            const actual=after.find(x=>x.name===rec.name&&x.type===rec.type);
-            if(!actual)throw Error('Entrée absente '+rec.name);
-            const trim=x=>String(x).replace(/\.$/,'');
-            if(rec.type==='CNAME'&&(trim(actual.content)!==rec.content||actual.proxied))throw Error('Conflit '+rec.name);
-            if(rec.type==='SRV'&&(actual.data?.priority!==10||actual.data?.weight!==10||actual.data?.port!==443||trim(actual.data?.target)!==rec.data.target))throw Error('Conflit SRV');
-          }
-          console.log('CB-DNS mail-records verified');
+          const list=await api(base+'?per_page=100');
+          console.log('CB-DNS records access',list.status,list.success);
+          if(list.success)throw Error('Utiliser la procédure complète de préservation des enregistrements');
+          if(zone.status!=='pending')throw Error('Zone non préparée');
           const existing=check(await api(worker+'domains'),'worker-domains').find(x=>x.hostname===hostname);
           if(existing&&existing.service!==service)throw Error('Domaine déjà utilisé');
           const probe=await fetch('https://comeback-prive-25.ouwayssj.workers.dev/',{redirect:'manual'});
           if(probe.status!==401||!probe.headers.get('cache-control')?.includes('no-store')||!(await probe.text()).includes('Accès privé'))throw Error('Protection privée non vérifiée');
           if(!existing){
-            const conflict=after.filter(x=>x.name===hostname&&['A','AAAA','CNAME'].includes(x.type));
-            if(conflict.some(x=>x.type!=='A'||x.content!=='81.88.57.68'))throw Error('Adresse existante différente du parking Amen');
             const attach=await api(worker+'domains','PUT',{hostname,service,zone_id:zone.id,previews_enabled:false});
             console.log('CB-DNS attach',attach.status,attach.success,attach.codes.join(','));
-            if(!attach.success&&zone.status==='active')throw Error('Raccordement refusé');
+            if(!attach.success)throw Error('Raccordement différé');
           }
           const linked=check(await api(worker+'domains'),'verify-worker-domains').find(x=>x.hostname===hostname&&x.service===service);
           console.log('CB-DNS private-domain-binding',!!linked);
