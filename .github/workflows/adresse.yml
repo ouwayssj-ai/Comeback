@@ -60,21 +60,59 @@ jobs:
           const zones=check(await api('zones?name='+hostname),'zone');
           if(zones.length!==1||zones[0].name!==hostname||!['pending','active'].includes(zones[0].status)||zones[0].name_servers.sort().join(',')!=='mitchell.ns.cloudflare.com,wanda.ns.cloudflare.com')throw Error('Zone inattendue');
           const zone=zones[0],base='zones/'+zone.id+'/dns_records',worker='accounts/'+zone.account.id+'/workers/';
-          const list=await api(base+'?per_page=100');
-          console.log('CB-DNS records access',list.status,list.success);
-          if(list.success)throw Error('Utiliser la procédure complète de préservation des enregistrements');
-          if(zone.status!=='pending')throw Error('Zone non préparée');
+          const list=check(await api(base+'?per_page=100'),'records');
+          console.log('CB-DNS zone-state',zone.status,'record-count',list.length);
+          const expected=[
+            {type:'CNAME',name:'key-amfr001._domainkey.'+hostname,content:'key-amfr001._domainkey.securemail.pro',proxied:false,ttl:3600},
+            {type:'CNAME',name:'key-amfr002._domainkey.'+hostname,content:'key-amfr002._domainkey.securemail.pro',proxied:false,ttl:3600},
+            {type:'CNAME',name:'pim.'+hostname,content:'pim-fr.webapps.net',proxied:false,ttl:3600},
+            {type:'SRV',name:'_autodiscover._tcp.'+hostname,data:{priority:10,weight:10,port:443,target:'ms-fr.securemail.pro'},ttl:3600}
+          ];
+          const trim=s=>String(s).replace(/\.$/,'');
+          for(const rec of expected){
+            const same=list.filter(x=>x.name===rec.name);
+            if(!same.length)check(await api(base,'POST',rec),'add '+rec.name);
+          }
+          const after=check(await api(base+'?per_page=100'),'verify-records');
+          for(const rec of expected){
+            const actual=after.find(x=>x.name===rec.name&&x.type===rec.type);
+            if(!actual)throw Error('Entrée absente '+rec.name);
+            if(rec.type==='CNAME'&&(trim(actual.content)!==rec.content||actual.proxied))throw Error('Conflit '+rec.name);
+            if(rec.type==='SRV'&&(actual.data?.priority!==10||actual.data?.weight!==10||actual.data?.port!==443||trim(actual.data?.target)!==rec.data.target))throw Error('Conflit SRV');
+          }
+          for(const original of list)if(!after.some(x=>x.id===original.id))throw Error('Entrée initiale manquante');
+          console.log('CB-DNS mail-records verified');
           const existing=check(await api(worker+'domains'),'worker-domains').find(x=>x.hostname===hostname);
           if(existing&&existing.service!==service)throw Error('Domaine déjà utilisé');
           const probe=await fetch('https://comeback-prive-25.ouwayssj.workers.dev/',{redirect:'manual'});
           if(probe.status!==401||!probe.headers.get('cache-control')?.includes('no-store')||!(await probe.text()).includes('Accès privé'))throw Error('Protection privée non vérifiée');
           if(!existing){
-            const attach=await api(worker+'domains','PUT',{hostname,service,zone_id:zone.id,previews_enabled:false});
-            console.log('CB-DNS attach',attach.status,attach.success,attach.codes.join(','));
-            if(!attach.success)throw Error('Raccordement différé');
+            const conflicts=after.filter(x=>x.name===hostname&&['A','AAAA','CNAME'].includes(x.type));
+            if(conflicts.some(x=>x.type!=='A'||x.content!=='81.88.57.68')||conflicts.length>1)throw Error('Conflit origine inattendu, aucune suppression');
+            const removed=[];
+            try{
+              for(const x of conflicts){
+                check(await api(base+'/'+x.id,'DELETE'),'remove-parking-apex');
+                removed.push({type:x.type,name:x.name,content:x.content,ttl:x.ttl,proxied:x.proxied});
+              }
+              const attach=await api(worker+'domains','PUT',{hostname,service,zone_id:zone.id,previews_enabled:false});
+              console.log('CB-DNS attach',attach.status,attach.success,attach.codes.join(','));
+              if(!attach.success)throw Error('Raccordement différé');
+            }catch(e){
+              const d=await api(worker+'domains');
+              const rs=await api(base+'?per_page=100');
+              if(d.success&&rs.success&&!d.result.some(x=>x.hostname===hostname)&&!rs.result.some(x=>x.name===hostname&&['A','AAAA','CNAME'].includes(x.type))){
+                for(const rec of removed)check(await api(base,'POST',rec),'restore-parking-apex');
+              }
+              throw e;
+            }
           }
           const linked=check(await api(worker+'domains'),'verify-worker-domains').find(x=>x.hostname===hostname&&x.service===service);
-          console.log('CB-DNS private-domain-binding',!!linked);
+          if(!linked)throw Error('Domaine non rattaché');
+          console.log('CB-DNS private-domain-binding',true);
+          const final=check(await api(base+'?per_page=100'),'final-record-list');
+          for(const rec of after.filter(x=>!(x.name===hostname&&x.type==='A'&&x.content==='81.88.57.68')))if(!final.some(x=>x.id===rec.id))throw Error('Entrée DNS non web perdue');
+          console.log('CB-DNS non-web-records preserved');
           JS
       - name: Vérifier les droits de gestion de la clé Cloudflare
         if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[controle-token]') }}
