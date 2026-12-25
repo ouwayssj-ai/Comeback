@@ -35,9 +35,34 @@ export async function makePushRequest(key,subscription,origin,body,tag){
  const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},signing,enc.encode(jwt))
  return {endpoint:subscription.endpoint,headers:{'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream','TTL':'900','Urgency':'high','Authorization':'vapid t='+jwt+'.'+b64(sig)+', k='+key.pub},body:payload}
 }
+export class PushError extends Error {
+ constructor(stage,cause){super('Échec Web Push');this.stage=stage;this.reason=pushReason(cause)}
+}
+// Return fixed codes only: never disclose a subscription URL, token or key.
+function pushReason(e){
+ const m=String(e?.message||'').toLowerCase()
+ if(e?.name==='TimeoutError'||e?.name==='AbortError'||m.includes('timeout')||m.includes('timed out'))return 'TIMEOUT'
+ if(m.includes('redirect'))return 'REDIRECT'
+ if(m.includes('dns')||m.includes('resolve host'))return 'DNS'
+ if(m.includes('ssl')||m.includes('tls')||m.includes('certificate'))return 'TLS'
+ if(m.includes('network')||m.includes('fetch')||m.includes('connection'))return 'NETWORK'
+ if(e?.name==='DataError'||e?.name==='OperationError'||e?.name==='InvalidAccessError')return 'CRYPTO'
+ if(e?.name==='TypeError')return 'TYPE'
+ return 'OTHER'
+}
 export async function push(key,subscription,origin,body,tag){
- const args=await makePushRequest(key,subscription,origin,body,tag)
- return (await fetch(args.endpoint,{method:'POST',headers:args.headers,body:args.body,redirect:'error',signal:AbortSignal.timeout(7000)})).status
+ let args
+ try{args=await makePushRequest(key,subscription,origin,body,tag)}catch(e){throw new PushError('ENCRYPTION',e)}
+ try{
+  // A standalone ArrayBuffer ensures the exact ciphertext bytes are sent in Workers.
+  const data=Uint8Array.from(args.body).buffer
+  return (await fetch(args.endpoint,{method:'POST',headers:args.headers,body:data,redirect:'manual',signal:AbortSignal.timeout(12000)})).status
+ }catch(e){throw new PushError('TRANSPORT',e)}
+}
+export async function probePush(key,origin){
+ const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits'])
+ const sub={endpoint:'https://fcm.googleapis.com/fcm/send/comeback-diagnostic-invalid-subscription',keys:{p256dh:b64(await crypto.subtle.exportKey('raw',pair.publicKey)),auth:b64(crypto.getRandomValues(new Uint8Array(16)))}}
+ try{return {status:await push(key,sub,origin,'Diagnostic technique','diagnostic')}}catch(e){return {stage:e.stage||'UNKNOWN',reason:e.reason||'OTHER'}}
 }
 export function readyReminders(s,now){
  const tz=s.p.tz,d=day(now,tz)
