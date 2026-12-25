@@ -32,6 +32,11 @@ for(let n=0;n<10;n++){
     const r=await fetch(origin+p,{redirect:'manual'})
     if(r.status!==401||!r.headers.get('cache-control')?.includes('no-store')) throw Error('Verrou non vérifié '+p+' '+r.status)
    }
+   for(const p of ['/badge-v3.png','/icon-v3-192.png','/icon-v3-512.png','/maskable-v3-512.png']){
+    const r=await fetch(origin+p)
+    if(r.status!==200||!r.headers.get('content-type')?.includes('image/png')) throw Error('Image de notification inaccessible '+p+' '+r.status)
+   }
+   console.log('Icônes de notification accessibles sans session ; données et application verrouillées.')
    console.log('Accès privé OK. URL vérifiée '+origin)
    process.exit(0)
  }catch(e){if(n===9)throw e;await new Promise(r=>setTimeout(r,3500))}

@@ -41,11 +41,12 @@ export function gatePage(bad=false){
  *{box-sizing:border-box}body{display:grid;place-items:center;min-height:100svh;margin:0;background:radial-gradient(ellipse at 75% 110%,#462512,transparent 58%),#0c0c0d;color:#fff;font:16px system-ui}
  main{width:min(415px,90%);padding:36px 26px;background:#151515;border-radius:22px;border:1px solid #343331;box-shadow:0 40px 90px #07070780}
  strong{font:italic 1000 23px system-ui;letter-spacing:-1px}i{color:#ff7528}h1{font-size:30px;margin:36px 0 8px;letter-spacing:-1.3px}p,label{color:#c4c4c4;font-size:15px;line-height:1.55}input,button{width:100%;border-radius:11px;font-size:16px;padding:16px}input{margin:8px 0 18px;background:#090909;color:white;border:1px solid #555;outline-color:#ff7528}button{background:#ff7225;color:#100b09;border:none;font-weight:800;cursor:pointer}form{margin-top:24px}
- </style></head><body><main><strong><svg width="37" style="vertical-align:middle" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 88" fill="#ff6c21">
-<path d="M22 84 47 67h9L82 13l33 71H96L81 48 65 84Z"/>
-<circle cx="45" cy="12.5" r="9" fill="#fff9f3"/>
-<path fill="#fff9f3" d="M0 84 16 60 29 30q4-9 13-5l12 10 12-10q4-3 6 1l-2 5-15 15q-2 2-6 0l-9-6-4 9 16-1q6 0 5 6l-3 9-12 1 1-5-14 3-14 22Z"/>
-<path d="M10 48 20 25q2-4 6-3l5 2-11 27-7 1Z"/>
+ </style></head><body><main><strong><svg width="37" style="vertical-align:middle" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 104">
+  <path fill="#ff762b" d="M8 99 84 23 120 99H98L81 60 42 99Z"/>
+  <g fill="#fff9f3">
+    <circle cx="48" cy="12" r="10"/>
+    <path d="M39 26c4-5 10-6 15-3l11 8 13-13 8 8-20 20-13-9-9 13 15 3c5 1 7 6 4 11L52 82H39l10-17-13-3-17 25H5l24-36-8-4 9-18 8-6Z"/>
+  </g>
 </svg>
  COMEBACK</strong><h1>Accès privé</h1><p>Utilise ton code d’accès personnel pour ouvrir l’application sur cet appareil.</p>
  <form action="/unlock" method="post"><label>Code d’accès<input name="key" type="password" maxlength="96" required autocomplete="current-password"></label>${bad?'<p role="alert">Code incorrect. Vérifie que tu as copié le code complet.</p>':''}<button>Ouvrir COMEBACK →</button></form></main></body></html>`,{status:401,headers:{'Content-Type':'text/html;charset=UTF-8'}})

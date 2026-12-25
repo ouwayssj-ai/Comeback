@@ -19,6 +19,9 @@ export default {async fetch(req,e){
   if(!['GET','HEAD','POST'].includes(req.method))return harden(new Response(null,{status:405}))
   if(req.method==='POST'&&url.pathname!=='/api/whop'&&req.headers.get('Origin')!==url.origin)return harden(new Response(null,{status:403}))
   if(+req.headers.get('Content-Length')>800000)return harden(new Response(null,{status:413}))
+  // Notification image fetches can be anonymous in the background. Only these
+  // generated brand images are exempt; app, manifest, accounts and APIs stay locked.
+  if((req.method==='GET'||req.method==='HEAD')&&['/badge-v3.png','/icon-v3-192.png','/icon-v3-512.png','/maskable-v3-512.png'].includes(url.pathname))return harden(await e.ASSETS.fetch(req))
   const result=await e.CORE.getByName(e.MODE==='production'?'live':'private').fetch(req)
   if(result.headers.get('x-cb-asset')==='1')return harden(await e.ASSETS.fetch(req))
   return harden(result)
