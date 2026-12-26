@@ -5,13 +5,13 @@ await rm('dist',{recursive:true,force:true})
 await cp('public','dist',{recursive:true})
 const mark=await readFile('public/mark.svg','utf8')
 const inner=mark.replace(/^[\s\S]*?<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'')
-const wrap=(body,bg='',size=128,inset=10)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="${size}" height="${size}">${bg}<svg x="${inset}" y="${(128-(128-2*inset)*104/128)/2}" width="${128-2*inset}" height="${(128-2*inset)*104/128}" viewBox="0 0 128 104">${body}</svg></svg>`
+const wrap=(body,bg='',size=128,inset=10)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="${size}" height="${size}">${bg}<svg x="${inset}" y="${(128-(128-2*inset)*128/128)/2}" width="${128-2*inset}" height="${(128-2*inset)*128/128}" viewBox="0 0 128 128">${body}</svg></svg>`
 const bg='<rect width="128" height="128" fill="#14100f"/>'
 for(const n of [192,512]){
- const color=wrap(inner,bg,n,12)
- await sharp(Buffer.from(color)).png().toFile('dist/icon-v3-'+n+'.png')
+ const color=wrap(inner,bg,n,11)
+ await sharp(Buffer.from(color)).png().toFile('dist/icon-v4-'+n+'.png')
  await sharp(Buffer.from(color)).png().toFile('dist/icon'+n+'.png')
 }
-await sharp(Buffer.from(wrap(inner,bg,512,24))).png().toFile('dist/maskable-v3-512.png')
-await sharp(Buffer.from(wrap(inner.replace(/#ff762b|#fff9f3/g,'#ffffff'),'',96,9))).png().toFile('dist/badge-v3.png')
-await build({entryPoints:{app:'src/main.tsx'},outdir:'dist',bundle:true,jsx:'automatic',minify:true,external:['/hero.webp','/paths.webp','/dawn.webp','/climb-ridge.webp'],target:'es2022',loader:{'.woff2':'file','.woff':'file'},legalComments:'eof',define:{'process.env.NODE_ENV':'"production"'}})
+await sharp(Buffer.from(wrap(inner,bg,512,24))).png().toFile('dist/maskable-v4-512.png')
+await sharp(Buffer.from(wrap(inner.replace(/#ff762b|#fff9f3/g,'#ffffff'),'',96,9))).png().toFile('dist/badge-v4.png')
+await build({entryPoints:{app:'src/main.tsx'},outdir:'dist',bundle:true,jsx:'automatic',minify:true,external:['/hero.webp','/paths.webp','/dawn.webp','/climb-ridge.webp','/launch.webp','/mountain.webp'],target:'es2022',loader:{'.woff2':'file','.woff':'file'},legalComments:'eof',define:{'process.env.NODE_ENV':'"production"'}})

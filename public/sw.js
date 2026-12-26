@@ -5,7 +5,7 @@ self.addEventListener('fetch',e=>{
 })
 self.addEventListener('push',e=>{
   const data=e.data?.json()||{}
-  e.waitUntil(self.registration.showNotification(data.title||'COMEBACK',{body:data.body,icon:'/icon-v3-192.png',badge:'/badge-v3.png',tag:data.tag||'comeback',data:{path:'/'}}))
+  e.waitUntil(self.registration.showNotification(data.title||'COMEBACK',{body:data.body,icon:'/icon-v4-192.png',badge:'/badge-v4.png',tag:data.tag||'comeback',data:{path:'/'}}))
 })
 self.addEventListener('notificationclick',e=>{
   e.notification.close()

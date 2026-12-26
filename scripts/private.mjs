@@ -28,11 +28,11 @@ try{
 }finally{fs.rmSync(dir,{recursive:true,force:true})}
 for(let n=0;n<10;n++){
  try{
-   for(const p of ['/','/index.html','/hero.webp','/dawn.webp','/climb-ridge.webp','/mark.svg','/app.js','/api/me','/api/checkout','/app.webmanifest']){
+   for(const p of ['/','/index.html','/hero.webp','/launch.webp','/mountain.webp','/dawn.webp','/climb-ridge.webp','/mark.svg','/app.js','/api/me','/api/checkout','/app.webmanifest']){
     const r=await fetch(origin+p,{redirect:'manual'})
     if(r.status!==401||!r.headers.get('cache-control')?.includes('no-store')) throw Error('Verrou non vérifié '+p+' '+r.status)
    }
-   for(const p of ['/badge-v3.png','/icon-v3-192.png','/icon-v3-512.png','/maskable-v3-512.png']){
+   for(const p of ['/badge-v4.png','/icon-v4-192.png','/icon-v4-512.png','/maskable-v4-512.png']){
     const r=await fetch(origin+p)
     if(r.status!==200||!r.headers.get('content-type')?.includes('image/png')) throw Error('Image de notification inaccessible '+p+' '+r.status)
    }

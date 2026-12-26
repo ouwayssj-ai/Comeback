@@ -1,6 +1,6 @@
 import {DurableObject} from 'cloudflare:workers'
 import {unwrapWebhook} from '@whop/sdk/helpers'
-import {id,sha,same,password,fail,model,email,code,subscription,legalSchema,legalReady,canSell,mailOK,whop,whopUrl,memberOK,gatePage} from './common.js'
+import {id,sha,same,password,fail,model,email,code,subscription,legalSchema,legalReady,canSell,mailOK,whop,whopUrl,memberOK,gatePage,inTrial,trialUntil} from './common.js'
 import {keys,push,probePush,readyReminders,sendMail,welcome} from './notify.js'
 const HOUR=3600000,DAY=24*HOUR
 const J=(obj,h={})=>Response.json(obj,{headers:h})
@@ -21,7 +21,11 @@ export default {async fetch(req,e){
   if(+req.headers.get('Content-Length')>800000)return harden(new Response(null,{status:413}))
   // Notification image fetches can be anonymous in the background. Only these
   // generated brand images are exempt; app, manifest, accounts and APIs stay locked.
-  if((req.method==='GET'||req.method==='HEAD')&&['/badge-v3.png','/icon-v3-192.png','/icon-v3-512.png','/maskable-v3-512.png'].includes(url.pathname))return harden(await e.ASSETS.fetch(req))
+  if((req.method==='GET'||req.method==='HEAD')&&['/badge-v3.png','/icon-v3-192.png','/icon-v3-512.png','/maskable-v3-512.png'].includes(url.pathname)){
+   url.pathname=url.pathname.replace('-v3','-v4')
+   return harden(await e.ASSETS.fetch(new Request(url,req)))
+  }
+  if((req.method==='GET'||req.method==='HEAD')&&['/badge-v4.png','/icon-v4-192.png','/icon-v4-512.png','/maskable-v4-512.png'].includes(url.pathname))return harden(await e.ASSETS.fetch(req))
   const result=await e.CORE.getByName(e.MODE==='production'?'live':'private').fetch(req)
   if(result.headers.get('x-cb-asset')==='1')return harden(await e.ASSETS.fetch(req))
   return harden(result)
@@ -90,8 +94,8 @@ export class Comeback extends DurableObject{
   let a=this.first('SELECT accounts.* FROM accounts JOIN sessions USING(uid) WHERE sessions.key=? AND sessions.until>?',session,t)
   const admin=owner&&!this.live
   if(op==='me'&&!post){
-    const access=a&&(!this.live||await this.access(a))
-    return J({info,admin,private:!this.live,sales,mail:this.live&&mailOK(e),pub:this.get('vapid').pub,profile:a?{email:a.email,uid:a.uid,revision:a.revision,state:access?JSON.parse(a.state||'null'):null,access,paid:a.paid,manage:a.manage,device:!!this.first('SELECT uid FROM devices WHERE uid=?',a.uid),tickets:this.run('SELECT key,kind,created,status FROM tickets WHERE uid=? ORDER BY created DESC',a.uid)}:null})
+    const access=a&&(!this.live||inTrial(a,t)||await this.access(a))
+    return J({info,admin,private:!this.live,sales,mail:this.live&&mailOK(e),pub:this.get('vapid').pub,profile:a?{trialUntil:this.live?trialUntil(a):0,serverNow:t,email:a.email,uid:a.uid,revision:a.revision,state:access?JSON.parse(a.state||'null'):null,access,paid:a.paid,manage:a.manage,device:!!this.first('SELECT uid FROM devices WHERE uid=?',a.uid),tickets:this.run('SELECT key,kind,created,status FROM tickets WHERE uid=? ORDER BY created DESC',a.uid)}:null})
   }
   if(op==='push-diagnostic'&&admin&&!post){
    this.rate('push-diagnostic:'+ip,6,60000)
@@ -122,7 +126,7 @@ export class Comeback extends DurableObject{
     if(user)fail(409,'Adresse déjà inscrite. Essaie de te connecter.')
     if(!b.agree)fail(400,'Accepte les conditions pour créer un compte.')
     const salt=id(),backup=id(),uid=id()
-    this.run('INSERT INTO accounts(uid,email,salt,hash,backup,created,accepted) VALUES(?,?,?,?,?,?,?)',uid,address,salt,password(valid(b.password),salt),sha(backup),t,JSON.stringify({on:t,version:1,terms:sha(JSON.stringify(info))}))
+    this.run('INSERT INTO accounts(uid,email,salt,hash,backup,created,accepted) VALUES(?,?,?,?,?,?,?)',uid,address,salt,password(valid(b.password),salt),sha(backup),t,JSON.stringify({on:t,version:2,trial:1,terms:sha(JSON.stringify(info))}))
     return this.issue(uid,{backup})
    }
    if(op==='login'){
@@ -170,14 +174,14 @@ export class Comeback extends DurableObject{
    return J({receipt})
   }
   if(op==='checkout'){
-   if(!sales||!b.agree||a.active)fail(403,'Paiement indisponible.')
+   if(!sales||!b.agree||a.active||inTrial(a,t))fail(403,'Paiement indisponible.')
    if(this.first('SELECT COUNT(*) AS n FROM accounts WHERE paid IS NOT NULL').n>=25&&!a.paid)fail(409,'Les 25 places sont prises.')
    this.rate('checkout'+a.uid,3)
    const checkout=await whop(e,'checkout_configurations',{variant_id:e.WHOP_VARIANT,metadata:{customer_id:a.uid},redirect_url:e.APP_ORIGIN+'/#retour'})
    if(!whopUrl(checkout.purchase_url))fail(503,'Lien de paiement indisponible.')
    return J({url:checkout.purchase_url})
   }
-  if(this.live&&!(await this.access(a)))fail(403,'Abonnement requis.')
+  if(this.live&&!inTrial(a,t)&&!(await this.access(a)))fail(403,'Abonnement requis.')
   if(op==='state'){
    const data=parse(model,b.state)
    const updated=this.first('UPDATE accounts SET state=?,revision=revision+1 WHERE uid=? AND revision=? RETURNING revision',JSON.stringify(data),a.uid,b.revision)
@@ -215,9 +219,9 @@ export class Comeback extends DurableObject{
   this.run('DELETE FROM sent WHERE created<?',t-3*DAY)
   this.run('DELETE FROM sessions WHERE until<=?',t)
   this.run('DELETE FROM events WHERE created<?',t-90*DAY)
-  const devices=this.run('SELECT d.*,a.state,a.active FROM devices d JOIN accounts a USING(uid) WHERE a.state IS NOT NULL')
+  const devices=this.run('SELECT d.*,a.state,a.active,a.created,a.accepted,a.paid,a.mid FROM devices d JOIN accounts a USING(uid) WHERE a.state IS NOT NULL')
   for(const a of devices){
-   if(this.live&&!a.active)continue
+   if(this.live&&!a.active&&!inTrial(a,t))continue
    const s=JSON.parse(a.state)
    for(const {body,tag} of readyReminders(s,new Date(t))){
     const k=sha(a.uid+tag)

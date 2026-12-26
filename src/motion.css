@@ -40,7 +40,7 @@
 @media(max-width:425px){.trailLongLabel{left:13px;top:10px}.trailLongLabel b{font-size:30px}}
 /* V2 cinematic expedition: one clear progress card, then a short scene on completion. */
 .ascentCard{background:#121213;isolation:isolate;display:grid;grid-template-rows:auto auto;text-align:left;overflow:hidden}
-.ridge.ridgeCinematic{background:#221c1b url('/climb-ridge.webp') 46% 52%/cover no-repeat;height:clamp(290px,52vw,463px)}
+.ridge.ridgeCinematic{background:#221c1b url('/mountain.webp') 46% 52%/cover no-repeat;height:clamp(290px,52vw,463px)}
 .ridge.ridgeCinematic:before{display:none}
 .ridgeCinematic canvas{z-index:0}
 .ascentCard .ridge.mini{height:clamp(240px,27vw,313px)}

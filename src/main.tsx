@@ -1,3 +1,4 @@
+import {Offer,Message} from './studio'
 import React,{useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Context,Dialog,Auth,Backup,api,Install,Logo} from './ui'
@@ -8,6 +9,7 @@ import {Legal} from './legal'
 import {day,tasks,ascentProgress} from './plan'
 import './app.css'
 import './motion.css'
+import './refine.css'
 import {Celebration} from './ascent'
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 const resetKey=location.hash.startsWith('#reset=')?location.hash.slice(7):''
@@ -15,8 +17,10 @@ if(resetKey)history.replaceState(null,'','/')
 function App(){
  const [app,set]=useState<any>(),[mode,setMode]=useState('total'),[tab,page]=useState('Aujourd’hui'),[selected,date]=useState(''),[historyStack,push]=useState<any[]>(resetKey?[['reset',null]]:[]),[toast,msg]=useState(''),[offline,down]=useState(false),[,clock]=useState(0)
  const [climb,showClimb]=useState<any>(null)
+ const [visitor,preview]=useState(false)
+ const showPreview=(enabled=true)=>{preview(enabled);push([]);window.scrollTo({top:0,behavior:'instant'})}
  const busy=useRef(false),timer=useRef<any>(null)
- const refresh=async()=>{const v=await api('me');set(v);down(false)}
+ const refresh=async()=>{const v=await api('me');if(v.profile)v.profile.localStart=Date.now();set(v);down(false)}
  const notify=x=>{msg(x);clearTimeout(timer.current);timer.current=setTimeout(()=>msg(''),x.startsWith('Bienvenue')?1800:3300)}
  useEffect(()=>{
   refresh().catch(()=>down(true))
@@ -30,13 +34,20 @@ function App(){
  const close=()=>push(v=>v.slice(0,-1))
  const nav=(t,k='')=>{page(t);date(k);window.scrollTo(0,0)}
  const a=app?.profile,s=a?.state,d=day(new Date(),s?.p.tz)
+ useEffect(()=>{
+  if(!a?.access||!a.trialUntil)return
+  const verify=()=>{if(Date.now()-a.localStart>=a.trialUntil-a.serverNow)refresh().catch(()=>down(true))}
+  const id=setTimeout(verify,Math.max(0,a.trialUntil-a.serverNow+a.localStart-Date.now())+100)
+  window.addEventListener('focus',verify)
+  return ()=>{clearTimeout(id);window.removeEventListener('focus',verify)}
+ },[a?.trialUntil,a?.access,a?.localStart])
  const save=async state=>{
   if(busy.current)throw Error('Enregistrement en cours, réessaie dans un instant.')
   busy.current=true
   try{
    const {revision}=await api('state',{state,revision:a.revision})
    set(v=>({...v,profile:{...v.profile,state,revision}}))
-  }catch(e){notify(e.message);throw e}finally{busy.current=false}
+  }catch(e){if(e.status===403)await refresh();notify(e.message);throw e}finally{busy.current=false}
  }
  const entry=async(date,delta)=>{
   const old=s.log[date]||{},next={...old,...delta}
@@ -54,9 +65,9 @@ function App(){
  const [modal,data]=historyStack.at(-1)||[]
  if(offline)return <div className="fullpage"><div className="box stack"><Logo/><p>La connexion a été interrompue ou ton accès privé a expiré.</p><button className="btn" onClick={()=>location.reload()}>Réessayer</button></div></div>
  if(!app)return <div className="fullpage"><Logo/></div>
- const contents={login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:<Legal name={data}/>,reminders:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>}
- return <Context.Provider value={{s,d,app,save,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify,showClimb}}>
- {!a?<Landing/>:!a.access?<Pay/>:!s?<Wizard/>:<Dash/>}
+ const contents={offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:<Legal name={data}/>,reminders:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>}
+ return <Context.Provider value={{s,d,app,save,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify,showClimb,showPreview,visitor}}>
+ {!a||visitor&&app.admin?<Landing/>:!a.access?<Pay/>:!s?<Wizard/>:<Dash/>}
  {modal&&<Dialog key={modal} title={data&&typeof data==='string'&&modal==='legal'?data:'COMEBACK'} wide={['admin','legal','wizard'].includes(modal)} sticky={modal==='backup'}>{contents[modal]}{toast&&<div role="status" className="toast insideToast">{toast}</div>}</Dialog>}
  {climb&&<Celebration data={climb} exit={()=>showClimb(null)}/>}
  {!modal&&!climb&&toast&&<div role="status" className="toast">{toast}</div>}

@@ -1,3 +1,4 @@
+import {dueNow} from './business.js'
 export const days=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim']
 export const modes={sport:'Sport',business:'Business',total:'Total'}
 import {sports,sectors,stages,zones,gear,styles,audiences,priorities,workout,businessMission,sportTitle} from './personal.js'
@@ -67,7 +68,7 @@ export function plan(s,d,short=false){
     tasks.push({id:'sport',title:sportTitle(p,short,light,count('sport')),body,minutes:Math.ceil(list.reduce((a,b)=>a+Number(b[2]),0)/60),list})
   }
   if(p.mode!=='sport'){
-    const n=count('business'),index=Math.min(3,p.stage+Math.floor(n/4)),due=s.deals.filter(a=>a.next&&a.next<=d&&a.stage<3)
+    const n=count('business'),index=Math.min(3,p.stage+Math.floor(n/4)),due=dueNow(s.deals,d)
     tasks.push({id:'business',minutes,...businessMission(p,n,flows[index][n%4],due,short)})
   }
  }
@@ -113,7 +114,10 @@ export function chapter(s,d){
 export function ascentProgress(s,d){
  const c=chapter(s,d),list=tasks(s,d),count=list.length
  const n=list.filter(t=>s.log[d]?.done?.includes(t.id)).length
- const prior=Object.keys(s.log).filter(k=>k>=c.first&&k<d&&complete(s,k)).length
+ const prior=Object.keys(s.log).filter(k=>k>=c.first&&k<d&&s.log[k]?.done?.length).reduce((sum,k)=>{
+  const items=tasks(s,k)
+  return sum+(items.length?items.filter(t=>s.log[k].done.includes(t.id)).length/items.length:0)
+ },0)
  const position=count?n/count:0,den=Math.max(1,c.target)
  return {...c,count,n,position,camp:Math.min(1,prior/den),progress:Math.min(1,(prior+position)/den)}
 }

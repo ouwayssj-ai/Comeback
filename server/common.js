@@ -15,8 +15,15 @@ const caption=z.string().trim().min(1).max(85)
 const integer=z.number().int().min(0)
 const task=z.object({id:caption,title:caption,body:text,minutes:integer.max(240),list:z.array(z.tuple([caption,text,integer.max(1800)])).max(35).optional()})
 const profile=z.object({name:z.string().trim().min(1).max(32),start:date,tz:z.string().max(60).refine(s=>{try{new Intl.DateTimeFormat('fr',{timeZone:s});return true}catch{return false}}),mode:z.enum(['sport','business','total']),days:z.array(integer.max(6)).min(1).max(7),minutes:integer.min(10).max(180),sport:z.enum(sports),level:integer.max(2),equipment:z.enum(gear),zones:z.array(z.enum(zones)).min(1).max(3).optional(),style:z.enum(styles).optional(),sportDetail:z.string().max(85).optional(),specialty:z.string().max(85).optional(),audience:z.enum(audiences).optional(),priority:z.enum(priorities).optional(),project:z.string().max(45),sector:z.enum(sectors),stage:integer.max(3),target:z.number().min(1).max(10000000),why:text,horizon:integer.min(7).max(365),reminders:times,tone:integer.max(1)})
-const entry=z.object({done:z.array(caption).max(25).optional(),base:z.array(task).max(2).optional(),custom:z.array(task).max(20).optional(),effort:integer.max(2).optional(),short:z.boolean().optional(),note:text.optional(),time:integer.optional(),record:z.string().max(150).optional()})
-export const model=z.object({p:profile,log:z.record(date,entry),deals:z.array(z.object({id:caption,name:caption,stage:integer.max(4),amount:z.number().min(0).max(100000000),next:z.union([date,z.literal('')]),note:text})).max(500),letter:text,unlock:z.union([date,z.literal('')]),focus:integer})
+// The trial belongs to the account, never the editable profile or the device clock.
+export function trialUntil(a){
+ if(!a||a.active||a.paid!=null||a.mid||!Number.isSafeInteger(a.created)||a.created<=0)return 0
+ try{return JSON.parse(a.accepted||'{}').trial===1?a.created+72*3600000:0}catch{return 0}
+}
+export const inTrial=(a,now)=>now>=a?.created&&now<trialUntil(a)
+const studio=z.object({offer:z.string().max(140),client:z.string().max(85),benefit:z.string().max(140),delay:z.string().max(55),price:z.number().min(0).max(1e7),cost:z.number().min(0).max(1e7),hours:z.number().min(0).max(1e5)})
+const entry=z.object({work:text.optional(),done:z.array(caption).max(25).optional(),base:z.array(task).max(2).optional(),custom:z.array(task).max(20).optional(),effort:integer.max(2).optional(),short:z.boolean().optional(),note:text.optional(),time:integer.optional(),record:z.string().max(150).optional()})
+export const model=z.object({studio:studio.optional(),p:profile,log:z.record(date,entry),deals:z.array(z.object({id:caption,name:caption,draft:text.optional(),stage:integer.max(4),amount:z.number().min(0).max(100000000),next:z.union([date,z.literal('')]),note:text})).max(500),letter:text,unlock:z.union([date,z.literal('')]),focus:integer})
 export const email=z.string().trim().max(254).toLowerCase().email()
 export const code=z.string().min(10).max(128)
 export const fields=['company','form','address','register','vat','director','phone','support','mediator','host','transfers','data','guarantee']
@@ -41,12 +48,11 @@ export function gatePage(bad=false){
  *{box-sizing:border-box}body{display:grid;place-items:center;min-height:100svh;margin:0;background:radial-gradient(ellipse at 75% 110%,#462512,transparent 58%),#0c0c0d;color:#fff;font:16px system-ui}
  main{width:min(415px,90%);padding:36px 26px;background:#151515;border-radius:22px;border:1px solid #343331;box-shadow:0 40px 90px #07070780}
  strong{font:italic 1000 23px system-ui;letter-spacing:-1px}i{color:#ff7528}h1{font-size:30px;margin:36px 0 8px;letter-spacing:-1.3px}p,label{color:#c4c4c4;font-size:15px;line-height:1.55}input,button{width:100%;border-radius:11px;font-size:16px;padding:16px}input{margin:8px 0 18px;background:#090909;color:white;border:1px solid #555;outline-color:#ff7528}button{background:#ff7225;color:#100b09;border:none;font-weight:800;cursor:pointer}form{margin-top:24px}
- </style></head><body><main><strong><svg width="37" style="vertical-align:middle" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 104">
-  <path fill="#ff762b" d="M8 99 84 23 120 99H98L81 60 42 99Z"/>
-  <g fill="#fff9f3">
-    <circle cx="48" cy="12" r="10"/>
-    <path d="M39 26c4-5 10-6 15-3l11 8 13-13 8 8-20 20-13-9-9 13 15 3c5 1 7 6 4 11L52 82H39l10-17-13-3-17 25H5l24-36-8-4 9-18 8-6Z"/>
-  </g>
+ </style></head><body><main><strong><svg width="40" style="vertical-align:middle" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<path fill="#ff762b" d="M114 23A60 60 0 1 0 117 94L91 94A40 40 0 1 1 98 37Z"/>
+<path fill="#ff762b" d="M44 104 88 61l7 10 14-24 18 42h-16l-4-10-10 15-10-11-22 23Z"/>
+<circle fill="#fff9f3" cx="65" cy="38" r="8.5"/>
+<path fill="#fff9f3" d="M27 89 46 64 34 66l8-12 16-6q5-2 10 1l8 3 19-17 8-2-2 8-24 24-12-4-6 7 11 4-17 17-11 1 11-12-5-2-14 17Z"/>
 </svg>
  COMEBACK</strong><h1>Accès privé</h1><p>Utilise ton code d’accès personnel pour ouvrir l’application sur cet appareil.</p>
  <form action="/unlock" method="post"><label>Code d’accès<input name="key" type="password" maxlength="96" required autocomplete="current-password"></label>${bad?'<p role="alert">Code incorrect. Vérifie que tu as copié le code complet.</p>':''}<button>Ouvrir COMEBACK →</button></form></main></body></html>`,{status:401,headers:{'Content-Type':'text/html;charset=UTF-8'}})

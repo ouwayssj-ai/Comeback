@@ -1,3 +1,5 @@
+import {Business,BusinessSession} from './studio'
+import {stagesClient as pipeline} from './business'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowRight,ArrowLeft,Check,Plus,ChevronRight,ChevronLeft,BookOpen,CalendarDays,Bell,BriefcaseBusiness,Dumbbell,Flame,Mountain,Timer,TrendingUp,UserRound,ChartNoAxesCombined,House,Flag,Target,CalendarCheck2,Play,Pause,SkipForward,RefreshCcw,PenLine,Download,Share2,Award,Clock3,Zap,ArrowUpRight,Trash2,Sun,Mail,LockKeyhole,Settings2,Sparkles} from 'lucide-react'
 import {day,nice,add,diff,weekstart,wd,days,plan,tasks,complete,quote,modes,stats} from './plan'
@@ -15,22 +17,26 @@ export function Dash(){
  <div className="wrap inner" key={tab}>{tab==='Aujourd’hui'?<Today/>:tab==='Planning'?<Calendar/>:tab==='Business'&&p.mode!=='sport'?<Business/>:tab==='Progrès'?<Results/>:<Settings/>}<Footer/></div></div>
 }
 function Today(){
- const {open,s,d,nav}=ui(),p=s.p,st=stats(s,d)
- const list=tasks(s,d),todo=list.filter(t=>!s.log[d]?.done?.includes(t.id))
- return <><div className="row top todayTop"><div><Label>{nice(d)}</Label><h2>À toi, <em>{p.name}.</em></h2></div>
- <Badge><Flame size={18}/>{st.streak} jour{st.streak>1?'s':''} de série</Badge></div>
- <div className="homeGrid">
- <div className="ascentHome"><Expedition s={s} d={d}/></div>
- <section className="box todayList"><div className="row"><h4>Mes missions</h4><IconBtn title="Ajouter une mission" onClick={()=>open('custom',d)}><Plus/></IconBtn></div>
- <TaskList date={d}/>
- {!!todo.length&&<Button style="mainMission" icon={false} onClick={()=>open('session',{task:todo[0],date:d})}><Play size={16} fill="currentColor"/>{todo.length===list.length?'Démarrer':'Continuer'} · {todo[0].minutes} min</Button>}</section>
- <div className="homeExtras stack">
- <button className="box row textleft levelRow" onClick={()=>nav('Progrès')}><Award color="var(--a)"/><div className="grow"><div className="row"><b>Niveau {st.level}</b><small>{st.xp} XP</small></div><Progress v={st.xp%150/1.5}/></div><ChevronRight size={17}/></button>
- <div className="box inspiration"><Label>Pensée du jour</Label><blockquote>« {quote(d)} »</blockquote>{p.why&&<details><summary>Mon engagement <Plus/></summary><p>{p.why}</p></details>}</div>
- </div>
- <div className="shortcutRow"><button className="box" onClick={()=>open('journal',d)}><BookOpen size={20}/>Mon journal</button>
- <button className="box" onClick={()=>open('session',{task:{title:'Session libre',body:'Garde un seul objectif en tête et coupe tes distractions.',id:'focus',minutes:25},date:d})}><Timer size={20}/>Concentration</button></div>
- </div></>
+ const {open,s,d,nav,app}=ui(),p=s.p,st=stats(s,d),a=app.profile
+ const list=tasks(s,d),todo=list.filter(t=>!s.log[d]?.done?.includes(t.id)),next=todo[0]
+ const hours=Math.ceil((a.trialUntil-a.serverNow-Date.now()+a.localStart)/3600000)
+ return <main className="focusWidth todayPage stack">
+ <div className="row top todayTop"><div><Label>{nice(d)}</Label><h2>{!next&&list.length?'Bien joué,':'À toi,'} <em>{p.name}.</em></h2></div>
+ <button onClick={()=>nav('Progrès')} aria-label="Voir mes progrès"><Badge><Flame size={16}/>{st.streak} j</Badge></button></div>
+ {a.trialUntil>0&&<button className="row trialLine" onClick={()=>nav('Profil')}>Essai gratuit · {Math.max(1,hours)} h restantes <ChevronRight size={16}/></button>}
+ <Expedition s={s} d={d}/>
+ {next&&<section className="box actionCard stack">
+ <Label>{modes[next.id]||'Perso'} · {next.minutes} min</Label><h3>{next.title}</h3>
+ <p>{next.id==='business'?p.project+' · '+(next.body.split('\n\n')[1]||next.body):next.body}</p>
+ <Button onClick={()=>open('session',{task:next,date:d})}>{next.id==='business'?(s.log[d]?.work?'Reprendre mon brouillon':'Commencer ma mission'):next.id==='sport'?'Lancer ma séance':'Commencer'}</Button>
+ </section>}
+ <section className="box todayList"><details open={!next}><summary><h4>{list.length?'Mes missions':'Mon planning'}</h4><small>{list.length?list.length-todo.length+' / '+list.length:'Repos'} <ChevronRight size={16}/></small></summary><TaskList date={d}/><button className="link" onClick={()=>open('custom',d)}><Plus size={16}/>Ajouter une mission</button></details></section>
+ <div className="shortcutRow"><button className="box" onClick={()=>open('journal',d)}><BookOpen size={19}/>Mon journal</button>
+ <button className="box" onClick={()=>open('session',{task:{title:'Session libre',body:'Garde un seul objectif en tête et coupe tes distractions.',id:'focus',minutes:25},date:d})}><Timer size={19}/>Concentration</button></div>
+ <details className="extraToday"><summary>Mon engagement · Niveau {st.level}<Plus size={16}/></summary><Progress v={st.xp%150/1.5}/><button className="link" onClick={()=>nav('Progrès')}>{st.xp} XP · Voir mes progrès <ChevronRight size={16}/></button>
+ {p.why&&<p>{p.why}</p>}</details>
+ <blockquote>« {quote(d)} »</blockquote>
+ </main>
 }
 export function TaskList({date}:any){
  const {s,d,open,entry}=ui(),e=s.log[date]||blank,ls=tasks(s,date),future=date>d
@@ -52,6 +58,9 @@ export function TaskList({date}:any){
  </div>
 }
 export function Session({data}:any){
+ return data.task.id==='business'?<BusinessSession data={data}/>:<TimerSession data={data}/>
+}
+function TimerSession({data}:any){
  const {entry,s,d,close,notify,save}=ui(),{task:t,date}=data,ex=t.list,focus=t.id==='focus',readonly=date>d
  const [index,idx]=useState(0),[effort,rate]=useState(1),[minutes,set]=useState(t.minutes),[left,tick]=useState(ex?ex[0][2]:minutes*60),[end,until]=useState(0),[elapsed,time]=useState(0),[record,note]=useState(s.log[date]?.record||'')
  const prev=useRef(0),locking=useRef(false),[saving,setSaving]=useState(false),e=s.log[date]||blank
@@ -106,17 +115,6 @@ function Calendar(){
  {days.map((k,i)=>{let a=add(weekstart(date),i),n=tasks(s,a).length;return <button key={k} className={'line '+(a===date?'selected':'')} onClick={()=>pick(a)}><b>{k} {a.slice(-2)}</b><span>{a<p.start?'Avant le départ':complete(s,a)?'Terminé':n?n+' mission'+(n>1?'s':''):'Repos'}</span><ChevronRight size={18}/></button>})}</div>
  <div className="stack"><div className="box stack"><div className="row"><h4>{nice(date)}</h4>{date>=p.start&&<IconBtn title="Ajouter une mission" onClick={()=>open('custom',date)}><Plus/></IconBtn>}</div><TaskList date={date}/>
  {date<=d&&date>=p.start&&<><p>{s.log[date]?.note}</p><button className="link" onClick={()=>open('journal',date)}><BookOpen size={18}/> Journal du jour</button></>}</div><Button style="secondary" onClick={()=>open('wizard')}>Modifier mon rythme</Button></div></div></>
-}
-const pipeline=['Prospect','En discussion','Devis envoyé','Encaissé','Sans suite']
-function Business(){
- const {s,d,open}=ui(),p=s.p,st=stats(s,d),[filter,set]=useState('Tous')
- const deals=s.deals.filter(a=>filter==='Tous'||a.stage===pipeline.indexOf(filter))
- const due=s.deals.filter(a=>a.next&&a.next<=d&&a.stage<3)
- return <><div className="row top"><div><Label>Mon business</Label><h2>{p.project}</h2></div><Button onClick={()=>open('deal')} icon={false}><Plus/> Dossier</Button></div>
- <div className="grid2 reverse"><div className="stack"><div className="box stack"><Label>Chiffre d’affaires</Label><h3>{money(st.income)}</h3><Progress v={100*st.income/p.target}/><small>Objectif de {money(p.target)} · {Math.round(100*st.income/p.target)} %</small><p>En discussion ou proposé<br/><b>{money(s.deals.filter(a=>[1,2].includes(a.stage)).reduce((x,a)=>x+a.amount,0))}</b></p></div>
- <div className="box stack"><h4>Relances du jour</h4>{!due.length?<p>Aucune relance en attente.</p>:due.map(a=><button key={a.id} onClick={()=>open('deal',a)} className="line">{a.name}<ChevronRight/></button>)}</div></div>
- <div className="box stack"><div className="row"><h4>Mes dossiers</h4><select aria-label="Filtrer" value={filter} onChange={e=>set(e.target.value)}>{['Tous',...pipeline].map(k=><option key={k}>{k}</option>)}</select></div>
- {!deals.length?<div className="rest"><BriefcaseBusiness/><h4>{s.deals.length?'Aucun dossier ici':'Ton premier contact'}</h4><p>Garde une trace de tes échanges, du premier message à l’encaissement.</p><button className="link" onClick={()=>open('deal')}>Ajouter un dossier <Plus size={18}/></button></div>:deals.map(a=><button key={a.id} className="line textleft" onClick={()=>open('deal',a)}><div className="grow"><b>{a.name}</b><small>{pipeline[a.stage]} {a.next&&a.stage<3?' · '+nice(a.next):''}</small></div><b>{money(a.amount)}</b><ChevronRight size={18}/></button>)}</div></div></>
 }
 export function Deal({item}:any){
  const {s,close,save}=ui(),[a,set]=useState(item||{id:crypto.randomUUID(),name:'',amount:0,stage:0,next:'',note:''}),[ask,sure]=useState(false)

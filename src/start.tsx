@@ -4,10 +4,11 @@ import {Button,Label,Logo,ui,Footer,Field,Choices,IconBtn,Progress,api} from './
 import {newProfile,day,fresh,days,sports,sectors,modes,stages,plan,zones,gear,styles,priorities,audiences} from './plan'
 export const tracks=[
  ['sport','Sport','Des séances adaptées à ton niveau, ton matériel et ton emploi du temps.',Dumbbell],
- ['business','Business','Des actions pour affiner ton offre, trouver des clients et suivre tes revenus.',TrendingUp],
- ['total','Total','Sport et business réunis dans un seul plan qui respecte ton rythme.',Mountain]
+ ['business','Business','Rédige ton offre, calcule ta marge et prépare tes relances au même endroit.',TrendingUp],
+ ['total','Total','Une séance et une action pour ton projet, dans le temps que tu as choisi.',Mountain]
 ] as const
 const faq=[
+ ['Que se passe-t-il après les trois jours ?','À la fin de l’essai, l’accès aux missions s’arrête. Aucun débit, aucun abonnement automatique. Tu peux choisir de t’abonner ou simplement exporter tes données.'],
  ['Est-ce que je peux changer de parcours ?','Oui. Ouvre Profil, puis Modifier mon parcours. Tes journées déjà enregistrées, tes notes et tes résultats restent disponibles.'],
  ['Et si je manque une journée ?','Reprends avec les missions du jour ou choisis la version courte. Tes progrès restent acquis et les jours de repos prévus préservent ta série.'],
  ['Comment fonctionnent les rappels ?','Tu choisis de zéro à quatre créneaux par jour. Après la pensée du matin, les rappels dépendent des missions restantes. Ils nécessitent ton autorisation et un appareil compatible.'],
@@ -15,35 +16,55 @@ const faq=[
  ['Comment arrêter mon abonnement ?','Depuis Profil, tu peux gérer ton abonnement sur Whop ou déposer ta demande de résiliation. La résiliation arrête le prochain renouvellement. Tu conserves en principe l’accès jusqu’à la fin de la période réglée.']
 ]
 export function Landing(){
- const {open,app,setMode}=ui(),[menu,toggle]=useState(false)
- const start=(m='total')=>{setMode(m);open('signup')}
+ const {open,app,setMode,visitor,showPreview}=ui(),[menu,toggle]=useState(false)
+ const start=(m='total')=>{if(visitor)return open('preview');setMode(m);open('signup')}
  return <div className="landing"><div className="hero">
  <header className="wrap"><Logo/><nav className={menu?'open':''}>{[['Parcours','parcours'],['Fonctionnement','methode'],['Tarif','tarif'],['FAQ','faq']].map(([t,id])=><a key={id} href={'#'+id} onClick={()=>toggle(false)}>{t}</a>)}</nav>
- <div className="actions"><button onClick={()=>open('login')}>Connexion</button><button className="outline" aria-label="Installer COMEBACK" onClick={()=>open('install')}><Download size={17}/><span>Installer</span></button><button className="hamb" aria-label="Menu" aria-expanded={menu} onClick={()=>toggle(!menu)}>{menu?<X/>:<Menu/>}</button></div></header>
+ <div className="actions">{visitor?<button onClick={()=>showPreview(false)}>Retour</button>:<button onClick={()=>open('login')}>Connexion</button>}<button className="outline" aria-label="Installer COMEBACK" onClick={()=>open('install')}><Download size={17}/><span>Installer</span></button><button className="hamb" aria-label="Menu" aria-expanded={menu} onClick={()=>toggle(!menu)}>{menu?<X/>:<Menu/>}</button></div></header>
  <div className="heroin wrap">
- <Label>Sport <b>•</b> Business <b>•</b> Discipline</Label>
- <h1>Ton comeback<br/><em>commence ici.</em></h1>
- <p>Un plan sur mesure pour reprendre le sport, développer ton business ou faire les deux. Une mission à la fois.</p>
- <div className="ctas"><Button onClick={()=>start()}>Créer mon parcours</Button><button className="play" onClick={()=>open('preview')}><span><Play size={14} fill="currentColor"/></span>Voir l’appli</button></div>
+ <Label>Sport <b>·</b> Business <b>·</b> Discipline</Label>
+ <h1>Tu reprends<br/><em>aujourd’hui.</em></h1>
+ <p>Une séance guidée, une offre à préparer ou les deux. Chaque jour, avance sur une mission à ta portée.</p>
+ <div className="offerHero">
+ <div className="trialHead"><div><strong>3 jours gratuits</strong><small>Sans carte bancaire</small></div><div><strong>3,99 € <i>/ 30 j</i></strong><small>Si tu t’abonnes</small></div></div>
+ <Button onClick={()=>start()}>Essayer gratuitement</Button>
+ <small>Fin de l’essai sans débit. Tarif hors taxes éventuelles.</small>
+ <button className="link" onClick={()=>open('preview')}><Play size={14} fill="currentColor"/>Tester une mission sans compte</button>
+ </div>
  </div>
  <a href="#parcours" className="down" aria-label="Découvrir les parcours"><ChevronDown size={25}/></a>
  </div>
- <section id="parcours" className="wrap section"><div className="headline"><div><Label>Trois parcours</Label><h2>Choisis ton <em>terrain.</em></h2></div><p>Un seul abonnement. Tu peux changer de parcours à tout moment.</p></div>
+ <section id="parcours" className="wrap section"><div className="headline"><div><Label>Un seul abonnement</Label><h2>Quel est ton <em>objectif ?</em></h2></div><p>Choisis ton parcours pour commencer. Tu pourras changer de cap en gardant ton historique.</p></div>
  <div className="cards">{tracks.map(([key,title,desc,Icon],i)=><button className={'route r'+i} key={key} onClick={()=>start(key)}>
  <div className="pic"/><div className="routecontent"><div className="row"><Icon size={28}/><span className="go"><ArrowUpRight/></span></div>
  <div><h3>{title}</h3><p>{desc}</p></div></div></button>)}</div></section>
  <section className="wrap method section" id="methode"><div><Label>Comment ça marche</Label><h2>De l’intention<br/>à <em>l’action.</em></h2>
  {[[Target,'Définis ton cap','Choisis un objectif, tes jours disponibles et le temps que tu veux y consacrer.'],[CalendarDays,'Lance ta mission du jour','Une séance guidée, une relance client ou une tâche que tu as choisie. Tu sais par où commencer.'],[ChartNoAxesCombined,'Vois ce qui change','Retrouve tes séances, ton chiffre d’affaires et tes bilans de semaine. Ajuste ton rythme au fil du temps.']].map(([Icon,t,p]:any)=><div className="feature" key={t}><Icon/><div><strong>{t}</strong><p>{p}</p></div></div>)}
  </div><Preview/></section>
- <section id="tarif" className="wrap section"><div className="pricing"><div><Label>Tout inclus</Label><h2>Un abonnement.<br/><em>Trois parcours.</em></h2><p>Sport, Business et Total avec missions, progression et rappels personnalisables.</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><Button onClick={()=>start()}>Créer mon parcours</Button><small>Hors taxes éventuelles. Renouvellement automatique. Résiliable à tout moment.</small></div></div></section>
+ <section id="tarif" className="wrap section"><div className="pricing"><div><Label>Sport + Business + Total</Label><h2>Essaye pendant<br/><em>3 jours.</em></h2><p>Sans carte. À la fin des 72 heures, l’essai s’arrête. Tu décides si tu veux garder ton programme, ton atelier et tes rappels.</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><Button onClick={()=>start()}>Commencer gratuitement</Button><small>Abonnement facultatif, hors taxes éventuelles. Si tu le choisis, il se renouvelle tous les 30 jours. Résiliable à tout moment.</small></div></div></section>
  <section className="wrap faq section" id="faq"><div><Label>FAQ</Label><h2>Des questions <em>?</em></h2></div><div>{faq.map(([q,a])=><details key={q}><summary>{q}<Plus/></summary><p>{a}</p></details>)}</div></section>
  <div className="wrap"><Footer/></div></div>
 }
 export function Preview(){
- const [done,update]=useState([true,false,false])
- const size=done.filter(Boolean).length
- return <div className="preview box"><div className="row"><Label>Journée exemple</Label><Flame color="var(--a)"/></div><h3>{size===3?'Objectif atteint !':'Mes missions'}</h3><Progress v={size*100/3}/><p>{size} sur 3 terminées · {size*20} XP</p>
- {['Séance de renforcement','Préparer une proposition','Noter une victoire du jour'].map((m,i)=><button aria-pressed={done[i]} className={'task '+(done[i]?'done':'')} key={i} onClick={()=>update(done.map((x,j)=>j===i?!x:x))}><span className="tick">{done[i]&&<Check size={18}/>}</span>{m}</button>)}<p className="muted">Touche une mission pour tester le suivi.</p></div>
+ const {open,setMode,visitor,showPreview}=ui()
+ const [kind,pick]=useState(0),[audience,target]=useState(''),[result,deliver]=useState(''),[running,run]=useState(0),[time,tick]=useState(30)
+ React.useEffect(()=>{
+  if(!running)return
+  const i=setInterval(()=>{const t=Math.max(0,Math.ceil((running-Date.now())/1000));tick(t);if(!t)run(0)},180)
+  return ()=>clearInterval(i)
+ },[running])
+ const ready=kind?(audience.trim()&&result.trim()):time===0
+ return <div className="box trycard stack"><Label>Essai sans compte</Label><h3>À toi de jouer.</h3>
+ <Choices items={['Sport','Business']} value={kind} change={i=>{run(0);pick(i)}}/>
+ {kind===0?<><h4>30 secondes de marche</h4><p>Marche tranquillement sur place, à ton rythme. Tu peux faire une pause à tout moment.</p>
+ <div className="stopwatch" role="timer">00:{String(time).padStart(2,'0')}</div><Progress v={(30-time)*100/30}/>
+ {time>0?<Button icon={false} style="secondary" onClick={()=>run(running?0:Date.now()+1000*time)}>{running?'Pause':time===30?'Lancer le chrono':'Reprendre'}</Button>:<button className="link" onClick={()=>tick(30)}>Recommencer</button>}</>:
+ <><h4>Ton offre en une phrase</h4>
+ <Field label="Qui veux-tu aider ?" maxLength={70} placeholder="les créateurs" value={audience} onChange={e=>target(e.target.value)}/>
+ <Field label="À faire quoi ?" maxLength={120} placeholder="publier trois vidéos par semaine" value={result} onChange={e=>deliver(e.target.value)}/>
+ <div className="paper">J’aide <b>{audience.trim()||'…'}</b> à <b>{result.trim()||'…'}</b>.</div></>}
+ {ready&&<div className="link"><Check size={18}/>{kind?'Ta première offre prend forme.':'Première mission terminée.'}</div>}
+ {visitor?<Button onClick={()=>showPreview(false)}>Retour à mon compte privé</Button>:<Button onClick={()=>{setMode(kind?'business':'sport');open('signup')}}>Essayer 3 jours sans carte</Button>}<small>Exercice non enregistré. Aucun prélèvement automatique après l’essai.</small></div>
 }
 function Picker({label,value,options,change}:any){
  return <label className="picker">{label}<select value={value||options[0]} onChange={e=>change(e.target.value)}>{options.map(x=><option key={x}>{x}</option>)}</select></label>

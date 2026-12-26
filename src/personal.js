@@ -41,7 +41,9 @@ const strategy={
 export const priorities=Object.keys(strategy)
 export function businessMission(p,n,base,due,short){
  const focus=strategy[p.priority]||[]
- const [t,instruction]=focus.length?focus[n%focus.length]:base
+ // Rotate goal-specific sessions with the next step for the current business stage.
+ const phase=n%5
+ const [t,instruction]=focus.length&&phase<3?focus[phase%focus.length]:base
  const context=[p.project,p.specialty||p.sector,p.audience&&p.audience!==audiences[0]?p.audience:''].filter(Boolean).join(' · ')
  const detail=sectorActions[p.sector][n%2]
  const title=due.length?'Relance à préparer':t

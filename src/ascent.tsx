@@ -45,7 +45,7 @@ function limb(c:Pen,a:Point,b:Point,r1:number,r2:number,colors:string[]){
 // Travel drives feet, not time, so the step cadence slows naturally while the camera stops.
 function hiker(c:Pen,x:number,travel:number,motion:number,scale:number,breath:number){
  const y=ground(x),slope=(ground(x-5)-ground(x+5))/10
- const stride=47,cycle=(travel/scale/stride)%1
+ const stride=39,cycle=(travel/scale/stride)%1
  const bounce=Math.sin(cycle*TAU*2)*1.8*motion
  const hip:Point=[0,-51-bounce],shoulder:Point=[9+3*motion,hip[1]-29-breath*.35]
  const foot=(back:boolean)=>{
@@ -68,22 +68,26 @@ function hiker(c:Pen,x:number,travel:number,motion:number,scale:number,breath:nu
   stroke(c,[-5,4],[13,3.5],2,'#aa7850');stroke(c,[1,-3],[8,0],.9,'#c29b70');c.restore()
  }
  const arm=(back:boolean)=>{
-  const swing=Math.cos(cycle*TAU)*(back?1:-1)*motion
+  // The near pole plants on contact, moves behind the shoulder, then lifts to replant.
+  const armPhase=(cycle+(back?0:.5))%1
+  const swing=(armPhase<.55?1-armPhase*2/.55:-1+2*ease((armPhase-.55)/.45))*motion
   const hand:Point=[shoulder[0]+(back?20:11)+swing*11,shoulder[1]+24-swing*4]
   const elbow=joint(shoulder,hand,17,-1)
   if(!back){
-   const endX=hand[0]+12, endY=(ground(x+endX*scale)-y)/scale
+   const endX=26+swing*stride*.275
+   const rise=armPhase<.55?0:Math.sin(Math.PI*(armPhase-.55)/.45)*9*motion
+   const endY=(ground(x+endX*scale)-y)/scale-rise
    stroke(c,[hand[0]-1,hand[1]-5],[endX,endY],1.2,'#242325')
    stroke(c,[hand[0]-1,hand[1]-5],hand,3,'#151616')
    stroke(c,[endX-3,endY-4],[endX+3,endY-4],1.5,'#433322')
   }
-  const colors=back?['#ae5d28','#67351f','#2a2826']:['#f5a257','#a64f29','#553123']
+  const colors=back?['#ae5d28','#67351f','#2a2826']:['#ffb156','#d96522','#6c331a']
   limb(c,shoulder,elbow,4.9,4,colors);limb(c,elbow,hand,4,2.7,colors)
   oval(c,...hand,3.6,3.4,'#272322')
  }
  legs(true);arm(true);legs(false)
  c.save();c.translate(...hip);c.rotate(.20+.045*motion)
- const jacket=tone(c,[-10,-25],[12,-12],['#bd713e','#8b4329','#362b27'])
+ const jacket=tone(c,[-10,-25],[12,-12],['#ff9137','#c74d1c','#602b19'])
  c.fillStyle=jacket;c.beginPath();c.moveTo(-9,3);c.bezierCurveTo(-12,-9,-10,-27,-3,-33);c.quadraticCurveTo(6,-37,12,-27);c.lineTo(9,-4);c.quadraticCurveTo(8,3,11,5);c.closePath();c.fill()
  stroke(c,[9,-26],[7,-5],.8,'#e1a369');stroke(c,[-6,-8],[6,-9],.8,'#603c29')
  // Collar and neck, side-lit face tucked under a cap.
@@ -101,16 +105,16 @@ function hiker(c:Pen,x:number,travel:number,motion:number,scale:number,breath:nu
  stroke(c,[-11,-29],[-8,-5],2.7,'#262424');stroke(c,[-7,-31],[2,-14],1.9,'#3a3330')
  c.restore();arm(false);c.restore()
 }
-const location=(camp:number,stage:number)=>W*(.18+.25*sat(camp)+.225*sat(stage))
+const location=(camp:number,stage:number)=>W*(.185+.41*sat(camp)+.17*sat(stage))
 function render(c:Pen,w:number,h:number,img:HTMLImageElement|null,camp:number,from:number,to:number,t:number,walking:boolean,wide:boolean){
  const a=location(camp,from),b=location(camp,to),r=ease(t)
  const x=mix(a,b,r),y=ground(x),delta=b-a
  // Wide card stays composed. The cinematic view follows the character, only within the current stage.
- const person=wide?96:127,scale=Math.max(w/W,h/H,h*(wide?.35:.39)/person)
+ const scale=Math.max(w/(wide?1130:970),h/(wide?580:492))
  const vw=w/scale,vh=h/scale
- const cameraX= Math.max(0,Math.min(W-vw,(walking?mix(a,b,r*.72):x)-vw*(wide?.43:.43)))
- const cameraY=Math.max(0,Math.min(H-vh,(walking?mix(ground(a),ground(b),r*.60):y)-vh*(wide?.72:.69)))
- c.clearRect(0,0,w,h);c.fillStyle='#241e1c';c.fillRect(0,0,w,h)
+ const cameraX= Math.max(0,Math.min(W-vw,x-vw*(.42+.065*Math.sin(r*Math.PI)*(walking?1:0))))
+ const cameraY=Math.max(0,Math.min(H-vh,y-vh*(wide?.678:.72)))
+ c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.clearRect(0,0,w,h);c.fillStyle='#241e1c';c.fillRect(0,0,w,h)
  c.save();c.scale(scale,scale);c.translate(-cameraX,-cameraY)
  if(img&&img.complete&&img.naturalWidth)c.drawImage(img,0,0,W,H)
  else{
@@ -125,14 +129,14 @@ function render(c:Pen,w:number,h:number,img:HTMLImageElement|null,camp:number,fr
    oval(c,px,py,.8+rand(i+2),.7+rand(i+2),'rgba(223,169,100,'+(.35*(1-k)*motion)+')')
   }
  }
- hiker(c,x,Math.abs(delta)*r,motion,1.08,Math.sin(t*TAU)*.7)
+ hiker(c,x,Math.abs(delta)*r,motion,wide?1.34:1.28,Math.sin(t*TAU)*.7)
  c.restore()
  // Fade only the edges: the character and the terrain are the focus.
  const top=c.createLinearGradient(0,0,0,h*.36);top.addColorStop(0,'#0809098c');top.addColorStop(1,'#08090900')
  c.fillStyle=top;c.fillRect(0,0,w,h*.36)
  const bottom=c.createLinearGradient(0,h*.78,0,h);bottom.addColorStop(0,'#0e0e1000');bottom.addColorStop(1,'#0e0e10bb');c.fillStyle=bottom;c.fillRect(0,h*.78,w,h*.22)
 }
-export function Climb({from=0,to=0,camp=0,play=false,compact=false,onEnd=()=>{}}:any){
+export function Climb({from=0,to=0,camp=0,play=false,compact=false,onProgress=(v:number)=>{},onEnd=()=>{}}:any){
  const ref=useRef<HTMLCanvasElement>(null),end=useRef(onEnd)
  end.current=onEnd
  useEffect(()=>{
@@ -140,18 +144,19 @@ export function Climb({from=0,to=0,camp=0,play=false,compact=false,onEnd=()=>{}}
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   let frame=0,begin=0,finished=false,progress=0,w=0,h=0,active=true
   let photo:HTMLImageElement|null=null
-  const resize=()=>{const ratio=Math.min(2,window.devicePixelRatio||1);w=el.clientWidth;h=el.clientHeight;el.width=Math.max(1,w*ratio);el.height=Math.max(1,h*ratio);pen.setTransform(ratio,0,0,ratio,0,0)}
+  const resize=()=>{const ratio=Math.min(3.5,Math.max(1,window.devicePixelRatio||1));w=el.clientWidth;h=el.clientHeight;el.width=Math.max(1,w*ratio);el.height=Math.max(1,h*ratio);pen.setTransform(ratio,0,0,ratio,0,0)}
   const draw=()=>render(pen,w,h,photo,camp,from,to,progress,play&&!reduced,compact)
   const tick=(time:number)=>{
    if(!active)return
    if(!begin)begin=time
-   progress=(!play||reduced||from===to)?1:sat((time-begin-300)/(2300+1300*Math.abs(to-from)))
+   progress=(!play||reduced||from===to)?1:sat((time-begin-140)/(1150+2100*Math.abs(to-from)))
    draw()
+   if(play)onProgress(mix(from,to,ease(progress)))
    if(progress<1)frame=requestAnimationFrame(tick)
    else if(!finished){finished=true;draw();end.current()}
   }
   const ready=(img:HTMLImageElement|null)=>{if(!active)return;photo=img;frame=requestAnimationFrame(tick)}
-  const im=new Image();im.onload=()=>ready(im);im.onerror=()=>ready(null);im.src='/climb-ridge.webp'
+  const im=new Image();im.onload=()=>ready(im);im.onerror=()=>ready(null);im.src='/mountain.webp'
   resize()
   const obs=new ResizeObserver(()=>{resize();if(photo||finished)draw()})
   obs.observe(el)
@@ -167,13 +172,14 @@ export function Expedition({s,d}:any){
  const {count,n,position,camp,progress,elapsed,target}=ascentProgress(s,d)
  return <button className="expedition ascentCard" onClick={()=>showClimb({date:d,from:position,to:position,review:true,count,n,camp,progress,elapsed,target})} aria-label="Voir mon étape du jour">
   <Climb compact from={position} to={position} camp={camp}/>
-  <div className="ascentTop"><span><Mountain size={15}/> Ton ascension</span><ArrowUpRight size={17}/></div>
-  <div className="ascentCardFoot"><div className="ascentMeta"><div><small>Étape du jour · Jour {elapsed}</small><strong>{!count?'Repos':n===count?'Camp atteint':n===0?'Prêt à partir':Math.round(position*100)+' %'}</strong></div><b>{n}/{count} <small>missions</small></b></div>
-  <Meter value={position} total={count} n={n}/><div className="ascentCaption"><span>{Math.round(progress*100)} % du grand parcours</span><span>Voir l’étape <ChevronRight size={14}/></span></div></div>
+  <div className="ascentTop"><span><Mountain size={15}/> Jour {elapsed} / {s.p.horizon}</span><ArrowUpRight size={17}/></div>
+  <div className="ascentCardFoot"><div className="row"><b>{!count?'Jour de repos':n===count?'Étape terminée':n+' / '+count+' mission'+(count>1?'s':'')}</b><span>{Math.round(progress*100)} % du parcours</span></div>
+  <Meter value={position}/></div>
  </button>
 }
 export function Celebration({data,exit}:any){
  const {s}=ui(),ref=useRef<HTMLDialogElement>(null),[done,finish]=useState(!!data.review),[skip,skipMotion]=useState(false)
+ const [fraction,update]=useState(data.from)
  const current=ascentProgress(s,data.date),goal=data.to
  const camp=data.camp??current.camp, count=data.count??current.count,n=data.n??current.n
  const reached=!data.review&&goal>=1
@@ -182,7 +188,7 @@ export function Celebration({data,exit}:any){
  const finished=done||skip||data.review
  return <dialog className="climbDialog cinematicDialog" ref={ref} aria-label="Ton ascension" onCancel={e=>{e.preventDefault();exit()}} onClick={e=>{if(e.target===ref.current)exit()}}>
   <div className="cinemaVisual">
-   <Climb from={skip?goal:data.from} to={goal} camp={camp} play={!data.review&&!skip} onEnd={()=>finish(true)}/>
+   <Climb from={skip?goal:data.from} to={goal} camp={camp} play={!data.review&&!skip} onProgress={update} onEnd={()=>finish(true)}/>
    <div className="cinemaHeader"><div><span className="cinemaKicker"><Mountain size={15}/> JOUR {data.elapsed??current.elapsed}</span><small>{nice(data.date,{day:'numeric',month:'long'})}</small></div><IconBtn title="Fermer l’ascension" onClick={exit}><X size={20}/></IconBtn></div>
    <div className={'cinemaStatus '+(finished?'arrived':'')}><span className="cinemaDot"/>{data.review?'Ton étape':finished?'Progression enregistrée':'En ascension'}</div>
   </div>
@@ -190,8 +196,8 @@ export function Celebration({data,exit}:any){
    {!data.review&&<div className="cinemaRewardTop"><span className="cinemaCheck"><Check size={18}/></span><span>{data.title||'Mission accomplie'}</span><b>+20 XP</b></div>}
    <h3 aria-live="polite">{data.review?'Ton étape du jour':!finished?'Un pas de plus.':summit?'Sommet atteint.':reached?'Camp du jour atteint.':'Tu gagnes du terrain.'}</h3>
    <div className="cinemaMetrics"><span>Étape du jour</span><b>{finished?n:Math.max(0,n-1)}/{count} missions</b></div>
-   <Meter value={finished?goal:data.from} total={count} n={finished?n:Math.max(0,n-1)}/>
-   <p>{data.review?(count?'Chaque mission te fait avancer. Le chemin continue demain.':'Aujourd’hui, tu récupères.'):!finished?'Chaque pas compte, même le plus petit.':summit?'Ton objectif de parcours est atteint. Tu peux être fier de toi.':reached?'Tes missions sont terminées. Demain, tu pars du camp suivant.':'Tu as validé cette étape. Reprends exactement là où tu t’es arrêté.'}</p>
+   <Meter value={finished?goal:fraction} total={count} n={finished?n:Math.max(0,n-1)}/>
+   <p>{data.review?(count?'Chaque mission te fait avancer. Le chemin continue demain.':'Aujourd’hui, tu récupères.'):!finished?'Chaque pas compte, même le plus petit.':summit?'Ton objectif de parcours est atteint. Tu peux être fier de toi.':reached?'Tes missions sont terminées. Ta progression est enregistrée.':'Tu as validé cette étape. Reprends exactement là où tu t’es arrêté.'}</p>
    <div className="cinemaActions"><button className="btn" onClick={finished?exit:()=>{skipMotion(true);finish(true)}}>{finished?'Continuer':'Passer l’animation'} <ChevronRight size={17}/></button></div>
   </div>
  </dialog>
@@ -202,7 +208,7 @@ export function Traverse({s,d}:any){
   <div className="row"><span className="eyebrow"><Mountain size={15}/> Mon grand parcours</span><small>Cycle {number}</small></div>
   <div className="ascentPanorama"><div><small>JOUR {elapsed} / {s.p.horizon}</small><strong>{Math.round(a.progress*100)} %</strong><span>Vers le sommet</span></div><Flag size={23}/></div>
   <div className="cinemaMetrics"><span>Journées terminées</span><b>{summits} / {target}</b></div><Meter value={a.progress}/>
-  <p>{progress>=1?'Objectif atteint. Tes prochaines missions comptent aussi dans ton historique.':'Chaque mission fait avancer ton étape ; chaque journée achevée te rapproche du sommet du cycle.'}</p>
+  <p>{progress>=1?'Objectif atteint. Tes prochaines missions comptent aussi dans ton historique.':'Chaque mission compte, même quand tu ne termines pas toute ta journée.'}</p>
   <div className="row"><small>{nice(first,{day:'numeric',month:'long'})}</small><small>{nice(last,{day:'numeric',month:'long'})}</small></div>
  </section>
 }

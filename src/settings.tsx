@@ -3,12 +3,13 @@ import {Bell,CalendarDays,Settings2,Download,ArrowRight,ChevronRight,LogOut,KeyR
 import {api,ui,Button,Field,Label,saveFile,Logo,Footer,Choices} from './ui'
 import {modes} from './plan'
 export function Settings(){
- const {app,s,open,notify}=ui(),a=app.profile
+ const {app,s,open,notify,showPreview}=ui(),a=app.profile
  const exportData=async()=>saveFile(new Blob([JSON.stringify(await api('export',{}),null,2)],{type:'application/json'}),'COMEBACK-donnees.json')
  const list=(items:any[])=>items.map(([t,Icon,op])=><button key={t} className="line textleft" onClick={()=>typeof op==='function'?op():open(op)}><Icon size={20}/><span className="grow">{t}</span><ChevronRight size={17}/></button>)
  return <><div className="top"><Label>Mon profil</Label><h2>{s.p.name}</h2><p>{a.email}</p></div><div className="grid2"><div className="stack">
  <div className="box stack"><h4>Comeback {modes[s.p.mode]}</h4><p>{s.p.days.length} jours par semaine · {s.p.minutes} min par jour</p>{list([['Modifier mon parcours',Settings2,'wizard'],['Mes notifications',Bell,'reminders'],['Installer l’application',Download,'install'],['Contacter le support',LifeBuoy,()=>open('legal','Support')]])}</div>
- <div className="box stack"><h4>Abonnement</h4><p>{app.private?'Accès privé · Aucun paiement':'3,99 € tous les 30 jours, hors taxes éventuelles · Renouvellement automatique'}</p>
+ <div className="box stack"><h4>Abonnement</h4><p>{app.private?'Accès privé · Aucun paiement':a.trialUntil?'Essai gratuit jusqu’au '+new Date(a.trialUntil).toLocaleString('fr-FR')+'. Aucun prélèvement. Ensuite, sur demande uniquement, 3,99 € tous les 30 jours hors taxes éventuelles.':'3,99 € tous les 30 jours, hors taxes éventuelles · Renouvellement automatique'}</p>
+ {app.admin&&<Button style="secondary" onClick={()=>showPreview()}>Voir la page visiteur</Button>}
  {a.manage&&<a href={a.manage} className="link">Gérer sur Whop <ArrowRight/></a>}
  {['Résilier votre contrat','Renoncer au contrat ici','Remboursement'].map(k=><button className="link" key={k} onClick={()=>open('legal',k)}>{k}</button>)}
  {a.tickets.map(t=><small key={t.key}>{t.kind} · {new Date(t.created).toLocaleDateString('fr-FR')} · {t.status}</small>)}</div>
@@ -96,7 +97,7 @@ export function Admin(){
 }
 export function Pay(){
  const {app,open}=ui()
- return <div className="fullpage"><div className="box stack wizard"><Logo/><Label>Ton abonnement</Label><h2>Accès complet</h2><h4>3,99 € tous les 30 jours, hors taxes éventuelles</h4><p>Sport, Business et Total. Renouvellement automatique, résiliation possible à tout moment. Ton accès démarre dès confirmation du paiement par Whop.</p>
- {app.sales?<form className="stack" onSubmit={async e=>{e.preventDefault();const r=await api('checkout',{agree:true});location.assign(r.url)}}><label className="check"><input type="checkbox" required/><span>J’accepte les <button type="button" className="link" onClick={()=>open('legal','CGV')}>CGV</button> et demande expressément l’accès dès le paiement, avant la fin du délai de rétractation.</span></label><Button>Commander et payer 3,99 €</Button></form>:<p>Les inscriptions sont fermées.</p>}
- <button onClick={()=>location.reload()} className="link">Vérifier mon accès</button><button onClick={()=>open('logout')}>Me déconnecter</button><Footer/></div></div>
+ return <div className="fullpage"><div className="box stack wizard"><Logo/><Label>{app.profile.trialUntil?'Fin de ton essai':'Ton abonnement'}</Label><h2>Continue ton <em>ascension.</em></h2>{!!app.profile.trialUntil&&<p>Tes trois jours gratuits sont terminés. Rien n’a été prélevé. Retrouve ton parcours en choisissant un abonnement.</p>}<h3>3,99 € <small>tous les 30 jours, hors taxes éventuelles</small></h3><p>Sport, Business et Total. Renouvellement automatique, résiliation possible à tout moment. Ton accès démarre dès confirmation du paiement par Whop.</p>
+ {app.sales?<form className="stack" onSubmit={async e=>{e.preventDefault();const r=await api('checkout',{agree:true});location.assign(r.url)}}><label className="check"><input type="checkbox" required/><span>J’accepte les <button type="button" className="link" onClick={()=>open('legal','CGV')}>CGV</button> et demande expressément l’accès dès le paiement, avant la fin du délai de rétractation.</span></label><Button>Vérifier le total sur Whop</Button></form>:<p>Les inscriptions sont fermées.</p>}
+ <button onClick={()=>location.reload()} className="link">Vérifier mon accès</button><details><summary>Mon compte</summary><button className="line" onClick={async()=>saveFile(new Blob([JSON.stringify(await api('export',{}))],{type:'application/json'}),'COMEBACK-donnees.json')}>Exporter mes données</button><button className="danger" onClick={()=>open('delete')}>Supprimer mon compte</button></details><button onClick={()=>open('logout')}>Me déconnecter</button><Footer/></div></div>
 }

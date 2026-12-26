@@ -175,3 +175,44 @@ test('Une seule mission complète une étape quotidienne, pas toute la montagne'
  const a=ascentProgress(s,d)
  assert.equal(a.position,1);assert(a.progress>0&&a.progress<1)
 })
+import {trialUntil,inTrial} from '../server/common.js'
+test('Essai de 72 heures côté serveur, sans réactivation des anciens comptes',()=>{
+ const created=Date.parse('2026-12-26T14:00:00Z'),a={created,accepted:'{"trial":1}'}
+ const end=created+72*3600*1000
+ assert.equal(trialUntil(a),end)
+ assert.equal(inTrial(a,created-1),false)
+ assert.equal(inTrial(a,created),true)
+ assert.equal(inTrial(a,end-1),true)
+ assert.equal(inTrial(a,end),false)
+ for(const mod of [{paid:created},{mid:'m'},{active:1},{accepted:'{}'},{accepted:'bad'},{created:null}])assert.equal(trialUntil({...a,...mod}),0)
+})
+import {draftOffer,projections,dueNow,guide,lineFor} from '../src/business.js'
+test('L’atelier distingue coûts, chiffre encaissé, temps et ventes manquantes',()=>{
+ const s=state(),o={...draftOffer(s.p),offer:'3 vidéos',price:180,cost:30,hours:3}
+ const income=stats(s,d).income
+ assert.deepEqual(projections(o,500,income),{remaining:500,sales:3,margin:150,hourly:50})
+ assert.equal(projections(o,500,141).sales,2)
+ assert.equal(projections({...o,price:0},500,0).sales,null)
+ assert.equal(projections({...o,price:0.1},0.3,0).sales,3)
+ assert.equal(projections({...o,cost:250},500,500).margin,-70)
+ assert.match(lineFor(o),/3 vidéos/)
+ s.studio=o;s.log[d]={work:'Préparer un exemple'}
+ assert.equal(model.parse(s).log[d].work,s.log[d].work)
+ assert.equal(model.parse(s).studio.price,180)
+ assert.equal(model.safeParse({...s,studio:{...o,hours:-2}}).success,false)
+})
+test('Les relances les plus anciennes passent avant les nouveaux dossiers et les ventes conclues',()=>{
+ const s=state('business')
+ s.deals=[0,1,2,3].map(i=>({id:'c'+i,stage:i,name:'Client '+i,next:add(d,-i),note:'',amount:0,draft:'Bonjour'}))
+ const due=dueNow(s.deals,d)
+ assert.equal(due.length,3)
+ assert.equal(due[0].name,'Client 2')
+ assert.match(tasks(s,d)[0].body,/Client 2/)
+ assert.match(guide(s.p,tasks(s,d)[0],draftOffer(s.p),due[0])[2],/devis/)
+ assert.equal(model.parse(s).deals[0].draft,'Bonjour')
+})
+test('Une demi-journée de missions reste dans la progression du lendemain',()=>{
+ const s=state()
+ s.log[d]={done:['sport']}
+ assert.equal(ascentProgress(s,add(d,1)).camp,ascentProgress(s,d).progress)
+})
