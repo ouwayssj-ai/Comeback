@@ -4,7 +4,8 @@ import React,{useEffect,useRef,useState} from 'react'
 import {ArrowRight,ArrowLeft,Check,Plus,ChevronRight,ChevronLeft,BookOpen,CalendarDays,Bell,BriefcaseBusiness,Dumbbell,Flame,Mountain,Timer,TrendingUp,UserRound,ChartNoAxesCombined,House,Flag,Target,CalendarCheck2,Play,Pause,SkipForward,RefreshCcw,PenLine,Download,Share2,Award,Clock3,Zap,ArrowUpRight,Trash2,Sun,Mail,LockKeyhole,Settings2,Sparkles} from 'lucide-react'
 import {day,nice,add,diff,weekstart,wd,days,plan,tasks,complete,quote,modes,stats} from './plan'
 import {Button,IconBtn,Logo,ui,Label,Progress,Footer,Field,Choices,money,saveFile} from './ui'
-import {Expedition,Traverse} from './ascent'
+import {Expedition} from './ascent'
+import {ReliefCard} from './summit'
 import {Settings} from './settings'
 const blank={done:[],custom:[]}
 function Badge({children}:any){return <span className="badge">{children}</span>}
@@ -24,7 +25,9 @@ function Today(){
  <div className="row top todayTop"><div><Label>{nice(d)}</Label><h2>{!next&&list.length?'Bien joué,':'À toi,'} <em>{p.name}.</em></h2></div>
  <button onClick={()=>nav('Progrès')} aria-label="Voir mes progrès"><Badge><Flame size={16}/>{st.streak} j</Badge></button></div>
  {a.trialUntil>0&&<button className="row trialLine" onClick={()=>nav('Profil')}>Essai gratuit · {Math.max(1,hours)} h restantes <ChevronRight size={16}/></button>}
+ {a.trialUntil>0&&app.capacity.full&&<button className="hint" onClick={()=>open('waiting')}>Abonnements complets · Voir la liste d’attente <ChevronRight size={16}/></button>}
  <Expedition s={s} d={d}/>
+ <button className="reliefLink" onClick={()=>open('mountain')}><Mountain size={17}/> Mon objectif en 3D <ChevronRight size={16}/></button>
  {next&&<section className="box actionCard stack">
  <Label>{modes[next.id]||'Perso'} · {next.minutes} min</Label><h3>{next.title}</h3>
  <p>{next.id==='business'?p.project+' · '+(next.body.split('\n\n')[1]||next.body):next.body}</p>
@@ -143,7 +146,7 @@ function Results(){
    try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else saveFile(blob,f.name)}catch(e){if(e.name!=='AbortError')saveFile(blob,f.name)}},'image/png')
  }
  return <><div className="row top"><div><Label>Depuis le {nice(p.start,{day:'numeric',month:'long'})}</Label><h2>Mon <em>ascension.</em></h2></div><IconBtn title="Partager ma carte de progression" onClick={share}><Share2/></IconBtn></div>
- <div className="grid2"><div className="stack"><Traverse s={s} d={d}/>
+ <div className="grid2"><div className="stack"><ReliefCard s={s} d={d}/>
  <div className="box stack"><div className="row"><IconBtn title="Semaine précédente" onClick={()=>set(offset-1)}><ChevronLeft/></IconBtn><b>{offset===0?'Cette semaine':nice(week[0])}</b><IconBtn title="Semaine suivante" disabled={!offset} onClick={()=>set(offset+1)}><ChevronRight/></IconBtn></div>
  <div className="bars">{week.map((k,i)=><button key={k} onClick={()=>nav('Planning',k)}><b>{vals[i]}</b><span style={{height:Math.max(3,110*vals[i]/Math.max(1,...vals))}}/><small>{days[i]}</small></button>)}</div>
  <h4>{n} / {sum} missions réalisées</h4><p>{prev?'La semaine précédente, tu avais validé '+prev+' mission'+(prev!==1?'s':'')+'. ':''}{sum===0?'Aucune mission prévue sur cette période.':n===sum?'Tout est fait. Garde ce rythme s’il te convient.':n<sum/2?'Un rythme plus léger pourrait t’aider. Essaie la version courte.':'Continue à ton rythme. Pense aussi à tes pauses.'}</p>

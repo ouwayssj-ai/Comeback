@@ -1,3 +1,4 @@
+import {capacity,verifyOffer} from './capacity.js'
 import {DurableObject} from 'cloudflare:workers'
 import {unwrapWebhook} from '@whop/sdk/helpers'
 import {id,sha,same,password,fail,model,email,code,subscription,legalSchema,legalReady,canSell,mailOK,whop,whopUrl,memberOK,gatePage,inTrial,trialUntil} from './common.js'
@@ -47,6 +48,7 @@ export class Comeback extends DurableObject{
   CREATE TABLE IF NOT EXISTS events (k TEXT PRIMARY KEY, created INTEGER);`)
   this.get=k=>JSON.parse(this.first('SELECT v FROM settings WHERE k=?',k)?.v||'null')
   this.set=(k,v)=>this.run('INSERT OR REPLACE INTO settings VALUES(?,?)',k,JSON.stringify(v))
+  this.capacity=capacity(this)
   this.live=env.MODE==='production'
   ctx.blockConcurrencyWhile(async()=>{if(!this.get('vapid'))this.set('vapid',await keys())})
  }
@@ -95,7 +97,14 @@ export class Comeback extends DurableObject{
   const admin=owner&&!this.live
   if(op==='me'&&!post){
     const access=a&&(!this.live||inTrial(a,t)||await this.access(a))
-    return J({info,admin,private:!this.live,sales,mail:this.live&&mailOK(e),pub:this.get('vapid').pub,profile:a?{trialUntil:this.live?trialUntil(a):0,serverNow:t,email:a.email,uid:a.uid,revision:a.revision,state:access?JSON.parse(a.state||'null'):null,access,paid:a.paid,manage:a.manage,device:!!this.first('SELECT uid FROM devices WHERE uid=?',a.uid),tickets:this.run('SELECT key,kind,created,status FROM tickets WHERE uid=? ORDER BY created DESC',a.uid)}:null})
+    return J({info,admin,capacity:this.capacity.status(a?.uid,t),private:!this.live,sales,mail:this.live&&mailOK(e),pub:this.get('vapid').pub,profile:a?{trialUntil:this.live?trialUntil(a):0,serverNow:t,email:a.email,uid:a.uid,revision:a.revision,state:access?JSON.parse(a.state||'null'):null,access,paid:a.paid,manage:a.manage,device:!!this.first('SELECT uid FROM devices WHERE uid=?',a.uid),tickets:this.run('SELECT key,kind,created,status FROM tickets WHERE uid=? ORDER BY created DESC',a.uid)}:null})
+  }
+  if(op==='admin-stock'&&admin&&!post){
+   this.rate('admin-stock:'+ip,6,60000)
+   if(!e.WHOP_PRODUCTS_API_KEY)fail(503,'La clé de lecture Whop est absente.')
+   const offer=await whop(e,'variants/'+encodeURIComponent(e.WHOP_VARIANT))
+   const available=verifyOffer(offer,e.WHOP_VARIANT)
+   return J({available,limit:this.capacity.status(null,t).limit,hidden:offer.visibility==='hidden'})
   }
   if(op==='push-diagnostic'&&admin&&!post){
    this.rate('push-diagnostic:'+ip,6,60000)
@@ -154,15 +163,21 @@ export class Comeback extends DurableObject{
    return this.issue(user.uid,{backup})
   }
   if(!a)fail(401,'Reconnecte-toi pour continuer.')
+  if(op==='queue'){
+   if(!this.live||a.active||!['join','leave','done'].includes(b.action))fail(400,'Action indisponible.')
+   this.rate('queue'+a.uid,30)
+   return J({capacity:this.capacity.queue(a.uid,b.action,t)})
+  }
   if(op==='backup'||op==='delete'){
    this.rate('password'+a.uid,6)
    if(!same(a.hash,password(valid(b.password),a.salt)))fail(401,'Mot de passe incorrect.')
    if(op==='backup'){const backup=id();this.run('UPDATE accounts SET backup=? WHERE uid=?',sha(backup),a.uid);return J({backup})}
    if(this.live&&a.active)fail(409,'Résilie d’abord ton abonnement actif pour éviter tout nouveau prélèvement.')
-   this.ctx.storage.transactionSync(()=>{for(const table of ['devices','sessions','accounts','tickets'])this.run('DELETE FROM '+table+' WHERE uid=?',a.uid)})
+   if(this.live&&this.capacity.hasHold(a.uid,t))fail(409,'Un paiement est en attente. Attends la fin du délai de 10 minutes et vérifie ton compte Whop avant de supprimer ton compte.')
+   this.ctx.storage.transactionSync(()=>{this.capacity.erase(a);for(const table of ['devices','sessions','accounts','tickets'])this.run('DELETE FROM '+table+' WHERE uid=?',a.uid)})
    return J({ok:true},{'Set-Cookie':cookie('s','',0)})
   }
-  if(op==='export')return J({email:a.email,created:a.created,state:JSON.parse(a.state||'null'),requests:this.run('SELECT * FROM tickets WHERE uid=?',a.uid)})
+  if(op==='export')return J({availability:this.capacity.exported(a.uid),email:a.email,created:a.created,state:JSON.parse(a.state||'null'),requests:this.run('SELECT * FROM tickets WHERE uid=?',a.uid)})
   if(op==='ticket'){
    this.rate('tickets'+a.uid,8,HOUR)
    const kind=['Rétractation','Résiliation','Remboursement','Support'].find(x=>x===b.kind)
@@ -175,11 +190,24 @@ export class Comeback extends DurableObject{
   }
   if(op==='checkout'){
    if(!sales||!b.agree||a.active||inTrial(a,t))fail(403,'Paiement indisponible.')
-   if(this.first('SELECT COUNT(*) AS n FROM accounts WHERE paid IS NOT NULL').n>=25&&!a.paid)fail(409,'Les 25 places sont prises.')
    this.rate('checkout'+a.uid,3)
-   const checkout=await whop(e,'checkout_configurations',{variant_id:e.WHOP_VARIANT,metadata:{customer_id:a.uid},redirect_url:e.APP_ORIGIN+'/#retour'})
-   if(!whopUrl(checkout.purchase_url))fail(503,'Lien de paiement indisponible.')
-   return J({url:checkout.purchase_url})
+   const hold=this.capacity.reserve(a.uid,t)
+   if(hold.url)return J({url:hold.url})
+   if(!hold.ok)return J({capacity:hold.state})
+   try{
+    const offer=await whop(e,'variants/'+encodeURIComponent(e.WHOP_VARIANT))
+    if(!verifyOffer(offer,e.WHOP_VARIANT)){
+     this.capacity.soldOut()
+     this.capacity.release(a.uid)
+     return J({capacity:this.capacity.status(a.uid,Date.now())})
+    }
+    const current=this.first('SELECT active FROM accounts WHERE uid=?',a.uid)
+    if(!current||current.active||!this.capacity.hasHold(a.uid,Date.now()))fail(409,'Actualise ton accès.')
+    const checkout=await whop(e,'checkout_configurations',{variant_id:e.WHOP_VARIANT,metadata:{customer_id:a.uid},redirect_url:e.APP_ORIGIN+'/#retour'})
+    if(!whopUrl(checkout.purchase_url))fail(503,'Lien de paiement indisponible.')
+    this.capacity.remember(a.uid,checkout.purchase_url)
+    return J({url:checkout.purchase_url})
+   }catch(error){this.capacity.release(a.uid);throw error}
   }
   if(this.live&&!inTrial(a,t)&&!(await this.access(a)))fail(403,'Abonnement requis.')
   if(op==='state'){
@@ -255,8 +283,9 @@ export class Comeback extends DurableObject{
   if(!a||a.wid&&a.wid!==member.user_id)return J({ok:true})
   const active=member.status==='active'
   if(!active&&a.mid!==m.id)return J({ok:true})
-  if(active&&!a.paid&&this.first('SELECT COUNT(*) AS n FROM accounts WHERE paid IS NOT NULL').n>=25)fail(409,'Complet.')
+  // Stock is checked before checkout. Never strand a verified paying customer.
   this.ctx.storage.transactionSync(()=>{
+   if(active)this.capacity.activated(uid)
    this.run('UPDATE accounts SET wid=?,mid=?,active=?,manage=?,paid=COALESCE(paid,?) WHERE uid=?',m.user_id,m.id,active?1:0,whopUrl(member.manage_url)?member.manage_url:null,active?Date.now():null,uid)
    this.run('INSERT INTO events VALUES(?,?)',eventKey,Date.now())
   })

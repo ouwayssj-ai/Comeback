@@ -1,3 +1,5 @@
+import {QueuePanel} from './availability'
+import {ReliefCard} from './summit'
 import {Offer,Message} from './studio'
 import React,{useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -65,10 +67,10 @@ function App(){
  const [modal,data]=historyStack.at(-1)||[]
  if(offline)return <div className="fullpage"><div className="box stack"><Logo/><p>La connexion a été interrompue ou ton accès privé a expiré.</p><button className="btn" onClick={()=>location.reload()}>Réessayer</button></div></div>
  if(!app)return <div className="fullpage"><Logo/></div>
- const contents={offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:<Legal name={data}/>,reminders:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>}
+ const contents={capacityPreview:app.admin?<QueuePanel simulate/>:null,waiting:app.capacity.full?<QueuePanel/>:null,mountain:s?<ReliefCard s={s} d={d} dialog/>:null,offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:<Legal name={data}/>,reminders:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>}
  return <Context.Provider value={{s,d,app,save,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify,showClimb,showPreview,visitor}}>
  {!a||visitor&&app.admin?<Landing/>:!a.access?<Pay/>:!s?<Wizard/>:<Dash/>}
- {modal&&<Dialog key={modal} title={data&&typeof data==='string'&&modal==='legal'?data:'COMEBACK'} wide={['admin','legal','wizard'].includes(modal)} sticky={modal==='backup'}>{contents[modal]}{toast&&<div role="status" className="toast insideToast">{toast}</div>}</Dialog>}
+ {modal&&<Dialog key={modal} title={data&&typeof data==='string'&&modal==='legal'?data:'COMEBACK'} wide={['admin','legal','wizard','mountain'].includes(modal)} sticky={modal==='backup'}>{contents[modal]}{toast&&<div role="status" className="toast insideToast">{toast}</div>}</Dialog>}
  {climb&&<Celebration data={climb} exit={()=>showClimb(null)}/>}
  {!modal&&!climb&&toast&&<div role="status" className="toast">{toast}</div>}
  </Context.Provider>

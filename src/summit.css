@@ -1,0 +1,22 @@
+.reliefCard{overflow:hidden;isolation:isolate;border-radius:22px;border:1px solid #ffffff20;background:#141417;min-width:0;width:100%}
+.reliefTitle,.reliefNumbers{display:grid;gap:12px;padding:19px;min-width:0}
+.reliefTitle h4{overflow-wrap:anywhere;line-height:1.28}
+.reliefTitle small,.reliefNumbers small{font-size:.77rem}
+.reliefSwitch{background:#0b0c0e;display:flex;padding:4px;border-radius:13px;border:1px solid #ffffff14}
+.reliefSwitch button{flex:1;padding:10px 0;font-weight:700;border-radius:10px;font-size:14px;color:#c0bab8}
+.reliefSwitch [aria-pressed=true]{color:#fff3e8;background:#32221b;box-shadow:inset 0 0 0 1px #ff782c98}
+.reliefCanvas{display:block;width:100%;aspect-ratio:360/388;position:relative;touch-action:pan-y pinch-zoom;user-select:none;cursor:grab;background:linear-gradient(180deg,#131010,#2a1e15,#0b0b0e)}
+.reliefCanvas:active{cursor:grabbing}
+.reliefCanvas canvas{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.reliefControls{position:relative;display:flex;gap:8px;align-items:center;justify-content:center;bottom:0;background:#0b0b0e;padding:5px 0 9px}
+.reliefControls button{display:inline-flex;align-items:center;gap:7px;justify-content:center;min-height:44px;min-width:44px;border-radius:24px;padding:0 12px;border:1px solid #ffffff29;background:#17171b;font-size:12px;color:#fffbf2}
+.reliefControls button:active{background:#693211}
+.reliefNumbers b{font-size:.86rem;overflow-wrap:anywhere}
+.reliefNumbers strong{color:#ff893d;white-space:nowrap;font-size:1.1rem}
+.reliefNumbers p{font-size:.86rem;line-height:1.55}
+.summitTrack{height:6px;border-radius:10px;overflow:hidden;background:#ffffff1a}
+.summitTrack div{height:100%;background:linear-gradient(90deg,#ff621d,#ffb36b);border-radius:8px}
+.largeRelief{max-width:530px;margin:auto}
+.largeRelief .reliefTitle{padding-right:52px}
+.reliefLink{margin-top:-6px;color:#ff914e;justify-self:start;display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:750;min-height:40px}
+@media(min-width:700px){.largeRelief .reliefCanvas{max-width:440px;margin:auto}}

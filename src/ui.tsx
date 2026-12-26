@@ -58,7 +58,7 @@ export function Auth({type,resetKey=''}:any){
   }catch(e){err(e.message)}finally{busy(false)}
  }
  return <div className="stack"><Logo/><h2>{signup?'Crée ton compte':reset?'Retrouve ton accès':'Bon retour'}</h2>
- {signup&&<p>{app.private?'Ton accès privé inclut tous les parcours. Aucun paiement ne sera demandé.':'3 jours gratuits dès la création du compte, sans carte ni débit. Ensuite, tu choisis si tu veux t’abonner à 3,99 € tous les 30 jours, hors taxes éventuelles.'}</p>}
+ {signup&&<p>{app.private?'Ton accès privé inclut tous les parcours. Aucun paiement ne sera demandé.':app.capacity.full?'Les 25 places payantes sont prises. Essai gratuit de 72 h sans carte, puis une mission gratuite par jour tant que c’est complet. Liste d’attente facultative.':'3 jours gratuits sans carte ni débit. L’essai ne réserve aucune des 25 places payantes. Abonnement facultatif à 3,99 € tous les 30 jours, hors taxes éventuelles.'}</p>}
  {reset&&<p>Utilise le code de secours reçu à l’inscription{app.mail?' ou demande un lien par e-mail':''}. Le nouveau code remplacera le précédent.</p>}
  <form className="stack" onSubmit={e=>handle(e)}>
  <Field label="Adresse e-mail" type="email" name="email" autoComplete="email" required value={email} onChange={e=>mail(e.target.value)}/>

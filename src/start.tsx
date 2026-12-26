@@ -1,3 +1,4 @@
+import {AvailabilityNotice} from './availability'
 import React,{useState} from 'react'
 import {ArrowUpRight,ArrowRight,ArrowLeft,Check,ChevronDown,ChevronRight,Download,Dumbbell,Flame,TrendingUp,Mountain,Play,Bell,CalendarDays,ChartNoAxesCombined,CheckCircle2,Menu,Footprints,X,Target,Minus,Plus} from 'lucide-react'
 import {Button,Label,Logo,ui,Footer,Field,Choices,IconBtn,Progress,api} from './ui'
@@ -8,7 +9,8 @@ export const tracks=[
  ['total','Total','Une séance et une action pour ton projet, dans le temps que tu as choisi.',Mountain]
 ] as const
 const faq=[
- ['Que se passe-t-il après les trois jours ?','À la fin de l’essai, l’accès aux missions s’arrête. Aucun débit, aucun abonnement automatique. Tu peux choisir de t’abonner ou simplement exporter tes données.'],
+ ['Et si les 25 places sont prises ?','Ton essai de 72 heures continue normalement. Tu gardes ensuite une mission gratuite par jour tant que les abonnements sont complets. La liste d’attente est facultative et sans carte. Tu consultes ton rang dans l’appli.'],
+ ['Que se passe-t-il après les trois jours ?','À la fin de l’essai, l’accès aux missions personnalisées s’arrête. Aucun débit, aucun abonnement automatique. Tu peux choisir de t’abonner ou simplement exporter tes données.'],
  ['Est-ce que je peux changer de parcours ?','Oui. Ouvre Profil, puis Modifier mon parcours. Tes journées déjà enregistrées, tes notes et tes résultats restent disponibles.'],
  ['Et si je manque une journée ?','Reprends avec les missions du jour ou choisis la version courte. Tes progrès restent acquis et les jours de repos prévus préservent ta série.'],
  ['Comment fonctionnent les rappels ?','Tu choisis de zéro à quatre créneaux par jour. Après la pensée du matin, les rappels dépendent des missions restantes. Ils nécessitent ton autorisation et un appareil compatible.'],
@@ -27,7 +29,8 @@ export function Landing(){
  <p>Une séance guidée, une offre à préparer ou les deux. Chaque jour, avance sur une mission à ta portée.</p>
  <div className="offerHero">
  <div className="trialHead"><div><strong>3 jours gratuits</strong><small>Sans carte bancaire</small></div><div><strong>3,99 € <i>/ 30 j</i></strong><small>Si tu t’abonnes</small></div></div>
- <Button onClick={()=>start()}>Essayer gratuitement</Button>
+ <AvailabilityNotice/>
+ <Button onClick={()=>start()}>{app.capacity.full?'Garder mes 3 jours gratuits':'Essayer gratuitement'}</Button>
  <small>Fin de l’essai sans débit. Tarif hors taxes éventuelles.</small>
  <button className="link" onClick={()=>open('preview')}><Play size={14} fill="currentColor"/>Tester une mission sans compte</button>
  </div>
@@ -41,7 +44,7 @@ export function Landing(){
  <section className="wrap method section" id="methode"><div><Label>Comment ça marche</Label><h2>De l’intention<br/>à <em>l’action.</em></h2>
  {[[Target,'Définis ton cap','Choisis un objectif, tes jours disponibles et le temps que tu veux y consacrer.'],[CalendarDays,'Lance ta mission du jour','Une séance guidée, une relance client ou une tâche que tu as choisie. Tu sais par où commencer.'],[ChartNoAxesCombined,'Vois ce qui change','Retrouve tes séances, ton chiffre d’affaires et tes bilans de semaine. Ajuste ton rythme au fil du temps.']].map(([Icon,t,p]:any)=><div className="feature" key={t}><Icon/><div><strong>{t}</strong><p>{p}</p></div></div>)}
  </div><Preview/></section>
- <section id="tarif" className="wrap section"><div className="pricing"><div><Label>Sport + Business + Total</Label><h2>Essaye pendant<br/><em>3 jours.</em></h2><p>Sans carte. À la fin des 72 heures, l’essai s’arrête. Tu décides si tu veux garder ton programme, ton atelier et tes rappels.</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><Button onClick={()=>start()}>Commencer gratuitement</Button><small>Abonnement facultatif, hors taxes éventuelles. Si tu le choisis, il se renouvelle tous les 30 jours. Résiliable à tout moment.</small></div></div></section>
+ <section id="tarif" className="wrap section"><div className="pricing"><div><Label>Sport + Business + Total</Label><h2>Essaye pendant<br/><em>3 jours.</em></h2><p>Sans carte. À la fin des 72 heures, l’essai s’arrête. Tu décides si tu veux garder ton programme, ton atelier et tes rappels.</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><AvailabilityNotice/><Button onClick={()=>start()}>Commencer gratuitement</Button><small>Abonnement facultatif, hors taxes éventuelles. Si tu le choisis, il se renouvelle tous les 30 jours. Résiliable à tout moment.</small></div></div></section>
  <section className="wrap faq section" id="faq"><div><Label>FAQ</Label><h2>Des questions <em>?</em></h2></div><div>{faq.map(([q,a])=><details key={q}><summary>{q}<Plus/></summary><p>{a}</p></details>)}</div></section>
  <div className="wrap"><Footer/></div></div>
 }
