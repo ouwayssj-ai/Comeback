@@ -20,10 +20,10 @@ export function Label({children}:any){return <div className="eyebrow"><span/>{ch
 export function Field({label,...props}:any){return <label>{label}<input {...props}/></label>}
 export function Choices({items,value,change}:any){return <div className="choices">{items.map((v,i)=><button type="button" key={v} aria-pressed={i===value} className={i===value?'selected':''} onClick={()=>change(i)}>{v}</button>)}</div>}
 export function Progress({v}:any){return <div className="track" role="progressbar" aria-valuenow={Math.round(Math.min(100,v))} aria-valuemin={0} aria-valuemax={100}><i style={{width:Math.min(100,v)+'%'}}/></div>}
-export function Dialog({children,title,wide=false,sticky=false}:any){
+export function Dialog({children,title,wide=false,sticky=false,guardOutside=false}:any){
  const {close}=ui(),ref=useRef<HTMLDialogElement>(null)
- useEffect(()=>{const el=ref.current;el.showModal();document.body.style.overflow='hidden';return()=>{el.close();document.body.style.overflow=''}},[])
- return <dialog ref={ref} aria-label={title} className={wide?'wide':''} onCancel={e=>{e.preventDefault();if(!sticky)close()}} onClick={e=>{if(e.target===ref.current&&!sticky)close()}}>
+ useEffect(()=>{const el=ref.current;el.showModal();document.body.style.overflow='hidden';return()=>{el.close();document.body.style.overflow=document.querySelector('dialog[open]')?'hidden':''}},[])
+ return <dialog ref={ref} aria-label={title} className={wide?'wide':''} onCancel={e=>{e.preventDefault();if(!sticky)close()}} onClick={e=>{if(e.target===ref.current&&!sticky&&!guardOutside)close()}}>
  <div className="inside">{!sticky&&<IconBtn title="Fermer" onClick={close}><X size={21}/></IconBtn>}{children}</div></dialog>
 }
 let prompt:any
@@ -33,7 +33,7 @@ export function Install(){
  const [showUrl,reveal]=useState(false)
  const shareUrl=location.origin+'/'
  async function copyAddress(){
-  try{await navigator.clipboard.writeText(shareUrl);notify('Lien copié. Ouvre-le dans Chrome ou Safari.')}
+  try{await navigator.clipboard.writeText(shareUrl);notify('Lien copié. Ouvre-le dans '+target+'.')}
   catch{reveal(true)}
  }
  const [installed,set]=useState(matchMedia('(display-mode: standalone)').matches||(navigator as any).standalone)
@@ -45,13 +45,36 @@ export function Install(){
   window.addEventListener('appinstalled',done)
   return()=>{window.removeEventListener('beforeinstallprompt',ready);window.removeEventListener('appinstalled',done)}
  },[])
- const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
- async function go(){if(!prompt)return show(true);try{const e=prompt;prompt=null;await e.prompt();if((await e.userChoice).outcome==='accepted')set(true);else show(true)}catch{show(true)}}
- return <div className="stack"><Label>Sur ton écran d’accueil</Label><h2>{installed?'Application ajoutée':'Installer COMEBACK'}</h2>
- {installed?<p>Tu peux maintenant ouvrir l’application depuis ton écran d’accueil.</p>:<><p>{app.local?'Pour retrouver ta progression, installe COMEBACK avant de démarrer ton parcours.':'Retrouve tes missions en un geste, avec la même progression et les mêmes identifiants.'}</p>
- {!manual?<Button onClick={go} icon={false}><Download/> Installer sur cet appareil</Button>:<ol className="steps">{(ios?['Ouvre cette page dans Safari.','Appuie sur le bouton Partager.','Choisis « Sur l’écran d’accueil », puis « Ajouter ».']:['Ouvre cette page dans Chrome ou Edge, en dehors du navigateur d’une messagerie.','Ouvre le menu ⋮ en haut du navigateur.','Choisis « Ajouter à l’écran d’accueil » ou « Installer COMEBACK », puis confirme.']).map(s=><li key={s}>{s}</li>)}</ol>}
- {manual&&<><button className="link" onClick={copyAddress}><Copy size={18}/>Copier le lien pour {ios?'Safari':'Chrome'}</button>{showUrl&&<Field label="Lien à copier" readOnly value={shareUrl} onFocus={e=>e.target.select()}/>}</>}
- <p className="muted">L’installation dépend du navigateur. {app.local?'Le stockage peut différer de celui du navigateur.':'Une connexion est nécessaire pour synchroniser tes données.'}</p></>}</div>
+ const ua=navigator.userAgent
+ const ios=/iphone|ipad|ipod/i.test(ua)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+ const android=/android/i.test(ua)
+ const mac=/macintosh/i.test(ua)&&!ios
+ const embedded=/ChatGPT|Instagram|FBAN|FBAV|TikTok|Bytedance|; wv\)/i.test(ua)
+ const [device,select]=useState(ios?1:android?0:2)
+ const target=device===1?'Safari':device===0?'Chrome':mac?'Safari':'Chrome ou Edge'
+ const instructions=[
+  ['Dans Chrome, ouvre le menu ⋮ en haut à droite.', 'Choisis « Ajouter à l’écran d’accueil », puis « Installer » si proposé.', 'Confirme. Tu retrouveras l’icône COMEBACK sur ton téléphone.'],
+  ['Ouvre le site dans Safari. Touche Partager, parfois dans le menu « … ».', 'Descends dans la liste et choisis « Sur l’écran d’accueil ».', 'Active « Ouvrir comme app web » si proposé, puis touche « Ajouter ».'],
+  mac?['Ouvre le site dans Safari.', 'Clique sur Partager, puis « Ajouter au Dock ».', 'Confirme avec « Ajouter ».']:['Ouvre le site dans Chrome ou Edge.', 'Clique sur l’icône d’installation dans la barre d’adresse, si elle apparaît.', 'Clique sur « Installer ». Si cette option est absente, tu peux enregistrer la page en favori.']
+ ]
+ async function go(){
+  if(!prompt)return show(true)
+  try{
+   const e=prompt;prompt=null;await e.prompt()
+   if((await e.userChoice).outcome==='accepted')set(true)
+   else show(true)
+  }catch{show(true)}
+ }
+ return <div className="stack installGuide"><Label>Accès rapide</Label><h2>{installed?'Application ajoutée':'Installer COMEBACK'}</h2>
+ {installed?<p>Ouvre COMEBACK depuis son icône sur ton appareil.</p>:<>
+ {!manual?<><p>Ajoute une icône pour ouvrir tes missions en un geste.</p><Button onClick={go} icon={false}><Download/> Installer sur cet appareil</Button></>:
+ <><Choices items={['Android','iPhone / iPad','Ordinateur']} value={device} change={select}/>
+ {embedded&&<p className="hint">Tu es dans une autre application. Copie le lien, puis colle-le dans {target}.</p>}
+ <ol className="installSteps">{instructions[device].map((line,i)=><li key={line}><b>{i+1}</b><span>{line}</span></li>)}</ol>
+ <Button style="secondary" icon={false} onClick={copyAddress}><Copy size={17}/>Copier le lien{device===2?'':' pour '+target}</Button>
+ {showUrl&&<Field label="Lien à copier" readOnly value={shareUrl} onFocus={e=>e.target.select()}/>}</>}
+ {app.local&&<small>La découverte reste sur cet appareil. Si tu changes de navigateur, ta progression peut être différente.</small>}
+ </>}</div>
 }
 export function Footer(){
  const {open,app}=ui()
@@ -64,7 +87,7 @@ export function Auth({type,resetKey=''}:any){
  const [kind,set]=useState(type),[loading,busy]=useState(false),[error,err]=useState(''),[email,mail]=useState(''),[key,keyset]=useState(resetKey),[sent,msg]=useState(false)
  const signup=kind==='signup',reset=kind==='reset',verify=kind==='verify'
  const signupEmailOnly=signup&&!app.private
- const change=k=>{set(k);err('');msg(false)}
+ const change=k=>{set(k);err('');msg(false);keyset('')}
  const handle=async(e,ask=false)=>{
   e.preventDefault();err('');busy(true)
   try{
@@ -78,9 +101,9 @@ export function Auth({type,resetKey=''}:any){
  {signup&&<p>{app.private?'Ton accès privé inclut tous les parcours. Aucun paiement ne sera demandé.':app.capacity.full?'Les 25 places payantes sont prises. Essai gratuit de 72 h sans carte, puis une mission gratuite par jour tant que c’est complet. Liste d’attente facultative.':'3 jours gratuits sans carte ni débit. L’essai ne réserve aucune des 25 places payantes. Abonnement facultatif à 3,99 € TTC tous les 30 jours lorsque les ventes seront ouvertes.'}</p>}
  {verify&&<p>Choisis ton mot de passe. Ton essai de 72 h commence à la confirmation de ton adresse.</p>}
  {reset&&<p>Utilise le code de secours reçu à l’inscription{app.mail?' ou demande un lien par e-mail':''}. Le nouveau code remplacera le précédent.</p>}
- <form className="stack" onSubmit={e=>handle(e)}>
+ <form key={kind} className="stack" onSubmit={e=>handle(e)}>
  {!verify&&<Field label="Adresse e-mail" type="email" name="email" autoComplete="email" required value={email} onChange={e=>mail(e.target.value)}/>}
- {reset&&<><Field label="Code de secours ou de réinitialisation" value={key} onChange={e=>keyset(e.target.value)} required autoComplete="one-time-code"/>
+ {reset&&<><Field label={app.mail?'Code de secours ou de réinitialisation':'Code de secours'} value={key} onChange={e=>keyset(e.target.value)} required autoComplete="one-time-code"/>
  {app.mail&&<button className="link" type="button" onClick={e=>handle({preventDefault:()=>{},currentTarget:e.currentTarget.form},true)} disabled={!email||loading}>Recevoir un lien par e-mail</button>}{sent&&<p role="status">Si cette adresse est inscrite, un lien valable 15 minutes lui a été envoyé.</p>}</>}
  {!signupEmailOnly&&<Field label={reset?'Nouveau mot de passe':'Mot de passe'} name="password" type="password" required minLength={10} maxLength={128} placeholder="10 caractères minimum" autoComplete={signup||reset||verify?'new-password':'current-password'}/>}
  {signupEmailOnly&&sent&&<p role="status">Si cette adresse peut être inscrite, un lien de confirmation valable 15 minutes lui est envoyé. Vérifie aussi les courriers indésirables.</p>}
@@ -88,7 +111,7 @@ export function Auth({type,resetKey=''}:any){
  {error&&<div role="alert" className="warn">{error}</div>}
  <Button disabled={loading}>{loading?'Un instant…':signupEmailOnly?'Recevoir mon lien':signup?'Créer mon compte':verify?'Confirmer et commencer':reset?'Changer mon mot de passe':'Se connecter'}</Button>
  </form>{kind==='login'&&<button className="link" onClick={()=>change('reset')}>Mot de passe oublié ?</button>}
- <button className="subtle" onClick={()=>change(kind==='login'?'signup':'login')}>{kind==='login'?'Créer un compte':'J’ai déjà un compte'}</button>
+ <button className="subtle" onClick={()=>change(kind==='login'?'signup':'login')}>{kind==='login'?'Créer un compte':reset?'Retour à la connexion':'J’ai déjà un compte'}</button>
  </div>
 }
 export function Backup({value}:any){

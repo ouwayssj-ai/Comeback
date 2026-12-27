@@ -14,6 +14,7 @@ import {day,tasks,ascentProgress} from './plan'
 import './app.css'
 import './motion.css'
 import './refine.css'
+import './guide.css'
 import {Celebration} from './ascent'
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 const resetKey=location.hash.startsWith('#reset=')?location.hash.slice(7):''
@@ -43,6 +44,10 @@ function App(){
   set(v=>({...v,profile:{access:true,state:null,trialUntil:0,revision:0}}))
   window.scrollTo({top:0,behavior:'instant'})
  }
+ const backToTracks=()=>{
+  set(v=>({...v,profile:null}))
+  requestAnimationFrame(()=>document.getElementById('parcours')?.scrollIntoView({behavior:'instant'}))
+ }
  const notify=x=>{msg(x);clearTimeout(timer.current);timer.current=setTimeout(()=>msg(''),x.startsWith('Bienvenue')?1800:3300)}
  useEffect(()=>{
   refresh().catch(()=>down(true))
@@ -54,7 +59,7 @@ function App(){
  const open=(name,data=null)=>push(v=>[...v,[name,data]])
  const replace=(name,data=null)=>push(v=>[...v.slice(0,-1),[name,data]])
  const close=()=>push(v=>v.slice(0,-1))
- const nav=(t,k='')=>{page(t);date(k);window.scrollTo(0,0)}
+ const nav=(t,k='')=>{msg('');page(t);date(k);window.scrollTo({top:0,behavior:'instant'})}
  const a=app?.profile,s=a?.state,d=day(new Date(),s?.p.tz)
  useEffect(()=>{
   if(!a?.access||!a.trialUntil)return
@@ -107,13 +112,13 @@ function App(){
    msg('');showClimb({date,from:before/total,to:after/total,n:after,count:total,camp:a.camp,progress:a.progress,elapsed:a.elapsed,title:mission?.title})
   }
  }
- const [modal,data]=historyStack.at(-1)||[]
+ const [modal]=historyStack.at(-1)||[]
  if(offline)return <div className="fullpage"><div className="box stack"><Logo/><p>Impossible de joindre COMEBACK. Vérifie ta connexion puis réessaie.</p><button className="btn" onClick={()=>location.reload()}>Réessayer</button></div></div>
  if(!app)return <div className="fullpage"><Logo/></div>
- const contents={capacityPreview:app.admin?<QueuePanel simulate/>:null,waiting:app.capacity.full?<QueuePanel/>:null,mountain:s?<ReliefCard s={s} d={d} dialog/>:null,offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,verify:<Auth type="verify" resetKey={verifyKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:app.local?<GuestInfo name={data}/>:<Legal name={data}/>,reminders:app.local?<CalendarReminder/>:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>}
- return <Context.Provider value={{s,d,app,save,startLocal,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify,showClimb,showPreview,visitor}}>
+ const contents=(data:any)=>({capacityPreview:app.admin?<QueuePanel simulate/>:null,waiting:app.capacity.full?<QueuePanel/>:null,mountain:s?<ReliefCard s={s} d={d} dialog/>:null,offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,verify:<Auth type="verify" resetKey={verifyKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:app.local?<GuestInfo name={data}/>:<Legal name={data}/>,reminders:app.local?<CalendarReminder/>:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>})
+ return <Context.Provider value={{s,d,app,save,startLocal,backToTracks,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify,showClimb,showPreview,visitor}}>
  {!a||visitor&&app.admin?<Landing/>:!a.access?(app.local?<GuestDaily/>:<Pay/>):!s?<Wizard/>:<Dash/>}
- {modal&&<Dialog key={modal} title={data&&typeof data==='string'&&modal==='legal'?data:'COMEBACK'} wide={['admin','legal','wizard','mountain'].includes(modal)} sticky={modal==='backup'}>{contents[modal]}{toast&&<div role="status" className="toast insideToast">{toast}</div>}</Dialog>}
+ {historyStack.map(([modal,data],i)=><Dialog key={i+modal} title={data&&typeof data==='string'&&modal==='legal'?data:'COMEBACK'} wide={['admin','legal','wizard','mountain'].includes(modal)} sticky={modal==='backup'} guardOutside={['session','wizard','custom','offer','deal','journal','message','letter'].includes(modal)}>{contents(data)[modal]}{i===historyStack.length-1&&toast&&<div role="status" className="toast insideToast">{toast}</div>}</Dialog>)}
  {climb&&<Celebration data={climb} exit={()=>showClimb(null)}/>}
  {!modal&&!climb&&toast&&<div role="status" className="toast">{toast}</div>}
  </Context.Provider>

@@ -2,7 +2,7 @@ import React,{useState} from 'react'
 import {Button,Label,Logo,ui,Footer,saveFile,Field} from './ui'
 import {dailyStep,storageKey} from './discovery.js'
 import {modes,day,add,wd} from './plan'
-import {Settings2,Download,CalendarDays,Check} from 'lucide-react'
+import {Settings2,Download,CalendarDays,Check,Plus} from 'lucide-react'
 
 let memory:string|null=null
 const volatile={
@@ -19,17 +19,18 @@ export function GuestSettings({daily=false}){
   try{localStore(app.temporary).removeItem(storageKey);location.replace('/')}
   catch{notify('Le navigateur a refusé la suppression. Vérifie ses paramètres de stockage.')}
  }
- return <div className="stack">
+ return <div className="stack focusWidth userProfile">
  {!daily&&<><div className="top"><Label>Mon profil</Label><h2>{s.p.name}</h2></div>
- <div className="box stack"><h4>Comeback {modes[s.p.mode]}</h4><p>{s.p.days.length} jour{s.p.days.length>1?'s':''} par semaine · {s.p.minutes} min par jour</p>
+ <div className="box stack"><h4>{s.p.mode==='total'?'Sport + Business':modes[s.p.mode]}</h4><p>{s.p.days.length} jour{s.p.days.length>1?'s':''} par semaine · {s.p.minutes} min par jour</p>
  <Button style="secondary" onClick={()=>open('wizard')}><Settings2 size={18}/>Modifier mon parcours</Button>
  <button className="line" onClick={()=>open('reminders')}><CalendarDays size={20}/>Programmer un rappel</button>
- <button className="line" onClick={()=>open('install')}><Download size={20}/>Installer l’application</button></div></>}
- <div className="box stack"><h4>{app.temporary?'Session temporaire':'Sur cet appareil'}</h4>
+ <button className="line" onClick={()=>open('install')}><Download size={20}/>Installer l’application</button>
+ <small>Découverte jusqu’au {new Date(app.profile.trialUntil).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}. Ensuite, une mission gratuite par jour. Aucun paiement.</small></div></>}
+ <details className="box fold" open={daily||app.temporary}><summary>{app.temporary?'Session temporaire':'Mes données sur cet appareil'} <Plus size={18}/></summary><div className="stack">
  <p>{app.temporary?'Stockage indisponible. Ta progression sera perdue si tu fermes ou recharges cet onglet.':'Tes missions et ton journal restent dans ce navigateur. Si tu effaces les données du site, tu perds ta progression.'}</p>
- {!daily&&<p>Découverte jusqu’au {new Date(app.profile.trialUntil).toLocaleString('fr-FR')}. Ensuite, une mission gratuite par jour. Aucun paiement.</p>}
+
  <button className="link" onClick={exportData}>Exporter ma progression</button>
- {confirm?<><p>Effacer définitivement le parcours de ce navigateur, journal et résultats compris ?</p><div className="row"><button onClick={()=>ask(false)}>Annuler</button><button className="danger" onClick={clear}>Oui, tout effacer</button></div></>:<button className="danger" onClick={()=>ask(true)}>Effacer ma progression</button>}</div></div>
+ {confirm?<><p>Effacer définitivement le parcours de ce navigateur, journal et résultats compris ?</p><div className="row"><button onClick={()=>ask(false)}>Annuler</button><button className="danger" onClick={clear}>Oui, tout effacer</button></div></>:<button className="danger" onClick={()=>ask(true)}>Effacer ma progression</button>}</div></details></div>
 }
 
 export function GuestDaily(){

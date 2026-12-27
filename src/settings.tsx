@@ -10,17 +10,18 @@ export function Settings(){
  const exportData=async()=>saveFile(new Blob([JSON.stringify(await api('export',{}),null,2)],{type:'application/json'}),'COMEBACK-donnees.json')
  const list=(items:any[])=>items.map(([t,Icon,op])=><button key={t} className="line textleft" onClick={()=>typeof op==='function'?op():open(op)}><Icon size={20}/><span className="grow">{t}</span><ChevronRight size={17}/></button>)
  return <><div className="top"><Label>Mon profil</Label><h2>{s.p.name}</h2><p>{a.email}</p></div><div className="grid2"><div className="stack">
- <div className="box stack"><h4>Comeback {modes[s.p.mode]}</h4><p>{s.p.days.length} jours par semaine · {s.p.minutes} min par jour</p>{list([['Modifier mon parcours',Settings2,'wizard'],['Mes notifications',Bell,'reminders'],['Installer l’application',Download,'install'],['Contacter le support',LifeBuoy,()=>open('legal','Support')]])}</div>
- <div className="box stack"><h4>Abonnement</h4><p>{app.private?'Accès privé · Aucun paiement':a.trialUntil?'Essai gratuit jusqu’au '+new Date(a.trialUntil).toLocaleString('fr-FR')+'. Aucun prélèvement. Ensuite, sur demande uniquement, 3,99 € TTC tous les 30 jours.':'3,99 € TTC tous les 30 jours · Renouvellement automatique'}</p>
+ <div className="box stack"><h4>{s.p.mode==='total'?'Sport + Business':modes[s.p.mode]}</h4><p>{s.p.days.length} jour{s.p.days.length>1?'s':''} par semaine · {s.p.minutes} min par jour</p>{list([['Modifier mon parcours',Settings2,'wizard'],['Mes notifications',Bell,'reminders'],['Installer l’application',Download,'install'],['Contacter le support',LifeBuoy,()=>open('legal','Support')]])}</div>
+ <details className="box fold" open={!app.private}><summary>Abonnement <Plus size={18}/></summary><div className="stack"><p>{app.private?'Accès privé · Aucun paiement':a.trialUntil?'Essai gratuit jusqu’au '+new Date(a.trialUntil).toLocaleString('fr-FR')+'. Aucun prélèvement. Ensuite, sur demande uniquement, 3,99 € TTC tous les 30 jours.':'3,99 € TTC tous les 30 jours · Renouvellement automatique'}</p>
  {app.admin&&<><Button style="secondary" onClick={()=>showPreview()}>Voir la page visiteur</Button>
  <button className="link" onClick={()=>open('capacityPreview')}>Simuler la 26ᵉ inscription</button></>}
  {!app.private&&a.trialUntil>0&&app.capacity.full&&<button className="link" onClick={()=>open('waiting')}>Voir la liste d’attente</button>}
  {a.manage&&<a href={a.manage} className="link">Gérer sur Whop <ArrowRight/></a>}
  {['Résilier votre contrat','Renoncer au contrat ici','Remboursement'].map(k=><button className="link" key={k} onClick={()=>open('legal',k)}>{k}</button>)}
- {a.tickets.map(t=><small key={t.key}>{t.kind} · {new Date(t.created).toLocaleDateString('fr-FR')} · {t.status}</small>)}</div>
- </div><div className="stack"><div className="box stack"><h4>Compte et confidentialité</h4>
- {list([['Nouveau code de secours',KeyRound,'renew'],['Exporter mes données',Download,exportData],['Confidentialité',FileText,()=>open('legal','Confidentialité')],['Me déconnecter',LogOut,'logout']])}
- <button className="danger" onClick={()=>open('delete')}>Supprimer mon compte</button></div>
+ {a.tickets.map(t=><small key={t.key}>{t.kind} · {new Date(t.created).toLocaleDateString('fr-FR')} · {t.status}</small>)}</div></details>
+ </div><div className="stack"><details className="box fold"><summary>Compte et confidentialité <Plus size={18}/></summary><div className="stack">
+ {list([['Nouveau code de secours',KeyRound,'renew'],['Exporter mes données',Download,exportData],['Confidentialité',FileText,()=>open('legal','Confidentialité')],])}
+ <button className="danger" onClick={()=>open('delete')}>Supprimer mon compte</button></div></details>
+ {list([['Me déconnecter',LogOut,'logout']])}
  {app.admin&&<div className="box stack"><h4>Administration</h4><p>Renseigne les informations de ton entreprise, le support et les mentions légales.</p><Button style="secondary" onClick={()=>open('admin')}>Gérer COMEBACK</Button></div>}</div></div></>
 }
 export function Account({type}:any){
@@ -68,7 +69,8 @@ export function Reminders(){
   try{
    if(off){await api('unsubscribe',{});if(available)await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe();mark(false)}
    else{
-    if(!v.some(Boolean)||new Set(v.filter(Boolean)).size!==v.filter(Boolean).length)throw Error('Choisis au moins un horaire et évite les doublons.')
+    if(!v.some(Boolean))throw Error('Active un horaire ou choisis « Désactiver tous les rappels » si tes rappels sont déjà actifs.')
+    if(new Set(v.filter(Boolean)).size!==v.filter(Boolean).length)throw Error('Choisis une heure différente pour chaque rappel et évite les doublons.')
     const sub=await getSubscription()
     if(!on){await send('subscribe',sub);mark(true)}
     await save({...s,p:{...s.p,reminders:v,tz:Intl.DateTimeFormat().resolvedOptions().timeZone}})
@@ -76,12 +78,18 @@ export function Reminders(){
    await refresh();close();notify(off?'Rappels désactivés':'Rappels enregistrés')
   }catch(e){err(e.status===429?'Tu as effectué plusieurs essais. Attends une minute et réessaie.':e.message)}finally{busy('')}
  }
- return <div className="stack"><Label>Rythme quotidien</Label><h2>Mes rappels</h2><p>Jusqu’à quatre notifications par jour sur un appareil. Après la pensée du jour, les rappels s’arrêtent quand tes missions sont terminées. Efface une heure pour la désactiver.</p>
- <div className="box stack"><div className="row"><Bell size={20}/><h4 className="grow">Tester sur ce téléphone</h4></div><p>Reçois une vraie notification push immédiatement, même si tes rappels quotidiens ne sont pas activés.</p><Button style="secondary" icon={false} disabled={!!pending||!available} onClick={test}><Bell size={18}/>{pending==='test'?'Envoi en cours…':'Envoyer une notification de test'}</Button>{success&&<div className="hint" role="status">{success}</div>}</div>
- {['Pensée du jour','Pause de midi','Missions en attente','Dernier rappel'].map((l,i)=><div className="row" key={i}><label className="grow" htmlFor={'time'+i}>{l}</label><input id={'time'+i} type="time" value={v[i]} onChange={e=>set(v.map((x,j)=>j===i?e.target.value:x))}/><button className="link" onClick={()=>set(v.map((x,j)=>j===i?x?'':['08:00','12:30','17:00','20:30'][i]:x))}>{v[i]?'Couper':'Activer'}</button></div>)}
- <small>{Intl.DateTimeFormat().resolvedOptions().timeZone} · Les heures sont indicatives. La réception dépend du téléphone et du réseau.</small>
- {!available&&<div className="hint">Sur iPhone, ajoute le site à l’écran d’accueil via Safari, puis ouvre son icône. Sur Android, utilise Chrome.</div>}{error&&<div className="warn" role="alert">{error}</div>}
+ return <div className="stack reminderGuide"><Label>Notifications</Label><h2>Mes rappels</h2>
+ <p>Choisis tes horaires. Une fois tes missions terminées, seule la pensée du jour reste active.</p>
+ <div>{['Pensée du jour','Pause de midi','Missions en attente','Dernier rappel'].map((l,i)=><div className="timeRow" key={i}>
+ <label htmlFor={'time'+i}>{l}</label>
+ {v[i]?<input id={'time'+i} type="time" value={v[i]} onChange={e=>set(v.map((x,j)=>j===i?e.target.value:x))}/>:<span>Inactif</span>}
+ <button type="button" className="reminderSwitch" role="switch" aria-label={l} aria-checked={!!v[i]} onClick={()=>set(v.map((x,j)=>j===i?x?'':['08:00','12:30','17:00','20:30'][i]:x))}><span/></button>
+ </div>)}</div>
+ <small>Heure locale · {Intl.DateTimeFormat().resolvedOptions().timeZone}. La réception dépend du réseau et de ton appareil.</small>
+ {!available&&<div className="hint">Sur iPhone, ouvre l’application depuis l’écran d’accueil. Sur Android, utilise Chrome.</div>}{error&&<div className="warn" role="alert">{error}</div>}
  <Button disabled={!!pending||!available} onClick={()=>action(false)}>{pending==='save'?'Enregistrement…':on?'Enregistrer':'Activer et tester les rappels'}</Button>
+ <button className="link" disabled={!!pending||!available} onClick={test}><Bell size={17}/>{pending==='test'?'Envoi en cours…':'Envoyer une notification de test'}</button>
+ {success&&<div className="hint" role="status">{success}</div>}
  {app.profile.device&&<button disabled={!!pending} className="danger" onClick={()=>action(true)}>Désactiver tous les rappels</button>}</div>
 }
 const fields={company:'Nom légal ou raison sociale',form:'Forme juridique et capital si applicable',address:'Adresse du siège ou de domiciliation',register:'SIREN, immatriculation et ville du registre',vat:'N° TVA ou régime applicable',director:'Directeur de publication',phone:'Téléphone professionnel',support:'E-mail de support et de remboursement',mediator:'Médiateur de la consommation, adresse et site',host:'Hébergeur, raison sociale, adresse et téléphone',transfers:'Pays de traitement et garanties de transfert des données',data:'Durées de conservation, responsable et contact RGPD',guarantee:'Garantie légale des services numériques, encadré réglementaire et conditions applicables'}

@@ -20,6 +20,19 @@ export function followup(o,deal,project){
 export function guide(p,t,o,due){
  const topic=(p.specialty||p.sector).toLowerCase(), target=o.client||'ton public'
  const title=t.title.toLowerCase()
+ if(/écoute ton public|liste trois problèmes/.test(title)){
+  const examples={
+   'Montage vidéo':'Un créateur passe ses soirées à trier ses prises, couper les silences et synchroniser les sous-titres.',
+   'SaaS et applications':'Une équipe perd du temps à recopier ses contacts, chercher des documents et suivre ses relances.',
+   'Commerce':'Une boutique manque de temps pour vérifier ses stocks, renseigner ses clients et préparer ses commandes.',
+   'Création de contenu':'Un créateur cherche des idées, prépare ses scripts et adapte ses vidéos pour chaque réseau.',
+   'E-commerce':'Une boutique répond sans cesse aux questions sur les tailles, les délais et les retours.'
+  }
+  return ['Ta réponse',examples[p.sector]||'Un indépendant perd du temps à écrire ses devis, relancer ses clients et classer ses factures.', 'Qui je veux aider\n\nCe qui lui prend du temps\n1. \n2. \n3. ']
+ }
+ if(/cherche une preuve|compare deux idées|choisis une piste/.test(title))return ['Tes observations','Par exemple, deux personnes cherchent une solution pour centraliser leurs devis.','Problème observé · \nCe que je peux proposer · \nComment le vérifier · ']
+ if(/demande un retour|prépare un suivi/.test(title))return ['Ta question','Demande un retour sur une partie précise de ton travail.','Bonjour, quel détail vous a fait gagner le plus de temps ? Que pourrais-je simplifier pour vous ?']
+ if(/rendez-vous|invitation/.test(title))return ['Ton rendez-vous','Commence par une question sur le besoin du client.','Quel résultat recherchez-vous ?\nQu’avez-vous déjà essayé ?\nQuand en avez-vous besoin ?']
  if(due||/relance|réponse|conversation|suivi/.test(title))return ['Ton message','Reprends une phrase de votre échange. Termine par une seule question.',followup(o,due,p.project)]
  if(/prix|coût|comptes|marge|offres/.test(title))return ['Ton calcul','Identifie la dépense qui change le plus ta marge.','Prix envisagé · '+o.price+' €\nCoûts directs · '+o.cost+' €\nMarge avant charges · '+projections(o,0,0).margin+' €\nÀ ajuster · ']
  if(/pitch|promesse|offre|proposition|limites/.test(title))return ['Ta proposition','Ajoute ce que tu livres et ce que le client doit te fournir.',lineFor(o)+'\nInclus · \nHors périmètre · \nProchaine étape · ']

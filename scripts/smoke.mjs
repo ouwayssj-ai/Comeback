@@ -16,9 +16,18 @@ async function exercise(){
   throw Error('Écran absent '+q)
  }
  const fill=async(el,text)=>{
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,text)
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,text)
   el.dispatchEvent(new Event('input',{bubbles:true}));await pause(60)
  }
+ const clickText=async (q,t)=>{
+  for(let n=0;n<100;n++){
+   const btn=[...document.querySelectorAll(q)].find(el=>el.textContent.trim()===t&&!el.disabled)
+   if(btn){btn.click();await pause(80);return}
+   await pause(40)
+  }
+  throw Error('Action absente '+t)
+ }
+ const fit=()=>{if(document.documentElement.scrollWidth>innerWidth+3||[...document.querySelectorAll('dialog[open]')].some(el=>el.scrollWidth>el.clientWidth+3))throw Error('Débordement sur écran mobile')}
  const result=msg=>fetch('/__result',{method:'POST',body:msg})
  const track=Number(sessionStorage.track||0)
  try{
@@ -26,29 +35,56 @@ async function exercise(){
   if(!sessionStorage.created){
    await wait('.offerHero .btn')
    if(one('.landing').innerText.includes('Connexion'))throw Error('Connexion privée affichée')
-   if(document.documentElement.scrollWidth>innerWidth+3)throw Error('Débordement sur l’accueil')
+   fit()
+   one('.offerHero .btn').click()
    one('.route.r'+track).click()
    await fill(await wait('.wizard input'),'Pilote')
-   for(let n=0;n<(track===2?5:4);n++){
-    const form=await wait('.wizard form')
-    if(one('.wizard h2').textContent==='Ton business')await fill(form.querySelector('input'),'Projet test')
-    if(!form.checkValidity())throw Error('Formulaire invalide '+n)
-    form.requestSubmit()
-    for(let i=0;i<80&&form.isConnected;i++)await pause(30)
-    if(form.isConnected)throw Error('Étape bloquée '+n)
+   const form=await wait('.wizard form')
+   fit()
+   if(!form.checkValidity())throw Error('Formulaire invalide')
+   form.requestSubmit()
+   const action=await wait('.nextAction .btn')
+   fit()
+   if(!!one('.upNext')!==(track===2))throw Error('Nombre de missions')
+   action.click()
+   if(track!==1){
+    await wait('.session .guidedClock')
+    fit()
+    if(one('.session input')||one('.session').textContent.includes('Étape suivante'))throw Error('Bilan affiché avant le départ')
+    await clickText('.session button','Démarrer la séance')
+    await clickText('.session button','Pause')
+    await clickText('.session button','Reprendre')
+    await clickText('.session button','Terminer ma séance')
+    await clickText('.session button','Valider ma séance')
+    await wait('.climbDialog[open]')
+    if(track===2)await clickText('.climbDialog button','Ouvrir ma mission Business')
    }
-   await wait('.todayList')
-   const count=document.querySelectorAll('.todayList .tick').length
-   if(count!==(track===2?2:1))throw Error('Nombre de missions '+count)
-   one('.todayList details').open=true
-   one('.todayList .tick').click()
+   if(track!==0){
+    const text=await wait('.bizSession textarea')
+    if(!one('.bizSession .btn').disabled)throw Error('Validation d’une réponse vide')
+    await fill(text,'Première idée')
+    fit()
+    await clickText('.bizSession button','Enregistrer le brouillon et quitter')
+    await clickText('.nextAction button','Reprendre mon brouillon')
+    if((await wait('.bizSession textarea')).value!=='Première idée')throw Error('Brouillon perdu')
+    await clickText('.bizSession button','Valider la mission')
+   }
    await wait('.climbDialog[open]')
+   await clickText('.climbDialog button','Retour à ma journée')
+   await clickText('.nextAction button','Voir mes progrès')
+   await wait('.statLine')
+   if(one('.statLine strong').textContent!==(track===2?'2':'1'))throw Error('Mauvais nombre de missions')
    sessionStorage.created='yes'
   }else{
-   await wait('.todayList .tick[aria-pressed="true"]')
+   await clickText('.nextAction button','Voir mes progrès')
+   await clickText('.dash nav button','Planning')
+   await wait('.sevenDays')
+   fit()
+   if(document.querySelectorAll('.task .tick[aria-pressed="true"]').length!==(track===2?2:1))throw Error('Sauvegarde perdue')
    one('.avatar').click()
-   await wait('.danger')
-   if(!one('.dash').innerText.includes('Exporter ma progression'))throw Error('Profil incomplet')
+   const details=await wait('.userProfile details')
+   details.open=true
+   if(!details.textContent.includes('Exporter ma progression'))throw Error('Profil incomplet')
    one('.danger').click()
    await wait('.row .danger')
    sessionStorage.track=String(track+1);sessionStorage.removeItem('created')
@@ -90,7 +126,7 @@ child.on('exit',code=>finish('Chrome a quitté avec le code '+code))
 try{
  const message=await completed
  if(message!=='OK')throw Error('Test navigateur : '+message)
- console.log('Chrome : Sport, Business, Total, première mission, ascension, rechargement, suppression OK')
+ console.log('Chrome : trois parcours, chrono, brouillon, enchaînement, ascension, planning, persistance et suppression OK')
 }finally{
  clearTimeout(timeout)
  if(child.exitCode===null){child.kill();await once(child,'close').catch(()=>{})}

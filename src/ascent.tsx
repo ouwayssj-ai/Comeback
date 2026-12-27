@@ -168,37 +168,40 @@ function Meter({value,total=0,n=0}:any){
  return <div className="ascentMeter"><div className="ascentMeterTrack" role="progressbar" aria-label="Progression du jour" aria-valuenow={Math.round(value*100)} aria-valuemin={0} aria-valuemax={100}><span style={{width:Math.round(value*100)+'%'}}/></div>{total>0&&total<=8&&<div className="ascentSteps" aria-hidden="true">{Array.from({length:total},(_,i)=><span key={i} className={i<n?'passed':''}/>)}</div>}</div>
 }
 export function Expedition({s,d}:any){
- const {showClimb}=ui()
- const {count,n,position,camp,progress,elapsed,target}=ascentProgress(s,d)
- return <button className="expedition ascentCard" onClick={()=>showClimb({date:d,from:position,to:position,review:true,count,n,camp,progress,elapsed,target})} aria-label="Voir mon étape du jour">
+ const {open}=ui()
+ const {count,n,position,camp,elapsed}=ascentProgress(s,d)
+ return <button className="expedition ascentCard" onClick={()=>open('mountain')} aria-label="Voir ma montagne en 3D">
   <Climb compact from={position} to={position} camp={camp}/>
-  <div className="ascentTop"><span><Mountain size={15}/> Jour {elapsed} / {s.p.horizon}</span><ArrowUpRight size={17}/></div>
-  <div className="ascentCardFoot"><div className="row"><b>{!count?'Jour de repos':n===count?'Étape terminée':n+' / '+count+' mission'+(count>1?'s':'')}</b><span>{Math.round(progress*100)} % du parcours</span></div>
+  <div className="ascentTop"><span><Mountain size={15}/> Jour {elapsed} / {s.p.horizon}</span><span>Voir en 3D <ArrowUpRight size={14}/></span></div>
+  <div className="ascentCardFoot"><div className="row"><b>{!count?'Jour de repos':n===count?'Étape terminée':n+' / '+count+' mission'+(count>1?'s':'')}</b><span>{count?Math.round(position*100)+' % du jour':''}</span></div>
   <Meter value={position}/></div>
  </button>
 }
 export function Celebration({data,exit}:any){
- const {s}=ui(),ref=useRef<HTMLDialogElement>(null),[done,finish]=useState(!!data.review),[skip,skipMotion]=useState(false)
+ const {s,open,d}=ui(),ref=useRef<HTMLDialogElement>(null),[done,finish]=useState(!!data.review)
+ const next=data.date===d&&tasks(s,d).find(t=>!s.log[d]?.done?.includes(t.id))
+ const nextLabel=next?.id==='sport'?'Voir ma séance':next?.id==='business'?'Ouvrir ma mission Business':'Ouvrir la mission suivante'
+ const proceed=()=>{exit();if(next)open('session',{task:next,date:d})}
  const [fraction,update]=useState(data.from)
  const current=ascentProgress(s,data.date),goal=data.to
  const camp=data.camp??current.camp, count=data.count??current.count,n=data.n??current.n
  const reached=!data.review&&goal>=1
  const summit=reached&&(data.progress??current.progress)>=1&&camp<1
  useEffect(()=>{const el=ref.current;el.showModal();const before=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{el.close();document.body.style.overflow=document.querySelector('dialog[open]')?'hidden':before}},[])
- const finished=done||skip||data.review
+ const finished=done||data.review
  return <dialog className="climbDialog cinematicDialog" ref={ref} aria-label="Ton ascension" onCancel={e=>{e.preventDefault();exit()}} onClick={e=>{if(e.target===ref.current)exit()}}>
   <div className="cinemaVisual">
-   <Climb from={skip?goal:data.from} to={goal} camp={camp} play={!data.review&&!skip} onProgress={update} onEnd={()=>finish(true)}/>
+   <Climb from={data.from} to={goal} camp={camp} play={!data.review} onProgress={update} onEnd={()=>finish(true)}/>
    <div className="cinemaHeader"><div><span className="cinemaKicker"><Mountain size={15}/> JOUR {data.elapsed??current.elapsed}</span><small>{nice(data.date,{day:'numeric',month:'long'})}</small></div><IconBtn title="Fermer l’ascension" onClick={exit}><X size={20}/></IconBtn></div>
    <div className={'cinemaStatus '+(finished?'arrived':'')}><span className="cinemaDot"/>{data.review?'Ton étape':finished?'Progression enregistrée':'En ascension'}</div>
   </div>
   <div className="cinemaReward">
    {!data.review&&<div className="cinemaRewardTop"><span className="cinemaCheck"><Check size={18}/></span><span>{data.title||'Mission accomplie'}</span><b>+20 XP</b></div>}
-   <h3 aria-live="polite">{data.review?'Ton étape du jour':!finished?'Un pas de plus.':summit?'Sommet atteint.':reached?'Camp du jour atteint.':'Tu gagnes du terrain.'}</h3>
-   <div className="cinemaMetrics"><span>Étape du jour</span><b>{finished?n:Math.max(0,n-1)}/{count} missions</b></div>
+   <h3 aria-live="polite">{data.review?'Ton étape du jour':!finished?'Un pas de plus.':summit?'Sommet atteint.':reached?'Journée terminée !':'Mission accomplie !'}</h3>
+   <div className="cinemaMetrics"><span>Étape du jour</span><b>{n}/{count} mission{count>1?'s':''}</b></div>
    <Meter value={finished?goal:fraction} total={count} n={finished?n:Math.max(0,n-1)}/>
-   <p>{data.review?(count?'Chaque mission te fait avancer. Le chemin continue demain.':'Aujourd’hui, tu récupères.'):!finished?'Chaque pas compte, même le plus petit.':summit?'Ton objectif de parcours est atteint. Tu peux être fier de toi.':reached?'Tes missions sont terminées. Ta progression est enregistrée.':'Tu as validé cette étape. Reprends exactement là où tu t’es arrêté.'}</p>
-   <div className="cinemaActions"><button className="btn" onClick={finished?exit:()=>{skipMotion(true);finish(true)}}>{finished?'Continuer':'Passer l’animation'} <ChevronRight size={17}/></button></div>
+   <p>{data.review?(count?'Chaque mission te fait avancer. Le chemin continue demain.':'Aujourd’hui, tu récupères.'):!finished?'Chaque pas compte, même le plus petit.':summit?'Ton objectif de parcours est atteint. Tu peux être fier de toi.':reached?'Tes missions sont terminées. Ta progression est enregistrée.':next?'Prochaine mission · '+next.title:'Ta progression est enregistrée.'}</p>
+   <div className="cinemaActions"><button className="btn" onClick={proceed}>{next?nextLabel:'Retour à ma journée'} <ChevronRight size={17}/></button></div>
   </div>
  </dialog>
 }

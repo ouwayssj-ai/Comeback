@@ -13,20 +13,28 @@ export function BusinessSession({data}:any){
  const [title,tip,sample]=guide(s.p,task,o,due)
  const [work,write]=useState(log.work||''),[busy,wait]=useState(false)
  const done=log.done?.includes('business')
+ const instruction=task.body.split('\n\n')[1]||task.body
  async function store(finish){
   if(busy)return
   wait(true)
   try{
    await entry(date,{work:work.trim(),...(finish?{done:[...new Set([...(log.done||[]),'business'])]}:{})})
-   if(finish){close();if(done)notify('Travail mis à jour')}else notify('Brouillon enregistré')
+   close();if(done||!finish)notify(finish?'Travail mis à jour':'Brouillon enregistré')
   }finally{wait(false)}
  }
- return <div className="stack bizSession"><Label>{s.p.project} · {task.minutes} min</Label><h2>{task.title}</h2><p className="pre">{task.body.split('\n\n').slice(1).join('\n\n')||task.body}</p>
- {date<=d&&/offre|proposition|prix|coût|comptes/i.test(task.title)&&<button className="link" onClick={()=>open('offer',/prix|coût|comptes/i.test(task.title)?1:0)}><Calculator size={16}/>Ouvrir mon offre et mon tarif</button>}
- <div className="row"><b>{title}</b>{!work?<button disabled={date>d} className="link" onClick={()=>write(sample)}><PenLine size={15}/>Utiliser le modèle</button>:<CopyText value={work}/>}</div>
- <textarea aria-label={title} value={work} rows={6} maxLength={1800} placeholder={tip} onChange={ev=>write(ev.target.value)} readOnly={date>d}/>
- <small>{work?'Utilise des alias. Aucun message n’est envoyé automatiquement.':tip}</small>
- {date<=d?<>{due&&<button className="line" onClick={()=>open('deal',due)}>Dossier · {due.name}<ChevronRight/></button>}<Button icon={false} disabled={busy} onClick={()=>store(true)}><Check size={18}/>{done?'Enregistrer':'Valider la mission'}</Button><button className="link" disabled={busy||!work.trim()} onClick={()=>store(false)}><Save size={16}/>Enregistrer le brouillon</button></>:<small>Tu pourras travailler sur cette mission le jour prévu.</small>}</div>
+ return <div className="stack bizSession"><Label>Business · {task.minutes} min</Label><h2>{task.title}</h2><p>{instruction}</p>
+ {date<=d?<><label>{title}<textarea value={work} rows={5} maxLength={1800} placeholder="Écris ici…" onChange={ev=>write(ev.target.value)}/></label>
+ <details className="bizHelp">
+ <summary>Besoin d’aide ? <Plus size={16}/></summary><p>{tip}</p>
+ {!work.trim()&&<button className="link" onClick={()=>write(sample)}><PenLine size={16}/>Utiliser le modèle</button>}
+ </details>
+ {work.trim()&&<CopyText value={work}/>}
+ {/offre|promesse|proposition|prix|coût|comptes/i.test(task.title)&&<button className="link" onClick={()=>open('offer',/prix|coût|comptes/i.test(task.title)?1:0)}><Calculator size={16}/>Voir mon offre et mon tarif</button>}
+ {due&&<button className="line" onClick={()=>open('deal',due)}>Dossier · {due.name}<ChevronRight/></button>}
+ <small>{!work.trim()?'Écris une réponse pour valider la mission.':'Utilise des alias. Aucun message ne sera envoyé.'}</small>
+ <Button icon={false} disabled={busy||!work.trim()} onClick={()=>store(true)}><Check size={18}/>{done?'Enregistrer':'Valider la mission'}</Button>
+ {!done&&work.trim()&&<button className="link" disabled={busy} onClick={()=>store(false)}><Save size={16}/>Enregistrer le brouillon et quitter</button>}
+ </>:<small>Tu pourras travailler sur cette mission le jour prévu.</small>}</div>
 }
 export function Message({deal}:any){
  const {s,d,save,close,notify}=ui(),o=s.studio||draftOffer(s.p)
@@ -65,23 +73,23 @@ export function Business(){
  const work=Object.keys(s.log).filter(k=>s.log[k].work).sort().reverse()
  const tool=(name,note,Icon,action)=><button className="toolRow textleft" onClick={action}><span><Icon size={20}/></span><div className="grow"><b>{name}</b><small>{note}</small></div><ChevronRight size={18}/></button>
  return <main className="studio focusWidth stack">
- <div className="top"><Label>{p.sector}</Label><h2>{p.project}</h2><p>{p.priority==='Selon mon avancement'?p.specialty||'Mon activité':p.priority}</p></div>
- <Choices items={['Atelier','Dossiers'+(due.length?' ('+due.length+')':''),'Bilan']} value={tab} change={show}/>
+ <div className="top"><Label>{p.sector}</Label><h2>{p.project}</h2></div>
+ <Choices items={['Mes outils','Clients'+(due.length?' ('+due.length+')':''),'Revenus']} value={tab} change={show}/>
  <div className="stack tabBody" key={tab}>
  {tab===0&&<>
  {t&&<section className="box actionCard stack"><Label>{done?'Mission terminée':'Ta mission · '+t.minutes+' min'}</Label><h3>{t.title}</h3>
- <p>{t.body.split('\n\n')[1]||t.body}</p><Button onClick={()=>open('session',{task:t,date:d})}>{done?'Revoir mon travail':s.log[d]?.work?'Reprendre mon brouillon':'Commencer la mission'}</Button></section>}
- <div className="box toolbox"><h4>Mes outils</h4>
- {tool('Construire mon offre',s.studio?.offer?lineFor(o):'Un livrable, un public, un délai',PenLine,()=>open('offer',0))}
+ {!done&&<p>{t.body.split('\n\n')[1]||t.body}</p>}<Button style={done?'secondary':''} onClick={()=>open('session',{task:t,date:d})}>{done?'Revoir mon travail':s.log[d]?.work?'Reprendre mon brouillon':'Commencer la mission'}</Button></section>}
+ <div className="box toolbox"><h4>Offre et prix</h4>
+ {tool('Construire mon offre',s.studio?.offer?lineFor(o):'Que vends-tu, à qui et dans quel délai ?',PenLine,()=>open('offer',0))}
  {tool('Calculer mon tarif',o.price?'Marge par vente · '+money(r.margin):'Prix, coûts et ventes nécessaires',Calculator,()=>open('offer',1))}
- {tool(due.length?'Relancer '+due[0].name:'Préparer une relance',due.length?'Message à personnaliser':'Choisis ou crée un dossier',MessagesSquare,()=>due.length?open('message',due[0]):show(1))}
+ {tool(due.length?'Relancer '+due[0].name:'Préparer une relance',due.length?'Message à personnaliser':'Choisis un client dans l’onglet Clients',MessagesSquare,()=>{if(due.length)open('message',due[0]);else{set(-1);show(1)}})}
  </div>
  {work.length>0&&<div className="box toolbox"><h4>Mes travaux</h4>{work.map(k=><details key={k}><summary>{nice(k)} · {s.log[k].done?.includes('business')?'Validé':'Brouillon'}<Plus size={15}/></summary><p className="pre">{s.log[k].work}</p><CopyText value={s.log[k].work}/></details>)}</div>}
  </>}
- {tab===1&&<><Button icon={false} onClick={()=>open('deal')}><Plus size={17}/>Ajouter un dossier</Button>
+ {tab===1&&<><Button icon={false} onClick={()=>open('deal')}><Plus size={17}/>Ajouter un client</Button>
  {due.length>0&&<div className="box toolbox"><h4>Relances à faire</h4>{due.map(a=><React.Fragment key={a.id}>{tool(a.name,nice(a.next),MessagesSquare,()=>open('message',a))}</React.Fragment>)}</div>}
- <div className="box stack"><label>Mes dossiers<select value={filter} onChange={e=>set(+e.target.value)}><option value="-1">Tous</option>{stagesClient.map((v,i)=><option value={i} key={v}>{v}</option>)}</select></label>
- {!deals.length&&<p>{s.deals.length?'Aucun dossier à ce stade.':'Ajoute un alias et une date pour retrouver tes relances ici. Tu peux aussi garder un brouillon par dossier.'}</p>}
+ <div className="box stack"><label>Mes clients<select value={filter} onChange={e=>set(+e.target.value)}><option value="-1">Tous</option>{stagesClient.map((v,i)=><option value={i} key={v}>{v}</option>)}</select></label>
+ {!deals.length&&<p>{s.deals.length?'Aucun dossier à ce stade.':'Utilise un pseudo pour chaque client. Choisis une date pour retrouver tes relances ici.'}</p>}
  {deals.map(a=><div key={a.id} className="dealRow group">
  <button className="row textleft" onClick={()=>open('deal',a)}><div className="grow"><b>{a.name}</b><small>{stagesClient[a.stage]} {a.stage<3&&a.next?' · '+nice(a.next):''}</small></div>{money(a.amount)}<ChevronRight size={17}/></button>
  {a.stage<3&&<button className="link" onClick={()=>open('message',a)}><MessagesSquare size={15}/>{a.draft?'Revoir le message':'Préparer le message'}</button>}</div>)}</div></>}

@@ -31,6 +31,12 @@ const make=(mode='private',publicOrigin='')=>{
  const outbound=async req=>{
   const u=new URL(req.url);network.calls.push([req.method,u.hostname,u.pathname])
   if(u.hostname==='api.brevo.com'&&u.pathname==='/v3/smtp/email'){network.mail.push(await req.json());return respond({ok:true})}
+  if(u.hostname==='fcm.googleapis.com'&&u.pathname==='/fcm/send/test-only'){
+   assert(req.headers.get('authorization')?.startsWith('vapid '))
+   assert.equal(req.headers.get('content-encoding'),'aes128gcm')
+   assert((await req.arrayBuffer()).byteLength>100)
+   return new Response(null,{status:network.pushCode||201})
+  }
   if(u.hostname==='api.whop.com'){
    if(u.pathname==='/api/v1/variants/'+env.WHOP_VARIANT&&req.method==='GET')return respond(network.offer)
    if(u.pathname==='/api/v1/checkout_configurations'&&req.method==='POST'){
@@ -182,5 +188,71 @@ test('Découverte sur le domaine : visiteur sans données privées, les espaces 
   await post(m,'/lock',{},own)
   assert.deepEqual(await json(await call(m,'/api/me',{cookies:own})),guest)
   assert.equal(network.calls.length,0)
+ }finally{await m.dispose()}
+})
+
+test('Mot de passe oublié : lien de 15 minutes, usage unique, reconnexion et progression conservée',async()=>{
+ const {m,network}=make('production')
+ try{
+  const owner=await unlock(m,fakeOwner)
+  const info=Object.fromEntries(fields.map(k=>[k,'test@example.invalid']))
+  assert.equal((await post(m,'/api/admin',{info},cookie(owner))).status,200)
+  const email='reset-test@example.invalid'
+  const sent=async n=>{await ready(()=>network.mail.length>=n);return network.mail[n-1]}
+  assert.equal((await post(m,'/api/signup',{email,agree:true})).status,200)
+  const token=(await sent(1)).textContent.split('#verify=')[1].slice(0,32)
+  const signed=await post(m,'/api/verify',{code:token,password:fakePass,agree:true})
+  const s=cookie(signed),firstCode=(await json(signed)).backup
+  const state=fresh({...newProfile('2026-12-27','Europe/Paris','total'),name:'Test'})
+  state.log['2026-12-27']={note:'Un pas de plus'}
+  assert.equal((await post(m,'/api/state',{revision:0,state},s)).status,200)
+  const db=await m.unsafeGetDurableObjectStorage('audit','Comeback',{name:'live'})
+  const start=Date.now()
+  assert.equal((await post(m,'/api/forgot',{email})).status,200)
+  const expired=(await sent(2)).textContent.split('#reset=')[1].slice(0,32)
+  const [rec]=await db.exec('SELECT deadline FROM accounts WHERE email=?',email)
+  assert(rec.deadline>=start+900000&&rec.deadline<=Date.now()+900000)
+  await db.exec('UPDATE accounts SET deadline=? WHERE email=?',Date.now()-1,email)
+  const password='local-new-password-2026'
+  assert.equal((await post(m,'/api/reset',{email,password,code:expired})).status,400)
+  await post(m,'/api/forgot',{email})
+  const code=(await sent(3)).textContent.split('#reset=')[1].slice(0,32)
+  assert.notEqual(code,expired)
+  const reset=await post(m,'/api/reset',{email,password,code})
+  assert.equal(reset.status,200)
+  const nextCode=(await json(reset)).backup
+  assert(nextCode&&nextCode!==firstCode)
+  assert.equal((await sent(4)).subject,'Mot de passe modifié')
+  assert.equal((await post(m,'/api/reset',{email,password,code})).status,400)
+  assert.equal((await post(m,'/api/reset',{email,password,code:firstCode})).status,400)
+  assert.equal((await json(await call(m,'/api/me',{cookies:s}))).profile,null)
+  assert.equal((await post(m,'/api/login',{email,password:fakePass})).status,401)
+  const signedIn=await post(m,'/api/login',{email,password})
+  assert.equal(signedIn.status,200)
+  const me=await json(await call(m,'/api/me',{cookies:cookie(signedIn)}))
+  assert.equal(me.profile.state.log['2026-12-27'].note,'Un pas de plus')
+ }finally{await m.dispose()}
+})
+test('Appareil simulé : test immédiat sans inscription, activation, désactivation et abonnement expiré',async()=>{
+ const {m,network}=make()
+ try{
+  const g=cookie(await unlock(m,fakeTester))
+  const account=await post(m,'/api/signup',{email:'app-test@example.invalid',password:fakePass,agree:true},g)
+  const cookies=g+'; '+cookie(account)
+  const device=async()=>(await json(await call(m,'/api/me',{cookies}))).profile.device
+  const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits'])
+  const sub={endpoint:'https://fcm.googleapis.com/fcm/send/test-only',keys:{auth:Buffer.alloc(16,3).toString('base64url'),p256dh:Buffer.from(await crypto.subtle.exportKey('raw',pair.publicKey)).toString('base64url')}}
+  assert.equal((await post(m,'/api/push-test',{sub},cookies)).status,200)
+  assert.equal(await device(),false)
+  assert.equal((await post(m,'/api/subscribe',{sub},cookies)).status,200)
+  assert.equal(await device(),true)
+  assert.equal((await post(m,'/api/unsubscribe',{},cookies)).status,200)
+  assert.equal(await device(),false)
+  network.pushCode=410
+  const expired=await post(m,'/api/subscribe',{sub},cookies)
+  assert.equal(expired.status,409)
+  assert.equal((await json(expired)).code,'PUSH_EXPIRED')
+  assert.equal(await device(),false)
+  assert.equal(network.calls.filter(x=>x[1]==='fcm.googleapis.com').length,3)
  }finally{await m.dispose()}
 })
