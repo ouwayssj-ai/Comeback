@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import {checkWhop} from './whop-check.mjs'
 import {spawnSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -23,6 +24,7 @@ const secrets={PRIVATE_DIGEST:env.PRIVATE_DIGEST||fs.readFileSync('private.sha25
 if(!/^[a-f0-9]{64}$/.test(secrets.PRIVATE_DIGEST))throw Error('Clé de test requise')
 if(env.TESTER_DIGEST){if(!/^[a-f0-9]{64}$/.test(env.TESTER_DIGEST)||env.TESTER_DIGEST===secrets.PRIVATE_DIGEST)throw Error('Code testeur distinct requis');secrets.TESTER_DIGEST=env.TESTER_DIGEST}
 for (const name of ['WHOP_CHECKOUT_API_KEY','WHOP_PRODUCTS_API_KEY','WHOP_WEBHOOK_SECRET','BREVO_API_KEY','MAIL_FROM']) if(env[name])secrets[name]=env[name]
+console.log('Préparation commerciale (lecture seule)',JSON.stringify(await checkWhop(cfg.vars,secrets)))
 const dir=fs.mkdtempSync(path.join(tmpdir(),'cb-')),file=path.join(dir,'secrets.json')
 try{
  fs.writeFileSync(file,JSON.stringify(secrets),{mode:0o600})

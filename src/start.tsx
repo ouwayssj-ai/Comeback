@@ -56,8 +56,10 @@ export function Landing(){
  </div><Preview/></section>
  <section id="tarif" className="wrap section"><div className="pricing">{app.local?<><div><Label>Sport + Business + Total</Label><h2>Trois jours<br/><em>pour te lancer.</em></h2>
  <p>Choisis ton rythme, teste tes séances et avance sur ton projet. Après les trois jours, une mission gratuite t’attend chaque jour.</p></div>
- <div><h3>0 € <span>sans carte</span></h3><Button onClick={()=>start()}>Créer mon parcours</Button>
- <small>Ta progression est enregistrée dans ce navigateur. Aucun abonnement automatique.</small></div></>:<><div><Label>Sport + Business + Total</Label><h2>Essaye pendant<br/><em>3 jours.</em></h2><p>Sans carte. À la fin des 72 heures, l’essai s’arrête. Tu décides si tu veux garder ton programme, ton atelier et tes rappels.</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><AvailabilityNotice/><Button onClick={()=>start()}>{!app.private&&!app.sales?'Découvrir une mission':'Commencer gratuitement'}</Button><small>{app.sales?'Abonnement facultatif, prix TTC. Si tu le choisis, il se renouvelle tous les 30 jours. Résiliable à tout moment.':'Tarif cible, ventes fermées jusqu’à validation.'}</small></div></>}</div></section>
+ <div><Label>Abonnement à venir</Label><h3>3,99 € <span>TTC / 30 jours</span></h3>
+ <p>Les ventes sont fermées. Tu peux commencer gratuitement, sans carte ni engagement.</p>
+ <Button onClick={()=>start()}>Créer mon parcours gratuit</Button>
+ <small>Découverte sans compte. Aucune réservation ni souscription automatique.</small></div></>:<><div><Label>Sport + Business + Total</Label><h2>Essaye pendant<br/><em>3 jours.</em></h2><p>Sans carte. À la fin des 72 heures, l’essai s’arrête. Tu décides si tu veux garder ton programme, ton atelier et tes rappels.</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><AvailabilityNotice/><Button onClick={()=>start()}>{!app.private&&!app.sales?'Découvrir une mission':'Commencer gratuitement'}</Button><small>{app.sales?'Abonnement facultatif, prix TTC. Si tu le choisis, il se renouvelle tous les 30 jours. Résiliable à tout moment.':'Tarif cible, ventes fermées jusqu’à validation.'}</small></div></>}</div></section>
  <section className="wrap faq section" id="faq"><div><Label>FAQ</Label><h2>Des questions <em>?</em></h2></div><div>{(app.local?discoveryFaq:faq).map(([q,a])=><details key={q}><summary>{q}<Plus/></summary><p>{a}</p></details>)}</div></section>
  <div className="wrap"><Footer/></div></div>
 }

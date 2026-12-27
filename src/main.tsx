@@ -79,13 +79,20 @@ function App(){
   try{
    if(app.local){
     const commit=()=>writeLocal(localStore(app.temporary),a,state)
-    const profile=navigator.locks?.request?await navigator.locks.request(storageKey,commit):commit()
-    set(v=>({...v,profile}))
+    let profile,temporary=app.temporary
+    try{
+     profile=!temporary&&navigator.locks?.request?await navigator.locks.request(storageKey,commit):commit()
+    }catch(err){
+     if(a.revision!==0||!(err.name==='SecurityError'||err.name==='QuotaExceededError'))throw err
+     temporary=true
+     profile=writeLocal(localStore(true),a,state)
+    }
+    set(v=>({...v,profile,temporary}))
     return
    }
    const {revision}=await api('state',{state,revision:a.revision})
    set(v=>({...v,profile:{...v.profile,state,revision}}))
-   }catch(e){if(!app.local&&[401,403,409].includes(e.status))await refresh();notify(e.message);throw e}finally{busy.current=false}
+  }catch(e){if(!app.local&&[401,403,409].includes(e.status))await refresh();notify(e.message);throw e}finally{busy.current=false}
  }
  const entry=async(date,delta)=>{
   const old=s.log[date]||{},next={...old,...delta}

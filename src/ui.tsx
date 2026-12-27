@@ -29,14 +29,28 @@ export function Dialog({children,title,wide=false,sticky=false}:any){
 let prompt:any
 window.addEventListener('beforeinstallprompt',(e)=>{e.preventDefault();prompt=e})
 export function Install(){
- const {app}=ui()
+ const {app,notify}=ui()
+ const [showUrl,reveal]=useState(false)
+ const shareUrl=location.origin+'/'
+ async function copyAddress(){
+  try{await navigator.clipboard.writeText(shareUrl);notify('Lien copié. Ouvre-le dans Chrome ou Safari.')}
+  catch{reveal(true)}
+ }
  const [installed,set]=useState(matchMedia('(display-mode: standalone)').matches||(navigator as any).standalone)
  const [manual,show]=useState(!prompt)
+ useEffect(()=>{
+  const ready=()=>show(false),done=()=>{prompt=null;set(true)}
+  if(prompt)ready()
+  window.addEventListener('beforeinstallprompt',ready)
+  window.addEventListener('appinstalled',done)
+  return()=>{window.removeEventListener('beforeinstallprompt',ready);window.removeEventListener('appinstalled',done)}
+ },[])
  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
  async function go(){if(!prompt)return show(true);try{const e=prompt;prompt=null;await e.prompt();if((await e.userChoice).outcome==='accepted')set(true);else show(true)}catch{show(true)}}
  return <div className="stack"><Label>Sur ton écran d’accueil</Label><h2>{installed?'Application ajoutée':'Installer COMEBACK'}</h2>
  {installed?<p>Tu peux maintenant ouvrir l’application depuis ton écran d’accueil.</p>:<><p>{app.local?'Pour retrouver ta progression, installe COMEBACK avant de démarrer ton parcours.':'Retrouve tes missions en un geste, avec la même progression et les mêmes identifiants.'}</p>
  {!manual?<Button onClick={go} icon={false}><Download/> Installer sur cet appareil</Button>:<ol className="steps">{(ios?['Ouvre cette page dans Safari.','Appuie sur le bouton Partager.','Choisis « Sur l’écran d’accueil », puis « Ajouter ».']:['Ouvre cette page dans Chrome ou Edge, en dehors du navigateur d’une messagerie.','Ouvre le menu ⋮ en haut du navigateur.','Choisis « Ajouter à l’écran d’accueil » ou « Installer COMEBACK », puis confirme.']).map(s=><li key={s}>{s}</li>)}</ol>}
+ {manual&&<><button className="link" onClick={copyAddress}><Copy size={18}/>Copier le lien pour {ios?'Safari':'Chrome'}</button>{showUrl&&<Field label="Lien à copier" readOnly value={shareUrl} onFocus={e=>e.target.select()}/>}</>}
  <p className="muted">L’installation dépend du navigateur. {app.local?'Le stockage peut différer de celui du navigateur.':'Une connexion est nécessaire pour synchroniser tes données.'}</p></>}</div>
 }
 export function Footer(){

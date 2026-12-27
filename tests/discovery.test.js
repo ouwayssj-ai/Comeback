@@ -55,3 +55,28 @@ test('Une sauvegarde illisible ou un stockage plein ne remplace jamais la progre
  assert.throws(()=>writeLocal(store,{revision:0},make('sport')),/insuffisant/)
  assert.equal(store.getItem(storageKey),null)
 })
+
+import {checkWhop} from '../scripts/whop-check.mjs'
+test('La vérification commerciale ne lit pas les clients et ne crée aucun paiement',async()=>{
+ const requests=[]
+ const result=await checkWhop(config,{WHOP_PRODUCTS_API_KEY:'fakeCatalog',WHOP_CHECKOUT_API_KEY:'fakeCheckout'},async(url,options)=>{
+  const u=new URL(url)
+  requests.push([options.method,u.pathname])
+  if(!u.pathname.endsWith('/permissions'))return new Response('',{status:404})
+  return Response.json({data:u.searchParams.get('actions').split(',').map(action=>({action,granted:action!=='payment:basic:read'}))})
+ })
+ assert.equal(requests.length,3)
+ for(const [method,path] of requests){assert.equal(method,'GET');assert.match(path,/^\/api\/v1\/(permissions|variants\/plan_[a-zA-Z0-9]+)$/)}
+ assert.equal(result.recus,'manquant');assert.equal(result.commande,'OK')
+ assert.equal(result.tarif,'non vérifié');assert.equal(result.signature,'absente')
+ assert(!JSON.stringify(result).includes('fake'))
+})
+test('Si le navigateur refuse l’écriture initiale, le mode temporaire peut conserver la séance',()=>{
+ const store=storage(),state=make('total'),empty={revision:0}
+ store.setItem=()=>{throw new DOMException('bloqué','QuotaExceededError')}
+ assert.throws(()=>writeLocal(store,empty,state),{name:'QuotaExceededError'})
+ assert.equal(loadLocal(store),null)
+ const memory=storage()
+ const started=writeLocal(memory,empty,state)
+ assert.equal(started.state.p.name,'Test');assert(started.access)
+})

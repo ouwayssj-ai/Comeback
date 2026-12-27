@@ -24,7 +24,10 @@ export function writeLocal(store,previous,state,now=Date.now()){
    throw Error('Ta progression a changé dans un autre onglet. Recharge la page avant de continuer.')
  const next={began:current?.began??now,revision:previous.revision+1,state}
  try{store.setItem(storageKey,JSON.stringify(next))}
- catch{throw Error('Espace insuffisant. Exporte ta progression puis libère de la place.')}
+ catch(error){
+  if(!current&&['SecurityError','QuotaExceededError'].includes(error.name))throw error
+  throw Error('Espace insuffisant. Exporte ta progression puis libère de la place.')
+ }
  return localProfile(next,now)
 }
 export function dailyStep(s,d){
