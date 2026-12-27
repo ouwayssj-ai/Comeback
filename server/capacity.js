@@ -5,14 +5,15 @@ export const HOLD_MS=10*60*1000
 const dayAt=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(t))
 // The recurring price alone is not the first charge: the provider may add an
 // initial charge or introduce a trial. Check the actual first-charge list price.
-export const priceOK=v=>v?.billing_type==='renewal'&&v.billing_period===30&&v.currency==='eur'&&v.renewal_price===3.99&&v.initial_price===0&&(v.trial_period_days===null||v.trial_period_days===0)&&v.release_method==='buy_now'
+export const trialDays=e=>e.WHOP_TRIAL_DAYS==='3'?3:e.WHOP_TRIAL_DAYS===undefined||e.WHOP_TRIAL_DAYS==='0'?0:-1
+export const priceOK=(v,days=0)=>[0,3].includes(days)&&v?.adaptive_pricing_enabled!==true&&v?.expiration_days==null&&v?.billing_type==='renewal'&&v.billing_period===30&&v.currency==='eur'&&v.renewal_price===3.99&&v.initial_price===0&&(v.trial_period_days===days||days===0&&v.trial_period_days===null)&&v.release_method==='buy_now'
 const priceError=()=>Response.json({error:'Impossible de vérifier l’offre. Aucun paiement lancé.'},{status:503})
-export function verifyOffer(v,id,account,product){
- if(v?.id!==id||v.account?.id!==account||v.product?.id!==product||v.unlimited_stock!==false||!Number.isInteger(v.stock)||v.stock<0||v.stock>LIMIT||v.allow_multiple_quantity!==false||v.tax_type!=='inclusive'||v.split_pay_required_payments!==null||!priceOK(v)||v.initial_price_due?.currency!=='eur'||v.initial_price_due?.amount!=='3.99')throw priceError()
+export function verifyOffer(v,id,account,product,days=0){
+ if(v?.id!==id||v.account?.id!==account||v.product?.id!==product||v.unlimited_stock!==false||!Number.isInteger(v.stock)||v.stock<0||v.stock>LIMIT||v.allow_multiple_quantity!==false||v.tax_type!=='inclusive'||v.split_pay_required_payments!==null||!priceOK(v,days)||v.initial_price_due?.currency!=='eur'||v.initial_price_due?.amount!==(days===3?'0.00':'3.99'))throw priceError()
  return v.stock
 }
 export function verifyCheckout(c,env){
- if(c?.mode!=='payment'||c.account_id!==env.WHOP_ACCOUNT||c.variant?.id!==env.WHOP_VARIANT||!priceOK(c.variant)||c.redirect_url!==env.APP_ORIGIN+'/#retour')throw priceError()
+ if(c?.mode!=='payment'||c.account_id!==env.WHOP_ACCOUNT||c.variant?.id!==env.WHOP_VARIANT||!priceOK(c.variant,trialDays(env))||c.redirect_url!==env.APP_ORIGIN+'/#retour')throw priceError()
 }
 export function capacity(db){
  const {first,run,get,set}=db
@@ -26,11 +27,12 @@ export function capacity(db){
   const me=uid&&first('SELECT * FROM places_queue WHERE uid=?',uid)
   const free=uid&&first('SELECT * FROM places_free WHERE uid=?',uid)
   const rank=me?first('SELECT COUNT(*) AS n FROM places_queue WHERE seq<=?',me.seq).n:0
-  const sold=count(),full=sold>=LIMIT||(get('whopFullUntil')||0)>now
+  const trials=first('SELECT COUNT(*) AS n FROM accounts WHERE active=1 AND paid IS NULL').n
+  const sold=count(),full=sold+trials>=LIMIT||(get('whopFullUntil')||0)>now
   const pending=first('SELECT COUNT(*) AS n FROM places_pending WHERE uid<>?',uid||'').n
   const held=!!(uid&&first('SELECT 1 FROM places_pending WHERE uid=?',uid))
   const day=dayAt(now)
-  return {limit:LIMIT,full,temporary:!full&&!held&&sold+pending>=LIMIT,rank,day,done:free?.last_day===day,completed:free?.total||0}
+  return {limit:LIMIT,full,temporary:!full&&!held&&sold+trials+pending>=LIMIT,rank,day,done:free?.last_day===day,completed:free?.total||0}
  }
  function release(uid,expires){if(expires!==undefined)run('DELETE FROM places_pending WHERE uid=? AND expires=?',uid,expires);else run('DELETE FROM places_pending WHERE uid=?',uid)}
  function leave(uid){run('DELETE FROM places_queue WHERE uid=?',uid)}

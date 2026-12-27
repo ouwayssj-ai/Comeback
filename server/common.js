@@ -33,10 +33,11 @@ export const endpointOk=x=>{try{const u=new URL(x)
  return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&/^(fcm\.googleapis\.com|(?:[a-z0-9-]+\.)*push\.services\.mozilla\.com|(?:[a-z0-9-]+\.)*push\.apple\.com|(?:[a-z0-9-]+\.)*notify\.windows\.com)$/.test(u.hostname)
 }catch{return false}}
 export const subscription=z.object({endpoint:z.string().max(3000).refine(endpointOk),keys:z.object({auth:z.string().regex(/^[A-Za-z0-9_-]{22}={0,2}$/),p256dh:z.string().regex(/^B[A-Za-z0-9_-]{86}=?$/)})})
-export const mailOK=e=>!!(e.BREVO_API_KEY&&email.safeParse(e.MAIL_FROM).success)
-export const canSell=(e,info)=>!!(e.MODE==='production'&&e.SALES==='on'&&e.PAYMENT_RECONCILIATION==='on'&&e.WHOP_WEBHOOK_SECRET&&e.WHOP_CHECKOUT_API_KEY&&e.WHOP_PRODUCTS_API_KEY&&legalReady(info)&&mailOK(e)&&e.APP_ORIGIN?.startsWith('https://'))
+export const mailOK=e=>!!((e.RESEND_API_KEY||e.BREVO_API_KEY)&&email.safeParse(e.MAIL_FROM).success)
+export const apiSync=e=>e.WHOP_SYNC==='api'&&e.WHOP_TRIAL_DAYS==='3'&&e.PAYMENT_RECONCILIATION==='on'&&!!e.WHOP_PRODUCTS_API_KEY
+export const canSell=(e,info)=>!!(e.MODE==='production'&&e.SALES==='on'&&e.PAYMENT_RECONCILIATION==='on'&&(apiSync(e)||(!e.WHOP_SYNC&&e.WHOP_WEBHOOK_SECRET))&&e.WHOP_CHECKOUT_API_KEY&&e.WHOP_PRODUCTS_API_KEY&&legalReady(info)&&mailOK(e)&&e.APP_ORIGIN?.startsWith('https://'))
 export async function whop(e,route,body,idempotencyKey){
- const key=body?e.WHOP_CHECKOUT_API_KEY:route.startsWith('payments/')?(e.WHOP_PAYMENT_READ_API_KEY||e.WHOP_PRODUCTS_API_KEY):e.WHOP_PRODUCTS_API_KEY
+ const key=body?e.WHOP_CHECKOUT_API_KEY:/^payments[?\/]/.test(route)?(e.WHOP_PAYMENT_READ_API_KEY||e.WHOP_PRODUCTS_API_KEY):e.WHOP_PRODUCTS_API_KEY
  const r=await fetch('https://api.whop.com/api/v1/'+route,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Api-Version-Date':'2026-12-16-2',...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},redirect:'manual',body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(9000)})
  if(!r.ok) fail(503,'Whop ne répond pas pour le moment. Réessaie plus tard.')
  return r.json()

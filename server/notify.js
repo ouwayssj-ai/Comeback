@@ -1,5 +1,5 @@
 import {day,notification} from '../src/plan.js'
-import {mailOK} from './common.js'
+export {sendMail} from './mail.js'
 export async function keys(){
  const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
  return {privateJWK:await crypto.subtle.exportKey('jwk',pair.privateKey),pub:Buffer.from(await crypto.subtle.exportKey('raw',pair.publicKey)).toString('base64url')}
@@ -74,9 +74,5 @@ export function readyReminders(s,now){
   const body=notification(s,d,i)
   return body?[{tag:d+'-'+i,body}]:[]
  })
-}
-export async function sendMail(env,to,subject,textContent){
- if(!mailOK(env))return false
- try{return (await fetch('https://api.brevo.com/v3/smtp/email',{method:'POST',headers:{'api-key':env.BREVO_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({sender:{name:'COMEBACK',email:env.MAIL_FROM},to:[{email:to}],subject,textContent}),signal:AbortSignal.timeout(9000)})).ok}catch{return false}
 }
 export const welcome='Bienvenue dans COMEBACK !\n\nChoisis ton parcours Sport, Business ou Total. Fixe un objectif qui compte pour toi et réserve ton premier créneau. Ouvre « Aujourd’hui » pour lancer ta première mission. Si ton planning change, passe en version courte.\n\nUn pas suffit pour reprendre. À toi de jouer.'

@@ -85,33 +85,43 @@ export function Footer(){
 export function Auth({type,resetKey=''}:any){
  const {open,replace,refresh,close,app,notify}=ui()
  const [kind,set]=useState(type),[loading,busy]=useState(false),[error,err]=useState(''),[email,mail]=useState(''),[key,keyset]=useState(resetKey),[sent,msg]=useState(false)
- const signup=kind==='signup',reset=kind==='reset',verify=kind==='verify'
+ const signup=kind==='signup',reset=kind==='reset',verify=kind==='verify',forgot=kind==='forgot'
  const signupEmailOnly=signup&&!app.private
  const change=k=>{set(k);err('');msg(false);keyset('')}
- const handle=async(e,ask=false)=>{
-  e.preventDefault();err('');busy(true)
+ const handle=async(e)=>{
+  e.preventDefault()
+  if(loading)return
+  err('');busy(true)
   try{
    const data=Object.fromEntries(new FormData(e.currentTarget))
-   const r=await api(ask?'forgot':kind,{...data,email,code:key})
-   if(ask||r.verify){msg(true);return}
+   const r=await api(kind,{...data,email,code:key})
+   if(forgot||r.verify){msg(true);return}
    if(r.backup)replace('backup',r.backup);else{await refresh();close();window.scrollTo(0,0)}
   }catch(e){err(e.message)}finally{busy(false)}
  }
- return <div className="stack"><Logo/><h2>{signup?'Crée ton compte':verify?'Confirme ton compte':reset?'Retrouve ton accès':'Bon retour'}</h2>
- {signup&&<p>{app.private?'Ton accès privé inclut tous les parcours. Aucun paiement ne sera demandé.':app.capacity.full?'Les 25 places payantes sont prises. Essai gratuit de 72 h sans carte, puis une mission gratuite par jour tant que c’est complet. Liste d’attente facultative.':'3 jours gratuits sans carte ni débit. L’essai ne réserve aucune des 25 places payantes. Abonnement facultatif à 3,99 € TTC tous les 30 jours lorsque les ventes seront ouvertes.'}</p>}
- {verify&&<p>Choisis ton mot de passe. Ton essai de 72 h commence à la confirmation de ton adresse.</p>}
- {reset&&<p>Utilise le code de secours reçu à l’inscription{app.mail?' ou demande un lien par e-mail':''}. Le nouveau code remplacera le précédent.</p>}
- <form key={kind} className="stack" onSubmit={e=>handle(e)}>
+ if(sent)return <div className="stack"><Logo/><h2>Vérifie tes e-mails</h2>
+ <p role="status">{forgot?'Si un compte existe pour cette adresse, tu recevras un lien pour changer ton mot de passe.':'Si cette adresse est disponible, tu recevras un lien de confirmation.'}</p>
+ <p>Le lien est valable 15 minutes. Regarde aussi dans les indésirables.</p>
+ <Button onClick={()=>change('login')}>Retour à la connexion</Button>
+ <button className="link" onClick={()=>change(kind)}>Vérifier mon adresse</button>
+ {forgot&&<button className="link" onClick={()=>change('reset')}>Utiliser mon code de secours</button>}</div>
+ return <div className="stack"><Logo/><h2>{signup?'Crée ton compte':verify?'Confirme ton compte':forgot?'Mot de passe oublié ?':reset?'Retrouve ton accès':'Bon retour'}</h2>
+ {signup&&<p>{app.private?'Ton accès privé inclut tous les parcours. Aucun paiement ne sera demandé.':app.whopTrial?'Vérifie ton adresse. Si tu as déjà souscrit sur Whop, utilise la même adresse pour retrouver ton accès. Créer le compte seul ne déclenche aucun paiement.':app.capacity.full?'Les 25 places payantes sont prises. Essai gratuit de 72 h sans carte, puis une mission gratuite par jour tant que c’est complet. Liste d’attente facultative.':'3 jours gratuits sans carte ni débit. L’essai ne réserve aucune des 25 places payantes. Abonnement facultatif à 3,99 € TTC tous les 30 jours lorsque les ventes seront ouvertes.'}</p>}
+ {verify&&<p>{app.whopTrial?'Choisis un mot de passe. Si tu as déjà un abonnement Whop, nous le recherchons avec ton adresse confirmée.':'Choisis ton mot de passe. Ton essai de 72 h commence à la confirmation de ton adresse.'}</p>}
+ {forgot&&<p>Indique l’adresse de ton compte. Tu recevras un lien personnel valable 15 minutes.</p>}
+ {reset&&<p>{resetKey&&key===resetKey?'Saisis ton adresse et choisis ton nouveau mot de passe. Ta progression sera conservée.':'Saisis le code de secours remis à la création du compte.'}</p>}
+ <form key={kind} className="stack" onSubmit={handle}>
  {!verify&&<Field label="Adresse e-mail" type="email" name="email" autoComplete="email" required value={email} onChange={e=>mail(e.target.value)}/>}
- {reset&&<><Field label={app.mail?'Code de secours ou de réinitialisation':'Code de secours'} value={key} onChange={e=>keyset(e.target.value)} required autoComplete="one-time-code"/>
- {app.mail&&<button className="link" type="button" onClick={e=>handle({preventDefault:()=>{},currentTarget:e.currentTarget.form},true)} disabled={!email||loading}>Recevoir un lien par e-mail</button>}{sent&&<p role="status">Si cette adresse est inscrite, un lien valable 15 minutes lui a été envoyé.</p>}</>}
- {!signupEmailOnly&&<Field label={reset?'Nouveau mot de passe':'Mot de passe'} name="password" type="password" required minLength={10} maxLength={128} placeholder="10 caractères minimum" autoComplete={signup||reset||verify?'new-password':'current-password'}/>}
- {signupEmailOnly&&sent&&<p role="status">Si cette adresse peut être inscrite, un lien de confirmation valable 15 minutes lui est envoyé. Vérifie aussi les courriers indésirables.</p>}
+ {reset&&(!resetKey||key!==resetKey)&&<Field label="Code de secours" value={key} onChange={e=>keyset(e.target.value)} required autoComplete="one-time-code"/>}
+ {!signupEmailOnly&&!forgot&&<Field label={reset?'Nouveau mot de passe':'Mot de passe'} name="password" type="password" required minLength={10} maxLength={128} placeholder="10 caractères minimum" autoComplete={signup||reset||verify?'new-password':'current-password'}/>}
  {(signup||verify)&&<label className="check"><input type="checkbox" name="agree" required/><span>J’accepte les <button type="button" className="link" onClick={()=>open('legal','CGU')}>CGU</button> et j’ai lu la <button type="button" className="link" onClick={()=>open('legal','Confidentialité')}>politique de confidentialité</button>.</span></label>}
  {error&&<div role="alert" className="warn">{error}</div>}
- <Button disabled={loading}>{loading?'Un instant…':signupEmailOnly?'Recevoir mon lien':signup?'Créer mon compte':verify?'Confirmer et commencer':reset?'Changer mon mot de passe':'Se connecter'}</Button>
- </form>{kind==='login'&&<button className="link" onClick={()=>change('reset')}>Mot de passe oublié ?</button>}
- <button className="subtle" onClick={()=>change(kind==='login'?'signup':'login')}>{kind==='login'?'Créer un compte':reset?'Retour à la connexion':'J’ai déjà un compte'}</button>
+ <Button disabled={loading}>{loading?'Un instant…':signupEmailOnly||forgot?'Recevoir mon lien':signup?'Créer mon compte':verify?'Confirmer et commencer':reset?'Changer mon mot de passe':'Se connecter'}</Button>
+ </form>{kind==='login'&&<button className="link" onClick={()=>change(app.mail?'forgot':'reset')}>Mot de passe oublié ?</button>}
+ {forgot&&<button className="link" onClick={()=>change('reset')}>Utiliser mon code de secours</button>}
+ {reset&&app.mail&&<button className="link" onClick={()=>change('forgot')}>Recevoir un nouveau lien</button>}
+ {verify&&error&&<button className="link" onClick={()=>change('signup')}>Recommencer l’inscription</button>}
+ <button className="subtle" disabled={loading} onClick={()=>change(kind==='login'?'signup':'login')}>{kind==='login'?'Créer un compte':reset||forgot?'Retour à la connexion':'J’ai déjà un compte'}</button>
  </div>
 }
 export function Backup({value}:any){

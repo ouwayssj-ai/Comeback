@@ -31,5 +31,6 @@ jobs:
           WHOP_CHECKOUT_API_KEY: ${{ secrets.WHOP_CHECKOUT_API_KEY }}
           WHOP_PRODUCTS_API_KEY: ${{ secrets.WHOP_PRODUCTS_API_KEY }}
           WHOP_WEBHOOK_SECRET: ${{ secrets.WHOP_WEBHOOK_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}

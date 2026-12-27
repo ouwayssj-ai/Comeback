@@ -37,6 +37,7 @@ function App(){
    push([]);showClimb(null)
   }
   if(v.profile)v.profile.localStart=Date.now()
+  if(v.whopTrial&&v.profile?.access&&location.hash==='#retour')history.replaceState(null,'','/')
   set(v);down(false)
  }
  const startLocal=track=>{

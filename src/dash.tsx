@@ -29,7 +29,7 @@ function Today(){
  <div className="row top todayTop"><div><Label>{nice(d)}</Label><h2>{completeDay?'Bravo,':'Bonjour,'} <em>{p.name}.</em></h2></div>
  {st.streak>0&&<button onClick={()=>nav('Progrès')} aria-label="Voir mes progrès"><Badge><Flame size={16}/>{st.streak} j</Badge></button>}</div>
  {app.local&&app.temporary&&<div className="warn">Session temporaire. Exporte ta progression dans Profil avant de fermer cette page.</div>}
- {app.profile.trialUntil>0&&app.capacity.full&&<button className="hint" onClick={()=>open('waiting')}>Abonnements complets · Voir la liste d’attente <ChevronRight size={16}/></button>}
+ {!app.whopTrial&&app.profile.trialUntil>0&&app.capacity.full&&<button className="hint" onClick={()=>open('waiting')}>Abonnements complets · Voir la liste d’attente <ChevronRight size={16}/></button>}
  <section className="dayPlan" aria-label="Programme du jour">
   <Expedition s={s} d={d}/>
   <div className="nextAction" key={next?.id||'end'}>

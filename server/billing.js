@@ -1,6 +1,6 @@
 // A membership event grants access, but doesn't prove that a first payment
 // was collected. Verify the exact receipt against a checkout created by us.
-const amount=m=>{
+export const amount=m=>{
  if(m?.currency!=='eur'||typeof m.amount!=='string'||!/^\d{1,8}(?:\.\d{1,2})?$/.test(m.amount))return null
  const [whole,fraction='']=m.amount.split('.')
  return Number(whole)*100+Number(fraction.padEnd(2,'0'))

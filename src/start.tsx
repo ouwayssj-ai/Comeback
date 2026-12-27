@@ -17,6 +17,12 @@ const faq=[
  ['Faut-il passer par un magasin d’applications ?','Non. Ouvre COMEBACK dans ton navigateur, puis utilise Installer. Sur iPhone, ajoute le site à ton écran d’accueil depuis le menu Partager de Safari.'],
  ['Comment arrêter mon abonnement ?','Depuis Profil, tu peux gérer ton abonnement sur Whop ou déposer ta demande de résiliation. La résiliation arrête le prochain renouvellement. Tu conserves en principe l’accès jusqu’à la fin de la période réglée.']
 ]
+const subscriptionFaq=[
+ ['Et si les 25 places sont prises ?', 'Tu peux rejoindre la liste d’attente sans payer et garder une mission gratuite par jour tant que les places sont prises.'],
+ ['Que se passe-t-il après les trois jours ?', 'Si tu confirmes un abonnement sur Whop, tu paies 0 € les trois premiers jours. Sauf résiliation avant la fin de l’essai, Whop prélève ensuite 3,99 € TTC tous les 30 jours. Créer un compte seul ne déclenche aucun prélèvement.'],
+ ['J’ai déjà souscrit sur Whop. Comment retrouver mon accès ?', 'Crée ton compte COMEBACK avec l’adresse utilisée sur Whop. Confirme-la par e-mail. Si nécessaire, utilise « Retrouver mon abonnement Whop » avant tout nouvel achat.'],
+ ...faq.slice(2)
+]
 const discoveryFaq=[
  ['Combien ça coûte ?', 'Tu profites de trois jours gratuits à partir du moment où tu enregistres ton parcours. Ensuite, tu gardes une mission gratuite par jour. Aucun paiement, aucune carte.'],
  ['Où retrouver ma progression ?', 'Rouvre COMEBACK sur le même appareil, dans le même navigateur. Tes données restent ici. Si tu as ouvert le lien depuis une messagerie, passe dans Chrome ou Safari avant de démarrer.'],
@@ -49,10 +55,10 @@ export function Landing(){
  {app.local?<><Button onClick={()=>start()}>Choisir mon parcours</Button>
  <small>3 jours gratuits · Sans compte ni carte</small>
  {app.temporary&&<small role="alert">Stockage indisponible. Ta progression sera temporaire.</small>}</>:<>
- <div className="trialHead"><div><strong>3 jours gratuits</strong><small>Sans carte bancaire</small></div><div><strong>3,99 € <i>/ 30 j</i></strong><small>Si tu t’abonnes</small></div></div>
+ <div className="trialHead"><div><strong>3 jours gratuits</strong><small>{app.whopTrial?'À l’activation sur Whop':'Sans carte bancaire'}</small></div><div><strong>3,99 € <i>/ 30 j</i></strong><small>{app.whopTrial?'TTC après l’essai':'Si tu t’abonnes'}</small></div></div>
  <AvailabilityNotice/>
- <Button onClick={()=>start()}>{!app.private&&!app.sales?'Découvrir une mission':app.capacity.full?'Garder mes 3 jours gratuits':'Essayer gratuitement'}</Button>
- <small>{app.sales?'Fin de l’essai sans débit. Prix TTC avant confirmation.':'Tarif cible : ouverture des ventes après vérification du total.'}</small></>}
+ <Button onClick={()=>start()}>{!app.private&&!app.sales?'Découvrir une mission':app.whopTrial?app.capacity.full?'Voir mes options':'Choisir mon parcours':app.capacity.full?'Garder mes 3 jours gratuits':'Essayer gratuitement'}</Button>
+ <small>{app.whopTrial?'Renouvellement automatique sauf résiliation avant la fin de l’essai.':app.sales?'Fin de l’essai sans débit. Prix TTC avant confirmation.':'Tarif cible : ouverture des ventes après vérification du total.'}</small></>}
 
  </div>
  </div>
@@ -69,8 +75,8 @@ export function Landing(){
  <div><Label>Abonnement à venir</Label><h3>3,99 € <span>TTC / 30 jours</span></h3>
  <p>Les ventes sont fermées. Tu peux commencer gratuitement, sans carte ni engagement.</p>
  <Button onClick={()=>start()}>Choisir mon parcours</Button>
- <small>Découverte sans compte. Aucune réservation ni souscription automatique.</small></div></>:<><div><Label>Sport + Business + Total</Label><h2>Essaye pendant<br/><em>3 jours.</em></h2><p>Sans carte. L’essai se termine sans prélèvement.</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><AvailabilityNotice/><Button onClick={()=>start()}>{!app.private&&!app.sales?'Découvrir une mission':'Commencer gratuitement'}</Button><small>{app.sales?'Abonnement facultatif, prix TTC. Si tu le choisis, il se renouvelle tous les 30 jours. Résiliable à tout moment.':'Tarif cible, ventes fermées jusqu’à validation.'}</small></div></>}</div></section>
- <section className="wrap faq section" id="faq"><div><Label>FAQ</Label><h2>Des questions <em>?</em></h2></div><div>{(app.local?discoveryFaq:faq).map(([q,a])=><details key={q}><summary>{q}<Plus/></summary><p>{a}</p></details>)}</div></section>
+ <small>Découverte sans compte. Aucune réservation ni souscription automatique.</small></div></>:<><div><Label>Sport + Business + Total</Label><h2>Essaye pendant<br/><em>3 jours.</em></h2><p>{app.whopTrial?'Un moyen de paiement est demandé sur Whop. Résilie avant la fin de l’essai pour éviter tout prélèvement.':'Sans carte. L’essai se termine sans prélèvement.'}</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><AvailabilityNotice/><Button onClick={()=>start()}>{!app.private&&!app.sales?'Découvrir une mission':app.whopTrial?'Choisir mon parcours':'Commencer gratuitement'}</Button><small>{app.sales?'Abonnement facultatif, prix TTC. Si tu le choisis, il se renouvelle tous les 30 jours. Résiliable à tout moment.':'Tarif cible, ventes fermées jusqu’à validation.'}</small></div></>}</div></section>
+ <section className="wrap faq section" id="faq"><div><Label>FAQ</Label><h2>Des questions <em>?</em></h2></div><div>{(app.local?discoveryFaq:app.whopTrial?subscriptionFaq:faq).map(([q,a])=><details key={q}><summary>{q}<Plus/></summary><p>{a}</p></details>)}</div></section>
  <div className="wrap"><Footer/></div></div>
 }
 export function Preview(){
@@ -92,7 +98,7 @@ export function Preview(){
  <Field label="À faire quoi ?" maxLength={120} placeholder="publier trois vidéos par semaine" value={result} onChange={e=>deliver(e.target.value)}/>
  <div className="paper">J’aide <b>{audience.trim()||'…'}</b> à <b>{result.trim()||'…'}</b>.</div></>}
  {ready&&<div className="link"><Check size={18}/>{kind?'Ta première offre prend forme.':'Première mission terminée.'}</div>}
- {app.local?<Button onClick={()=>startLocal(kind?'business':'sport')}>Créer mon parcours {kind?'Business':'Sport'}</Button>:visitor?<Button onClick={()=>showPreview(false)}>Retour à mon compte privé</Button>:app.private||app.sales?<Button onClick={()=>{setMode(kind?'business':'sport');open('signup')}}>Essayer 3 jours sans carte</Button>:<small>Les inscriptions ouvrent après validation du parcours.</small>}<small>Exercice de démonstration non enregistré.</small></div>
+ {app.local?<Button onClick={()=>startLocal(kind?'business':'sport')}>Créer mon parcours {kind?'Business':'Sport'}</Button>:visitor?<Button onClick={()=>showPreview(false)}>Retour à mon compte privé</Button>:app.private||app.sales?<Button onClick={()=>{setMode(kind?'business':'sport');open('signup')}}>{app.whopTrial?'Créer mon compte':'Essayer 3 jours sans carte'}</Button>:<small>Les inscriptions ouvrent après validation du parcours.</small>}<small>Exercice de démonstration non enregistré.</small></div>
 }
 function Picker({label,value,options,change}:any){
  return <label className="picker">{label}<select aria-label={label} value={value||options[0]} onChange={e=>change(e.target.value)}>{options.map(x=><option key={x}>{x}</option>)}</select></label>

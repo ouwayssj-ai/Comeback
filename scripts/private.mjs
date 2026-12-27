@@ -23,7 +23,8 @@ const origin='https://'+cfg.name+'.'+subdomain+'.workers.dev'
 const secrets={PRIVATE_DIGEST:env.PRIVATE_DIGEST||fs.readFileSync('private.sha256','utf8').trim()}
 if(!/^[a-f0-9]{64}$/.test(secrets.PRIVATE_DIGEST))throw Error('Clé de test requise')
 if(env.TESTER_DIGEST){if(!/^[a-f0-9]{64}$/.test(env.TESTER_DIGEST)||env.TESTER_DIGEST===secrets.PRIVATE_DIGEST)throw Error('Code testeur distinct requis');secrets.TESTER_DIGEST=env.TESTER_DIGEST}
-for (const name of ['WHOP_CHECKOUT_API_KEY','WHOP_PRODUCTS_API_KEY','WHOP_WEBHOOK_SECRET','BREVO_API_KEY','MAIL_FROM']) if(env[name])secrets[name]=env[name]
+for (const name of ['WHOP_CHECKOUT_API_KEY','WHOP_PRODUCTS_API_KEY','WHOP_WEBHOOK_SECRET','RESEND_API_KEY','BREVO_API_KEY','MAIL_FROM']) if(env[name])secrets[name]=env[name]
+if(secrets.RESEND_API_KEY&&!secrets.MAIL_FROM)secrets.MAIL_FROM='notifications@envoi.comebackappio.com'
 console.log('Préparation commerciale (lecture seule)',JSON.stringify(await checkWhop(cfg.vars,secrets)))
 const dir=fs.mkdtempSync(path.join(tmpdir(),'cb-')),file=path.join(dir,'secrets.json')
 try{
