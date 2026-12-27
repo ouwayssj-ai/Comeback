@@ -9,7 +9,7 @@ export function Settings(){
  const list=(items:any[])=>items.map(([t,Icon,op])=><button key={t} className="line textleft" onClick={()=>typeof op==='function'?op():open(op)}><Icon size={20}/><span className="grow">{t}</span><ChevronRight size={17}/></button>)
  return <><div className="top"><Label>Mon profil</Label><h2>{s.p.name}</h2><p>{a.email}</p></div><div className="grid2"><div className="stack">
  <div className="box stack"><h4>Comeback {modes[s.p.mode]}</h4><p>{s.p.days.length} jours par semaine · {s.p.minutes} min par jour</p>{list([['Modifier mon parcours',Settings2,'wizard'],['Mes notifications',Bell,'reminders'],['Installer l’application',Download,'install'],['Contacter le support',LifeBuoy,()=>open('legal','Support')]])}</div>
- <div className="box stack"><h4>Abonnement</h4><p>{app.private?'Accès privé · Aucun paiement':a.trialUntil?'Essai gratuit jusqu’au '+new Date(a.trialUntil).toLocaleString('fr-FR')+'. Aucun prélèvement. Ensuite, sur demande uniquement, 3,99 € tous les 30 jours hors taxes éventuelles.':'3,99 € tous les 30 jours, hors taxes éventuelles · Renouvellement automatique'}</p>
+ <div className="box stack"><h4>Abonnement</h4><p>{app.private?'Accès privé · Aucun paiement':a.trialUntil?'Essai gratuit jusqu’au '+new Date(a.trialUntil).toLocaleString('fr-FR')+'. Aucun prélèvement. Ensuite, sur demande uniquement, 3,99 € TTC tous les 30 jours.':'3,99 € TTC tous les 30 jours · Renouvellement automatique'}</p>
  {app.admin&&<><Button style="secondary" onClick={()=>showPreview()}>Voir la page visiteur</Button>
  <button className="link" onClick={()=>open('capacityPreview')}>Simuler la 26ᵉ inscription</button></>}
  {!app.private&&a.trialUntil>0&&app.capacity.full&&<button className="link" onClick={()=>open('waiting')}>Voir la liste d’attente</button>}
@@ -96,14 +96,15 @@ export function Admin(){
  const load=()=>api('admin').then(v=>{set(v);edit(v.info)})
  useEffect(()=>{load()},[])
  if(!a)return <p>Chargement…</p>
- const save=async e=>{e.preventDefault();wait(true);try{await api('admin',{info});await refresh();await load();notify('Informations enregistrées dans le test privé.')}finally{wait(false)}}
+ const save=async e=>{e.preventDefault();wait(true);try{await api('admin',{info});await refresh();await load();notify('Informations enregistrées.')}finally{wait(false)}}
  return <div className="stack"><Label>Accès propriétaire</Label><h2>Administration</h2>
- <p>Le test privé contient {a.users} compte(s) et {a.devices.length} appareil(s) inscrit(s). Les ventes et les e-mails sortants sont désactivés.</p>
+ <p>{app.private?'Le test privé':'L’environnement public'} contient {a.users} compte(s) et {a.devices.length} appareil(s) inscrit(s). {app.private?'Les ventes et les e-mails sortants sont désactivés.':app.sales?'Les ventes sont activées.':'Les ventes sont fermées.'}</p>
+ {a.billingWarning&&<p className="warn" role="alert">Une incohérence d’abonnement demande une vérification sur Whop. Ne relance aucun paiement.</p>}
  <button className="link" disabled={reading} onClick={verify}>{reading?'Lecture de Whop…':'Vérifier le stock Whop'}</button>
  {stock&&<p role="status">{stock}</p>}
  <div className="hint">Ces informations apparaîtront sur les pages légales. Ne renseigne aucun mot de passe ni aucune clé. Vérifie les textes avant leur utilisation commerciale.</div>
  <details open><summary>Entreprise et support <Plus/></summary><form onSubmit={save} className="stack">{Object.entries(fields).map(([k,l])=><label key={k}>{l}{['guarantee','transfers','data','mediator','host'].includes(k)?<textarea rows={3} value={info[k]||''} maxLength={2000} onChange={e=>edit({...info,[k]:e.target.value})}/>:<input type={k==='support'?'email':'text'} value={info[k]||''} maxLength={300} onChange={e=>edit({...info,[k]:e.target.value})}/>}</label>)}<Button disabled={busy}>Enregistrer les informations</Button></form></details>
- <details><summary>État des services <Plus/></summary>{[['Informations légales',a.legal],['Clé Whop paiement',a.checkout],['Clé Whop produits',a.products],['Signature des événements Whop',a.hook],['Expéditeur e-mail',a.mail],['Envoi de bienvenue sur Whop',false]].map(([k,b])=><div className="row status" key={k}><span>{k}</span><b>{b?'Renseigné':'À configurer'}</b></div>)}
+ <details><summary>État des services <Plus/></summary>{[['Informations légales',a.legal],['Clé Whop paiement',a.checkout],['Clé Whop produits',a.products],['Signature des événements Whop',a.hook],['Rapprochement des paiements validé',a.paymentReconciliation],['Expéditeur e-mail',a.mail],['Envoi de bienvenue sur Whop',false]].map(([k,b])=><div className="row status" key={k}><span>{k}</span><b>{b?'Renseigné':'À configurer'}</b></div>)}
  <p>La présence d’une clé ne confirme pas une transaction. La récupération par code fonctionne indépendamment du service e-mail.</p>{a.devices.map((o,i)=><small key={i}>{o.result}</small>)}</details>
  <details><summary>Message de bienvenue Whop <Plus/></summary><p className="pre">{a.welcome}</p><Button onClick={async()=>{await navigator.clipboard.writeText(a.welcome);notify('Message copié')}}>Copier le message</Button></details>
  <details><summary>Demandes reçues ({a.tickets.length}) <Plus/></summary>{a.tickets.map(t=><div key={t.key} className="stack"><b>{t.kind} · {t.status}</b><small>{new Date(t.created).toLocaleString('fr-FR')} · {t.key}</small><p>{t.body}</p>{t.status!=='Traité'&&<button className="link" onClick={async()=>{await api('ticket-close',{key:t.key});load()}}>Marquer traité</button>}</div>)}</details></div>

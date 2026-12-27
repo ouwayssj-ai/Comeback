@@ -25,6 +25,8 @@ jobs:
       - name: Déployer le test et vérifier le verrou
         run: node scripts/private.mjs
         env:
+          PRIVATE_DIGEST: ${{ secrets.PRIVATE_DIGEST }}
+          TESTER_DIGEST: ${{ secrets.TESTER_DIGEST }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WHOP_CHECKOUT_API_KEY: ${{ secrets.WHOP_CHECKOUT_API_KEY }}
           WHOP_PRODUCTS_API_KEY: ${{ secrets.WHOP_PRODUCTS_API_KEY }}

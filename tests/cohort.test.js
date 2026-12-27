@@ -76,12 +76,12 @@ test('Une mission gratuite par date à Paris, même hors liste',()=>{
 })
 test('Échec fermé si les conditions de vente Whop ont changé, stock nul respecté',()=>{
  const {cap}=setup(4)
- const v={id:'plan_x',allow_multiple_quantity:false,unlimited_stock:false,stock:25,renewal_price:3.99,billing_type:'renewal',billing_period:30,currency:'eur',release_method:'buy_now'}
- assert.equal(verifyOffer(v,v.id),25)
- for(const alt of [{stock:26},{stock:-1},{unlimited_stock:true},{allow_multiple_quantity:true},{currency:'usd'},{id:'other'},{stock:null}]){
-  assert.throws(()=>verifyOffer({...v,...alt},v.id))
+ const v={id:'plan_x',allow_multiple_quantity:false,unlimited_stock:false,stock:25,tax_type:'inclusive',split_pay_required_payments:null,renewal_price:3.99,initial_price:0,trial_period_days:null,initial_price_due:{currency:'eur',amount:'3.99'},account:{id:'biz_test'},product:{id:'prod_test'},billing_type:'renewal',billing_period:30,currency:'eur',release_method:'buy_now'}
+ assert.equal(verifyOffer(v,v.id,'biz_test','prod_test'),25)
+ for(const alt of [{stock:26},{stock:-1},{unlimited_stock:true},{allow_multiple_quantity:true},{currency:'usd'},{id:'other'},{stock:null},{tax_type:'exclusive'},{split_pay_required_payments:3},{initial_price:100},{trial_period_days:3},{initial_price_due:{currency:'eur',amount:'8.99'}},{account:{id:'other'}},{product:{id:'other'}},{initial_price_due:null}]){
+  assert.throws(()=>verifyOffer({...v,...alt},v.id,'biz_test','prod_test'))
  }
- assert.equal(verifyOffer({...v,stock:0},v.id),0);cap.soldOut()
+ assert.equal(verifyOffer({...v,stock:0},v.id,'biz_test','prod_test'),0);cap.soldOut(time)
  assert.equal(cap.reserve('u24',time+5).state.full,true)
 })
 test('Repère dans le relief 3D à toutes les étapes et sur chaque orientation',()=>{

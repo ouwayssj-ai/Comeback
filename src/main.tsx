@@ -15,9 +15,10 @@ import './refine.css'
 import {Celebration} from './ascent'
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 const resetKey=location.hash.startsWith('#reset=')?location.hash.slice(7):''
-if(resetKey)history.replaceState(null,'','/')
+const verifyKey=location.hash.startsWith('#verify=')?location.hash.slice(8):''
+if(resetKey||verifyKey)history.replaceState(null,'','/')
 function App(){
- const [app,set]=useState<any>(),[mode,setMode]=useState('total'),[tab,page]=useState('Aujourd’hui'),[selected,date]=useState(''),[historyStack,push]=useState<any[]>(resetKey?[['reset',null]]:[]),[toast,msg]=useState(''),[offline,down]=useState(false),[,clock]=useState(0)
+ const [app,set]=useState<any>(),[mode,setMode]=useState('total'),[tab,page]=useState('Aujourd’hui'),[selected,date]=useState(''),[historyStack,push]=useState<any[]>(verifyKey?[['verify',null]]:resetKey?[['reset',null]]:[]),[toast,msg]=useState(''),[offline,down]=useState(false),[,clock]=useState(0)
  const [climb,showClimb]=useState<any>(null)
  const [visitor,preview]=useState(false)
  const showPreview=(enabled=true)=>{preview(enabled);push([]);window.scrollTo({top:0,behavior:'instant'})}
@@ -67,7 +68,7 @@ function App(){
  const [modal,data]=historyStack.at(-1)||[]
  if(offline)return <div className="fullpage"><div className="box stack"><Logo/><p>La connexion a été interrompue ou ton accès privé a expiré.</p><button className="btn" onClick={()=>location.reload()}>Réessayer</button></div></div>
  if(!app)return <div className="fullpage"><Logo/></div>
- const contents={capacityPreview:app.admin?<QueuePanel simulate/>:null,waiting:app.capacity.full?<QueuePanel/>:null,mountain:s?<ReliefCard s={s} d={d} dialog/>:null,offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:<Legal name={data}/>,reminders:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>}
+ const contents={capacityPreview:app.admin?<QueuePanel simulate/>:null,waiting:app.capacity.full?<QueuePanel/>:null,mountain:s?<ReliefCard s={s} d={d} dialog/>:null,offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,verify:<Auth type="verify" resetKey={verifyKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:<Legal name={data}/>,reminders:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>}
  return <Context.Provider value={{s,d,app,save,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify,showClimb,showPreview,visitor}}>
  {!a||visitor&&app.admin?<Landing/>:!a.access?<Pay/>:!s?<Wizard/>:<Dash/>}
  {modal&&<Dialog key={modal} title={data&&typeof data==='string'&&modal==='legal'?data:'COMEBACK'} wide={['admin','legal','wizard','mountain'].includes(modal)} sticky={modal==='backup'}>{contents[modal]}{toast&&<div role="status" className="toast insideToast">{toast}</div>}</Dialog>}

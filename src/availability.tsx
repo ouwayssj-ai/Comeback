@@ -66,7 +66,7 @@ export function PaymentOptions(){
  <Label>{app.profile.trialUntil?'Fin de ton essai':'Ton abonnement'}</Label><h2>Continue ton <em>ascension.</em></h2>
  {!!app.profile.trialUntil&&<p>Tes trois jours gratuits sont terminés. Rien n’a été prélevé. Retrouve ton parcours en choisissant un abonnement.</p>}
  {cap.rank>0&&<div className="hint">Les inscriptions ont rouvert. Tu décides si tu souhaites t’abonner.<button className="link" onClick={async()=>{await api('queue',{action:'leave'});await refresh()}}>Quitter la liste</button></div>}
- <h3>3,99 € <small>tous les 30 jours, hors taxes éventuelles</small></h3><p>Sport, Business et Total. Renouvellement automatique, résiliation possible à tout moment. Ton accès démarre dès confirmation du paiement par Whop.</p>
+ <h3>3,99 € <small>TTC tous les 30 jours</small></h3><p>Sport, Business et Total. Renouvellement automatique, résiliation possible à tout moment. Ton accès démarre dès confirmation du paiement par Whop.</p>
  {app.sales?<form className="stack" onSubmit={async e=>{
   e.preventDefault();if(pending)return
   err('');wait(true)

@@ -1,4 +1,6 @@
-import {capacity,verifyOffer} from './capacity.js'
+import {capacity,verifyOffer,verifyCheckout} from './capacity.js'
+import {paymentOK} from './billing.js'
+import {boundedText,accepted,validRevision,opaqueCode} from './security.js'
 import {DurableObject} from 'cloudflare:workers'
 import {unwrapWebhook} from '@whop/sdk/helpers'
 import {id,sha,same,password,fail,model,email,code,subscription,legalSchema,legalReady,canSell,mailOK,whop,whopUrl,memberOK,gatePage,inTrial,trialUntil} from './common.js'
@@ -6,17 +8,18 @@ import {keys,push,probePush,readyReminders,sendMail,welcome} from './notify.js'
 const HOUR=3600000,DAY=24*HOUR
 const J=(obj,h={})=>Response.json(obj,{headers:h})
 const cookie=(name,v,seconds=30*86400)=>'__Host-cb'+name+'='+v+'; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age='+seconds
-const read=(req,name)=>sha(req.headers.get('Cookie')?.split('; ').find(x=>x.startsWith('__Host-cb'+name+'='))?.split('=')[1]||'none')
+const read=(req,name)=>sha(req.headers.get('Cookie')?.split(/;\s*/).find(x=>x.startsWith('__Host-cb'+name+'='))?.split('=')[1]||'none')
 const parse=(schema,value)=>{const a=schema.safeParse(value);if(!a.success)fail(400,'Certaines informations sont invalides. Vérifie les champs et réessaie.');return a.data}
 const valid=pass=>{if(!code.safeParse(pass).success)fail(400,'Choisis un mot de passe de 10 à 128 caractères.');return pass}
 const harden=r=>{
  const res=new Response(r.body,r)
- for(const [k,v] of Object.entries({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'same-origin','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'self'; base-uri 'none'; script-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; connect-src 'self'",'Permissions-Policy':'geolocation=(), microphone=(), camera=()'}))res.headers.set(k,v)
+ for(const [k,v] of Object.entries({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Strict-Transport-Security':'max-age=31536000','Referrer-Policy':'same-origin','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'self'; base-uri 'none'; script-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; connect-src 'self'",'Permissions-Policy':'geolocation=(), microphone=(), camera=()'}))res.headers.set(k,v)
  return res
 }
 export default {async fetch(req,e){
  const url=new URL(req.url)
  try{
+  if(e.MODE==='production'&&url.origin!==e.APP_ORIGIN)return harden(new Response(null,{status:403}))
   if(!['GET','HEAD','POST'].includes(req.method))return harden(new Response(null,{status:405}))
   if(req.method==='POST'&&url.pathname!=='/api/whop'&&req.headers.get('Origin')!==url.origin)return harden(new Response(null,{status:403}))
   if(+req.headers.get('Content-Length')>800000)return harden(new Response(null,{status:413}))
@@ -45,7 +48,10 @@ export class Comeback extends DurableObject{
   CREATE TABLE IF NOT EXISTS limits (k TEXT PRIMARY KEY, n INTEGER, expire INTEGER);
   CREATE TABLE IF NOT EXISTS sent (k TEXT PRIMARY KEY, created INTEGER);
   CREATE TABLE IF NOT EXISTS tickets (key TEXT PRIMARY KEY, uid TEXT, kind TEXT, created INTEGER, body TEXT, status TEXT);
-  CREATE TABLE IF NOT EXISTS events (k TEXT PRIMARY KEY, created INTEGER);`)
+  CREATE TABLE IF NOT EXISTS events (k TEXT PRIMARY KEY, created INTEGER);
+  CREATE TABLE IF NOT EXISTS pending_signup (key TEXT PRIMARY KEY, email TEXT UNIQUE, until INTEGER, accepted TEXT);
+  CREATE TABLE IF NOT EXISTS checkout_intents(uid TEXT NOT NULL, hold INTEGER NOT NULL, token TEXT NOT NULL UNIQUE, checkout_id TEXT UNIQUE, url TEXT, consent TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(uid,hold));
+  CREATE TABLE IF NOT EXISTS payment_proofs(uid TEXT NOT NULL, mid TEXT PRIMARY KEY, wid TEXT NOT NULL, payment_id TEXT NOT NULL UNIQUE, paid_at INTEGER NOT NULL);`)
   this.get=k=>JSON.parse(this.first('SELECT v FROM settings WHERE k=?',k)?.v||'null')
   this.set=(k,v)=>this.run('INSERT OR REPLACE INTO settings VALUES(?,?)',k,JSON.stringify(v))
   this.capacity=capacity(this)
@@ -73,16 +79,21 @@ export class Comeback extends DurableObject{
   const ip=sha(req.headers.get('CF-Connecting-IP')||'local').slice(0,24)
   const gate=read(req,'g'),session=read(req,'s')
   const owner=!!this.first("SELECT 1 FROM sessions WHERE key=? AND uid=? AND until>?",gate,'owner:'+e.PRIVATE_DIGEST,t)
+  const tester=!this.live&&!!e.TESTER_DIGEST&&e.TESTER_DIGEST!==e.PRIVATE_DIGEST&&!!this.first("SELECT 1 FROM sessions WHERE key=? AND uid=? AND until>?",gate,'tester:'+e.TESTER_DIGEST,t)
   if(path==='/unlock'&&post){
-   this.rate('gate'+ip,24)
-   const f=await req.formData()
-   if(!e.PRIVATE_DIGEST||!same(sha(String(f.get('key')).trim()),e.PRIVATE_DIGEST))return gatePage(true)
-   const key=id()
-   this.run('DELETE FROM sessions WHERE until<=? OR key=?',t,gate)
-   this.run('INSERT INTO sessions VALUES(?,?,?)',sha(key),'owner:'+e.PRIVATE_DIGEST,t+30*DAY)
-   return new Response(null,{status:303,headers:{Location:'/','Set-Cookie':cookie('g',key)}})
+   this.rate('gate'+ip,12)
+   if(req.headers.get('Content-Type')?.split(';')[0]!=='application/x-www-form-urlencoded')fail(415,'Format invalide.')
+   const f=new URLSearchParams(await boundedText(req,2048))
+   const candidate=sha((f.get('key')||'').trim())
+   const role=e.PRIVATE_DIGEST&&same(candidate,e.PRIVATE_DIGEST)?'owner':!this.live&&e.TESTER_DIGEST&&same(candidate,e.TESTER_DIGEST)?'tester':null
+   if(!role)return gatePage(true)
+   const key=id(),age=role==='owner'?12*HOUR:7*DAY
+   const digest=role==='owner'?e.PRIVATE_DIGEST:e.TESTER_DIGEST
+   this.run('DELETE FROM sessions WHERE until<=? OR key=? OR key=?',t,gate,session)
+   this.run('INSERT INTO sessions VALUES(?,?,?)',sha(key),role+':'+digest,t+age)
+   return new Response(null,{status:303,headers:{Location:'/','Set-Cookie':cookie('g',key,age/1000)}})
   }
-  if(!owner&&!this.live)return path==='/'?gatePage():Response.json({error:'Accès privé requis.'},{status:401})
+  if(!owner&&!tester&&!this.live)return path==='/'?gatePage():Response.json({error:'Accès privé requis.'},{status:401})
   if(this.live&&url.origin!==e.APP_ORIGIN)fail(403,'Adresse non reconnue.')
   if(path==='/owner'&&!owner)return gatePage()
   if(path==='/lock'&&post){
@@ -94,8 +105,9 @@ export class Comeback extends DurableObject{
   if(op==='whop'&&post&&this.live&&e.WHOP_WEBHOOK_SECRET)return this.event(req)
   const info=this.get('legal')||{},sales=canSell(e,info)
   let a=this.first('SELECT accounts.* FROM accounts JOIN sessions USING(uid) WHERE sessions.key=? AND sessions.until>?',session,t)
-  const admin=owner&&!this.live
+  const admin=owner
   if(op==='me'&&!post){
+    if(a){this.rate('me:'+a.uid,120,60000);if(this.live&&!a.active){await this.reconcile(a);a=this.first('SELECT * FROM accounts WHERE uid=?',a.uid)}}
     const access=a&&(!this.live||inTrial(a,t)||await this.access(a))
     return J({info,admin,capacity:this.capacity.status(a?.uid,t),private:!this.live,sales,mail:this.live&&mailOK(e),pub:this.get('vapid').pub,profile:a?{trialUntil:this.live?trialUntil(a):0,serverNow:t,email:a.email,uid:a.uid,revision:a.revision,state:access?JSON.parse(a.state||'null'):null,access,paid:a.paid,manage:a.manage,device:!!this.first('SELECT uid FROM devices WHERE uid=?',a.uid),tickets:this.run('SELECT key,kind,created,status FROM tickets WHERE uid=? ORDER BY created DESC',a.uid)}:null})
   }
@@ -103,27 +115,42 @@ export class Comeback extends DurableObject{
    this.rate('admin-stock:'+ip,6,60000)
    if(!e.WHOP_PRODUCTS_API_KEY)fail(503,'La clé de lecture Whop est absente.')
    const offer=await whop(e,'variants/'+encodeURIComponent(e.WHOP_VARIANT))
-   const available=verifyOffer(offer,e.WHOP_VARIANT)
+   const available=verifyOffer(offer,e.WHOP_VARIANT,e.WHOP_ACCOUNT,e.WHOP_PRODUCT)
    return J({available,limit:this.capacity.status(null,t).limit,hidden:offer.visibility==='hidden'})
   }
   if(op==='push-diagnostic'&&admin&&!post){
    this.rate('push-diagnostic:'+ip,6,60000)
    return J({probe:await probePush(this.get('vapid'),url.origin),latest:this.get('push-diagnostic')})
   }
-  if(op==='admin'&&admin&&!post)return J({info,legal:legalReady(info),mail:mailOK(e),checkout:!!e.WHOP_CHECKOUT_API_KEY,products:!!e.WHOP_PRODUCTS_API_KEY,hook:!!e.WHOP_WEBHOOK_SECRET,devices:this.run('SELECT result FROM devices'),users:this.first('SELECT COUNT(*) AS n FROM accounts').n,tickets:this.run('SELECT * FROM tickets ORDER BY created DESC LIMIT 100'),welcome})
+  if(op==='admin'&&admin&&!post)return J({info,legal:legalReady(info),mail:mailOK(e),checkout:!!e.WHOP_CHECKOUT_API_KEY,products:!!e.WHOP_PRODUCTS_API_KEY,hook:!!e.WHOP_WEBHOOK_SECRET,paymentReconciliation:e.PAYMENT_RECONCILIATION==='on',billingWarning:this.get('billing-warning'),devices:this.run('SELECT result FROM devices'),users:this.first('SELECT COUNT(*) AS n FROM accounts').n,tickets:this.run('SELECT * FROM tickets ORDER BY created DESC LIMIT 100'),welcome})
   if(!post)fail(405,'Action invalide.')
-  if(!req.headers.get('Content-Type')?.startsWith('application/json'))fail(415,'Format invalide.')
-  const body=await req.text()
-  if(body.length>800000)fail(413,'Espace de suivi plein. Exporte tes données avant de continuer.')
+  if(req.headers.get('Content-Type')?.split(';')[0]!=='application/json')fail(415,'Format invalide.')
+  const body=await boundedText(req,800000)
   let b
   try{b=JSON.parse(body)}catch{fail(400,'Requête incorrecte.')}
-  if(!b||typeof b!=='object')fail(400,'Requête incorrecte.')
-  if(op==='admin'&&admin){this.set('legal',parse(legalSchema,b.info));return J({ok:true})}
+  if(!b||typeof b!=='object'||Array.isArray(b))fail(400,'Requête incorrecte.')
+  if(op==='admin'&&admin){this.rate('admin-write:'+ip,12);this.set('legal',parse(legalSchema,b.info));return J({ok:true})}
   if(op==='ticket-close'&&admin){this.run("UPDATE tickets SET status='Traité' WHERE key=?",b.key);return J({ok:true})}
   if(op==='logout'){
    this.run('DELETE FROM sessions WHERE key=?',session)
    if(a)this.run('DELETE FROM devices WHERE uid=?',a.uid)
    return J({ok:true},{'Set-Cookie':cookie('s','',0)})
+  }
+  if(op==='verify'){
+   if(!this.live||!sales)fail(403,'Inscriptions fermées.')
+   this.rate('verify:'+ip,12)
+   if(!accepted(b.agree))fail(400,'Accepte les conditions pour créer un compte.')
+   if(!opaqueCode(b.code))fail(400,'Lien incorrect ou expiré.')
+   const token=sha(b.code)
+   const pending=this.first('SELECT * FROM pending_signup WHERE key=? AND until>?',token,t)
+   if(!pending||this.first('SELECT 1 FROM accounts WHERE email=?',pending.email))fail(400,'Lien incorrect ou expiré. Recommence l’inscription.')
+   if(JSON.parse(pending.accepted).terms!==sha(JSON.stringify(info)))fail(409,'Les conditions ont changé. Recommence l’inscription.')
+   const uid=id(),salt=id(),backup=id(),hash=password(valid(b.password),salt)
+   this.ctx.storage.transactionSync(()=>{
+    this.run('INSERT INTO accounts(uid,email,salt,hash,backup,created,accepted) VALUES(?,?,?,?,?,?,?)',uid,pending.email,salt,hash,sha(backup),t,JSON.stringify({...JSON.parse(pending.accepted),on:t,verified:t}))
+    this.run('DELETE FROM pending_signup WHERE email=?',pending.email)
+   })
+   return this.issue(uid,{backup})
   }
   if(['signup','login','forgot','reset'].includes(op)){
    this.rate('auth'+ip,25)
@@ -132,8 +159,18 @@ export class Comeback extends DurableObject{
    const user=this.first('SELECT * FROM accounts WHERE email=?',address)
    if(op==='signup'){
     if(this.live&&!sales)fail(403,'Inscriptions fermées.')
+    if(!accepted(b.agree))fail(400,'Accepte les conditions pour créer un compte.')
+    if(this.live){
+     this.rate('signup-mail:'+sha(address),3,HOUR)
+     if(!user){
+      this.run('DELETE FROM pending_signup WHERE until<=?',t)
+      const token=id()
+      this.run('INSERT OR REPLACE INTO pending_signup VALUES(?,?,?,?)',sha(token),address,t+900000,JSON.stringify({on:t,version:2,trial:1,terms:sha(JSON.stringify(info))}))
+      this.ctx.waitUntil(sendMail(e,address,'Confirme ton compte COMEBACK','Ouvre ce lien dans les 15 minutes pour choisir ton mot de passe et débuter l’essai.\n'+e.APP_ORIGIN+'/#verify='+token+'\nSi tu n’as rien demandé, ignore ce message.'))
+     }
+     return J({verify:true})
+    }
     if(user)fail(409,'Adresse déjà inscrite. Essaie de te connecter.')
-    if(!b.agree)fail(400,'Accepte les conditions pour créer un compte.')
     const salt=id(),backup=id(),uid=id()
     this.run('INSERT INTO accounts(uid,email,salt,hash,backup,created,accepted) VALUES(?,?,?,?,?,?,?)',uid,address,salt,password(valid(b.password),salt),sha(backup),t,JSON.stringify({on:t,version:2,trial:1,terms:sha(JSON.stringify(info))}))
     return this.issue(uid,{backup})
@@ -153,7 +190,9 @@ export class Comeback extends DurableObject{
     }
     return J({ok:true})
    }
-   const key=sha(String(b.code||'').trim())
+   const recovery=typeof b.code==='string'?b.code.trim():''
+   if(!opaqueCode(recovery))fail(400,'Code incorrect, déjà utilisé ou expiré.')
+   const key=sha(recovery)
    if(!user||!(same(user.backup,key)||(user.deadline>t&&same(user.reset,key))))fail(400,'Code incorrect, déjà utilisé ou expiré.')
    const salt=id(),backup=id()
    this.run('UPDATE accounts SET salt=?,hash=?,backup=?,reset=NULL,deadline=NULL WHERE uid=?',salt,password(valid(b.password),salt),sha(backup),user.uid)
@@ -173,15 +212,15 @@ export class Comeback extends DurableObject{
    if(!same(a.hash,password(valid(b.password),a.salt)))fail(401,'Mot de passe incorrect.')
    if(op==='backup'){const backup=id();this.run('UPDATE accounts SET backup=? WHERE uid=?',sha(backup),a.uid);return J({backup})}
    if(this.live&&a.active)fail(409,'Résilie d’abord ton abonnement actif pour éviter tout nouveau prélèvement.')
-   if(this.live&&this.capacity.hasHold(a.uid,t))fail(409,'Un paiement est en attente. Attends la fin du délai de 10 minutes et vérifie ton compte Whop avant de supprimer ton compte.')
-   this.ctx.storage.transactionSync(()=>{this.capacity.erase(a);for(const table of ['devices','sessions','accounts','tickets'])this.run('DELETE FROM '+table+' WHERE uid=?',a.uid)})
+   if(this.live&&(this.capacity.hasHold(a.uid,t)||this.first('SELECT 1 FROM checkout_intents WHERE uid=? AND checkout_id IS NOT NULL AND created>COALESCE(?,0)',a.uid,a.paid)))fail(409,'Un lien de paiement a été créé. Contacte le support pour vérifier et fermer ce lien avant la suppression du compte.')
+   this.ctx.storage.transactionSync(()=>{this.capacity.erase(a);for(const table of ['devices','sessions','accounts','tickets','checkout_intents','payment_proofs'])this.run('DELETE FROM '+table+' WHERE uid=?',a.uid)})
    return J({ok:true},{'Set-Cookie':cookie('s','',0)})
   }
-  if(op==='export')return J({availability:this.capacity.exported(a.uid),email:a.email,created:a.created,state:JSON.parse(a.state||'null'),requests:this.run('SELECT * FROM tickets WHERE uid=?',a.uid)})
+  if(op==='export'){this.rate('export:'+a.uid,6,60000);return J({availability:this.capacity.exported(a.uid),email:a.email,created:a.created,state:JSON.parse(a.state||'null'),requests:this.run('SELECT * FROM tickets WHERE uid=?',a.uid),purchaseConsents:this.run('SELECT consent,created FROM checkout_intents WHERE uid=?',a.uid)})}
   if(op==='ticket'){
    this.rate('tickets'+a.uid,8,HOUR)
    const kind=['Rétractation','Résiliation','Remboursement','Support'].find(x=>x===b.kind)
-   if(!kind||!b.confirm)fail(400,'Demande incomplète.')
+   if(!kind||!accepted(b.confirm))fail(400,'Demande incomplète.')
    const key=id(),msg=String(b.body||'').slice(0,1200)
    this.run('INSERT INTO tickets VALUES(?,?,?,?,?,?)',key,a.uid,kind,t,msg,this.live?'Reçue':'Test privé')
    const receipt=kind+' — '+new Date(t).toISOString()+'\nRéférence '+key+'\nCompte '+a.email+'\nAbonnement '+(a.mid||'COMEBACK')+'\n'+msg
@@ -189,28 +228,43 @@ export class Comeback extends DurableObject{
    return J({receipt})
   }
   if(op==='checkout'){
-   if(!sales||!b.agree||a.active||inTrial(a,t))fail(403,'Paiement indisponible.')
+   if(!sales||!accepted(b.agree)||a.active||inTrial(a,t))fail(403,'Paiement indisponible.')
    this.rate('checkout'+a.uid,3)
    const hold=this.capacity.reserve(a.uid,t)
-   if(hold.url)return J({url:hold.url})
-   if(!hold.ok)return J({capacity:hold.state})
+   if(!hold.ok&&!hold.url)return J({capacity:hold.state})
    try{
     const offer=await whop(e,'variants/'+encodeURIComponent(e.WHOP_VARIANT))
-    if(!verifyOffer(offer,e.WHOP_VARIANT)){
+    if(!verifyOffer(offer,e.WHOP_VARIANT,e.WHOP_ACCOUNT,e.WHOP_PRODUCT)){
      this.capacity.soldOut()
-     this.capacity.release(a.uid)
+     this.capacity.release(a.uid,hold.expires)
      return J({capacity:this.capacity.status(a.uid,Date.now())})
     }
     const current=this.first('SELECT active FROM accounts WHERE uid=?',a.uid)
-    if(!current||current.active||!this.capacity.hasHold(a.uid,Date.now()))fail(409,'Actualise ton accès.')
-    const checkout=await whop(e,'checkout_configurations',{variant_id:e.WHOP_VARIANT,metadata:{customer_id:a.uid},redirect_url:e.APP_ORIGIN+'/#retour'})
+    if(!current||current.active||!this.capacity.hasHold(a.uid,Date.now(),hold.expires))fail(409,'Actualise ton accès.')
+    if(hold.url){if(!whopUrl(hold.url))fail(503,'Lien de paiement indisponible.');return J({url:hold.url})}
+    // Do not generate a second usable checkout after the local 10-minute hold.
+    // Existing provider links may outlive that hold. Reuse the same intent.
+    const prior=this.first('SELECT * FROM checkout_intents WHERE uid=? AND checkout_id IS NOT NULL AND created>COALESCE(?,0) ORDER BY created DESC LIMIT 1',a.uid,a.paid)
+    if(prior){
+     if(!whopUrl(prior.url)||!this.capacity.remember(a.uid,prior.url,hold.expires,Date.now()))fail(409,'Lien déjà créé. Contacte le support si le paiement reste indisponible.')
+     return J({url:prior.url})
+    }
+    this.run('INSERT OR IGNORE INTO checkout_intents(uid,hold,token,consent,created) VALUES(?,?,?,?,?)',a.uid,hold.expires,id(),JSON.stringify({on:t,terms:sha(JSON.stringify(info)),price:3.99,currency:'eur',period:30,immediateAccess:true}),t)
+    const intent=this.first('SELECT * FROM checkout_intents WHERE uid=? AND hold=?',a.uid,hold.expires)
+    const checkout=await whop(e,'checkout_configurations',{account_id:e.WHOP_ACCOUNT,mode:'payment',variant_id:e.WHOP_VARIANT,metadata:{customer_id:a.uid,checkout_token:intent.token},redirect_url:e.APP_ORIGIN+'/#retour'},sha('checkout:'+a.uid+':'+hold.expires))
+    verifyCheckout(checkout,e)
+    if(!/^ch_\w+$/.test(checkout.id))fail(503,'Lien de paiement indisponible.')
     if(!whopUrl(checkout.purchase_url))fail(503,'Lien de paiement indisponible.')
-    this.capacity.remember(a.uid,checkout.purchase_url)
+    this.run('UPDATE checkout_intents SET checkout_id=?,url=? WHERE uid=? AND hold=?',checkout.id,checkout.purchase_url,a.uid,hold.expires)
+    const active=this.first('SELECT active FROM accounts WHERE uid=?',a.uid)
+    if(!active||active.active||!this.capacity.remember(a.uid,checkout.purchase_url,hold.expires,Date.now()))fail(409,'La réservation a changé. Actualise ton accès.')
     return J({url:checkout.purchase_url})
-   }catch(error){this.capacity.release(a.uid);throw error}
+   }catch(error){this.capacity.release(a.uid,hold.expires);throw error}
   }
   if(this.live&&!inTrial(a,t)&&!(await this.access(a)))fail(403,'Abonnement requis.')
   if(op==='state'){
+   this.rate('state:'+a.uid,60,60000)
+   if(!validRevision(b.revision))fail(400,'Version de progression incorrecte.')
    const data=parse(model,b.state)
    const updated=this.first('UPDATE accounts SET state=?,revision=revision+1 WHERE uid=? AND revision=? RETURNING revision',JSON.stringify(data),a.uid,b.revision)
    if(!updated)fail(409,'Progression modifiée ailleurs. Actualise avant de continuer.')
@@ -221,6 +275,8 @@ export class Comeback extends DurableObject{
    const test=op==='push-test'
    this.rate((test?'push-test-v2:':'push-subscribe-v2:')+a.uid,test?10:4,60000)
    const sub=parse(subscription,b.sub)
+   const bound=this.first('SELECT uid FROM devices WHERE endpoint=?',sub.endpoint)
+   if(bound&&bound.uid!==a.uid)fail(409,'Cet appareil est lié à une autre session. Déconnecte l’autre compte.')
    let status=0,diagnostic=null
    try{status=await push(this.get('vapid'),sub,url.origin,test?'Test réussi. Ta prochaine victoire commence maintenant.':'Tu es prêt. Tes rappels COMEBACK sont activés.',test?'test-'+t:'activation-'+t)}catch(e){diagnostic={stage:e.stage||'UNKNOWN',reason:e.reason||'OTHER'}}
    if(!this.live)this.set('push-diagnostic',{at:new Date(t).toISOString(),status,...diagnostic})
@@ -230,6 +286,8 @@ export class Comeback extends DurableObject{
     return Response.json({error:message,code:expired?'PUSH_EXPIRED':'PUSH_FAILED',providerStatus:status},{status:expired?409:502})
    }
    if(test)return J({ok:true,acceptedAt:new Date().toISOString()})
+   const current=this.first('SELECT uid FROM devices WHERE endpoint=?',sub.endpoint)
+   if(current&&current.uid!==a.uid)fail(409,'Cet appareil est déjà lié à une autre session.')
    this.run('INSERT OR REPLACE INTO devices VALUES(?,?,?,?,?)',a.uid,sub.endpoint,JSON.stringify(sub),url.origin,'Test transmis')
    await this.schedule()
    return J({ok:true})
@@ -247,11 +305,14 @@ export class Comeback extends DurableObject{
   this.run('DELETE FROM sent WHERE created<?',t-3*DAY)
   this.run('DELETE FROM sessions WHERE until<=?',t)
   this.run('DELETE FROM events WHERE created<?',t-90*DAY)
-  const devices=this.run('SELECT d.*,a.state,a.active,a.created,a.accepted,a.paid,a.mid FROM devices d JOIN accounts a USING(uid) WHERE a.state IS NOT NULL')
+  this.run('DELETE FROM pending_signup WHERE until<=?',t)
+  const devices=this.run('SELECT d.*,a.state,a.active,a.created,a.accepted,a.paid,a.mid,a.wid FROM devices d JOIN accounts a USING(uid) WHERE a.state IS NOT NULL')
   for(const a of devices){
    if(this.live&&!a.active&&!inTrial(a,t))continue
-   const s=JSON.parse(a.state)
-   for(const {body,tag} of readyReminders(s,new Date(t))){
+   const s=JSON.parse(a.state),reminders=readyReminders(s,new Date(t))
+   if(!reminders.length)continue
+   if(this.live&&!inTrial(a,t)){try{if(!await this.access(a))continue}catch{continue}}
+   for(const {body,tag} of reminders){
     const k=sha(a.uid+tag)
     if(!this.first('INSERT OR IGNORE INTO sent VALUES(?,?) RETURNING k',k,t))continue
     let response=0
@@ -262,34 +323,69 @@ export class Comeback extends DurableObject{
   }
  }
  async access(a){
-  if(!a.active||!a.wid)return false
-  const resp=await whop(this.env,'users/'+encodeURIComponent(a.wid)+'/access/'+this.env.WHOP_PRODUCT)
-  return resp.has_access===true
+  if(!a.active||!a.wid||!a.mid)return false
+  const m=await whop(this.env,'memberships/'+encodeURIComponent(a.mid))
+  return memberOK(m,this.env)&&m.id===a.mid&&m.user_id===a.wid&&m.metadata?.customer_id===a.uid&&m.status==='active'
+ }
+ async reconcile(a){
+  const proof=this.first("SELECT * FROM payment_proofs WHERE uid=? AND mid<>COALESCE(?,'') ORDER BY paid_at DESC LIMIT 1",a.uid,a.mid)
+  if(!proof)return
+  const member=await whop(this.env,'memberships/'+encodeURIComponent(proof.mid))
+  if(memberOK(member,this.env)&&member.id===proof.mid&&member.user_id===proof.wid&&member.metadata?.customer_id===a.uid&&member.status==='active')this.applyMember(a.uid,member,null)
+ }
+ applyMember(uid,member,eventKey){
+  const active=member.status==='active'
+  const firstActive=this.ctx.storage.transactionSync(()=>{
+   if(eventKey&&this.first('SELECT 1 FROM events WHERE k=?',eventKey))return false
+   const a=this.first('SELECT * FROM accounts WHERE uid=?',uid)
+   if(!a||a.wid&&a.wid!==member.user_id||!active&&a.mid!==member.id)return false
+   // An exact paid receipt is needed for a new subscription. Pre-existing paid
+   // accounts keep working on the same membership; no new place is consumed.
+   const proof=this.first('SELECT * FROM payment_proofs WHERE uid=? AND mid=? AND wid=?',uid,member.id,member.user_id)
+   if(active&&!proof&&!(a.paid!=null&&a.mid===member.id))return false
+   if(active&&a.active&&a.mid&&a.mid!==member.id){this.set('billing-warning',{at:Date.now(),reason:'duplicate-membership'});return false}
+   if(active)this.capacity.activated(uid)
+   this.run('UPDATE accounts SET wid=?,mid=?,active=?,manage=?,paid=COALESCE(paid,?) WHERE uid=?',member.user_id,member.id,active?1:0,whopUrl(member.manage_url)?member.manage_url:null,active?(proof?.paid_at||Date.now()):null,uid)
+   if(eventKey)this.run('INSERT INTO events VALUES(?,?)',eventKey,Date.now())
+   return active&&a.paid==null?a.email:false
+  })
+  if(firstActive&&this.env.WELCOME_VIA_WHOP!=='on')this.ctx.waitUntil(sendMail(this.env,firstActive,'Bienvenue dans COMEBACK',welcome+'\n'+this.env.APP_ORIGIN))
  }
  async event(req){
   const e=this.env
   let event
-  try{event=unwrapWebhook(await req.text(),{headers:Object.fromEntries(req.headers),key:e.WHOP_WEBHOOK_SECRET})}catch{fail(401,'Signature invalide.')}
+  const raw=await boundedText(req,800000)
+  try{event=unwrapWebhook(raw,{headers:Object.fromEntries(req.headers),key:e.WHOP_WEBHOOK_SECRET})}catch{fail(401,'Signature invalide.')}
   const eventKey=req.headers.get('webhook-id')
-  if(!eventKey||this.first('SELECT 1 FROM events WHERE k=?',eventKey))return J({ok:true})
+  if(!eventKey||eventKey.length>200||!event||typeof event!=='object')fail(400,'Identifiant d’événement invalide.')
+  if(this.first('SELECT 1 FROM events WHERE k=?',eventKey))return J({ok:true})
+  if(event.type==='payment.succeeded'){
+   const candidate=event.data
+   if(!/^pay_\w+$/.test(candidate?.id||'')||candidate.account_id!==e.WHOP_ACCOUNT||candidate.product_id!==e.WHOP_PRODUCT||candidate.variant_id!==e.WHOP_VARIANT)return J({ok:true})
+   // Renewal success on an already linked subscription does not create a new paid place.
+   if(candidate.billing_reason==='subscription_cycle')return J({ok:true})
+   const p=await whop(e,'payments/'+encodeURIComponent(candidate.id))
+   const intent=this.first('SELECT * FROM checkout_intents WHERE checkout_id=?',p.checkout_configuration_id||'')
+   if(p.id!==candidate.id||!paymentOK(p,e,intent)){
+    this.set('billing-warning',{at:Date.now(),reason:'payment-not-matched'});return J({ok:true})
+   }
+   if(!this.first('SELECT 1 FROM accounts WHERE uid=?',intent.uid)){this.set('billing-warning',{at:Date.now(),reason:'account-not-matched'});return J({ok:true})}
+   this.run('INSERT OR IGNORE INTO payment_proofs VALUES(?,?,?,?,?)',intent.uid,p.membership_id,p.user.id,p.id,Date.parse(p.paid_at))
+   const member=await whop(e,'memberships/'+encodeURIComponent(p.membership_id))
+   if(!memberOK(member,e)||member.id!==p.membership_id||member.user_id!==p.user.id||member.metadata?.customer_id!==intent.uid)fail(403,'Adhésion invalide.')
+   // If payment arrives first, the proof is kept; a later membership event or
+   // account refresh finishes activation after the provider reports active.
+   this.applyMember(intent.uid,member,eventKey)
+   return J({ok:true})
+  }
   if(!['membership.activated','membership.deactivated'].includes(event.type))return J({ok:true})
   const m=event.data
   if(!memberOK(m,e))return J({ok:true})
   const uid=m.metadata?.customer_id
   if(typeof uid!=='string')return J({ok:true})
   const member=await whop(e,'memberships/'+encodeURIComponent(m.id))
-  if(!memberOK(member,e)||member.user_id!==m.user_id||member.metadata?.customer_id!==uid)fail(403,'Adhésion invalide.')
-  const a=this.first('SELECT * FROM accounts WHERE uid=?',uid)
-  if(!a||a.wid&&a.wid!==member.user_id)return J({ok:true})
-  const active=member.status==='active'
-  if(!active&&a.mid!==m.id)return J({ok:true})
-  // Stock is checked before checkout. Never strand a verified paying customer.
-  this.ctx.storage.transactionSync(()=>{
-   if(active)this.capacity.activated(uid)
-   this.run('UPDATE accounts SET wid=?,mid=?,active=?,manage=?,paid=COALESCE(paid,?) WHERE uid=?',m.user_id,m.id,active?1:0,whopUrl(member.manage_url)?member.manage_url:null,active?Date.now():null,uid)
-   this.run('INSERT INTO events VALUES(?,?)',eventKey,Date.now())
-  })
-  if(active&&!a.paid&&e.WELCOME_VIA_WHOP!=='on')this.ctx.waitUntil(sendMail(e,a.email,'Bienvenue dans COMEBACK',welcome+'\n'+e.APP_ORIGIN))
+  if(!memberOK(member,e)||member.id!==m.id||member.user_id!==m.user_id||member.metadata?.customer_id!==uid)fail(403,'Adhésion invalide.')
+  this.applyMember(uid,member,eventKey)
   return J({ok:true})
  }
 }

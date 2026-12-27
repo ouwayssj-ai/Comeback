@@ -52,9 +52,10 @@ test('Le suivi distingue devis et encaissements',()=>{
 })
 test('Les ventes restent impossibles en privé, même avec toutes les clés',()=>{
  const info=Object.fromEntries(fields.map(k=>[k,'a@example.org']))
- const env={SALES:'on',MODE:'private',BREVO_API_KEY:'test',MAIL_FROM:'a@example.org',WHOP_PRODUCTS_API_KEY:'a',WHOP_CHECKOUT_API_KEY:'b',WHOP_WEBHOOK_SECRET:'c',APP_ORIGIN:'https://example.org'}
+ const env={SALES:'on',PAYMENT_RECONCILIATION:'on',MODE:'private',BREVO_API_KEY:'test',MAIL_FROM:'a@example.org',WHOP_PRODUCTS_API_KEY:'a',WHOP_CHECKOUT_API_KEY:'b',WHOP_WEBHOOK_SECRET:'c',APP_ORIGIN:'https://example.org'}
  assert(!canSell(env,info));assert(canSell({...env,MODE:'production'},info))
  assert(!canSell({...env,MODE:'production',WHOP_WEBHOOK_SECRET:''},info))
+ assert(!canSell({...env,MODE:'production',PAYMENT_RECONCILIATION:'off'},info))
  assert(!canSell({...env,MODE:'production'},{}))
 })
 test('Refus des adhésions étrangères et des redirections invalides',()=>{
@@ -177,14 +178,14 @@ test('Une seule mission complète une étape quotidienne, pas toute la montagne'
 })
 import {trialUntil,inTrial} from '../server/common.js'
 test('Essai de 72 heures côté serveur, sans réactivation des anciens comptes',()=>{
- const created=Date.parse('2026-12-26T14:00:00Z'),a={created,accepted:'{"trial":1}'}
+ const created=Date.parse('2026-12-26T14:00:00Z'),a={created,accepted:JSON.stringify({trial:1,verified:created})}
  const end=created+72*3600*1000
  assert.equal(trialUntil(a),end)
  assert.equal(inTrial(a,created-1),false)
  assert.equal(inTrial(a,created),true)
  assert.equal(inTrial(a,end-1),true)
  assert.equal(inTrial(a,end),false)
- for(const mod of [{paid:created},{mid:'m'},{active:1},{accepted:'{}'},{accepted:'bad'},{created:null}])assert.equal(trialUntil({...a,...mod}),0)
+ for(const mod of [{paid:created},{mid:'m'},{active:1},{accepted:'{}'},{accepted:'{"trial":1}'},{accepted:'bad'},{created:null}])assert.equal(trialUntil({...a,...mod}),0)
 })
 import {draftOffer,projections,dueNow,guide,lineFor} from '../src/business.js'
 test('L’atelier distingue coûts, chiffre encaissé, temps et ventes manquantes',()=>{

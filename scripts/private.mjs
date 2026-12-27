@@ -17,8 +17,9 @@ const {subdomain}=await cf('accounts/'+account+'/workers/subdomain')
 const cfg=JSON.parse(fs.readFileSync('wrangler.jsonc','utf8'))
 if(!subdomain||!cfg.assets.run_worker_first||cfg.vars.MODE!=='private'||cfg.vars.SALES!=='off'||cfg.preview_urls!==false||cfg.routes||cfg.name!=='comeback-prive-25')throw Error('Contrôle privé refusé')
 const origin='https://'+cfg.name+'.'+subdomain+'.workers.dev'
-const secrets={PRIVATE_DIGEST:fs.readFileSync('private.sha256','utf8').trim()}
+const secrets={PRIVATE_DIGEST:env.PRIVATE_DIGEST||fs.readFileSync('private.sha256','utf8').trim()}
 if(!/^[a-f0-9]{64}$/.test(secrets.PRIVATE_DIGEST))throw Error('Clé de test requise')
+if(env.TESTER_DIGEST){if(!/^[a-f0-9]{64}$/.test(env.TESTER_DIGEST)||env.TESTER_DIGEST===secrets.PRIVATE_DIGEST)throw Error('Code testeur distinct requis');secrets.TESTER_DIGEST=env.TESTER_DIGEST}
 for (const name of ['WHOP_CHECKOUT_API_KEY','WHOP_PRODUCTS_API_KEY','WHOP_WEBHOOK_SECRET','BREVO_API_KEY','MAIL_FROM']) if(env[name])secrets[name]=env[name]
 const dir=fs.mkdtempSync(path.join(tmpdir(),'cb-')),file=path.join(dir,'secrets.json')
 try{

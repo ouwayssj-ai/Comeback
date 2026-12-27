@@ -19,7 +19,7 @@ const faq=[
 ]
 export function Landing(){
  const {open,app,setMode,visitor,showPreview}=ui(),[menu,toggle]=useState(false)
- const start=(m='total')=>{if(visitor)return open('preview');setMode(m);open('signup')}
+ const start=(m='total')=>{if(visitor||(!app.private&&!app.sales))return open('preview');setMode(m);open('signup')}
  return <div className="landing"><div className="hero">
  <header className="wrap"><Logo/><nav className={menu?'open':''}>{[['Parcours','parcours'],['Fonctionnement','methode'],['Tarif','tarif'],['FAQ','faq']].map(([t,id])=><a key={id} href={'#'+id} onClick={()=>toggle(false)}>{t}</a>)}</nav>
  <div className="actions">{visitor?<button onClick={()=>showPreview(false)}>Retour</button>:<button onClick={()=>open('login')}>Connexion</button>}<button className="outline" aria-label="Installer COMEBACK" onClick={()=>open('install')}><Download size={17}/><span>Installer</span></button><button className="hamb" aria-label="Menu" aria-expanded={menu} onClick={()=>toggle(!menu)}>{menu?<X/>:<Menu/>}</button></div></header>
@@ -30,8 +30,8 @@ export function Landing(){
  <div className="offerHero">
  <div className="trialHead"><div><strong>3 jours gratuits</strong><small>Sans carte bancaire</small></div><div><strong>3,99 € <i>/ 30 j</i></strong><small>Si tu t’abonnes</small></div></div>
  <AvailabilityNotice/>
- <Button onClick={()=>start()}>{app.capacity.full?'Garder mes 3 jours gratuits':'Essayer gratuitement'}</Button>
- <small>Fin de l’essai sans débit. Tarif hors taxes éventuelles.</small>
+ <Button onClick={()=>start()}>{!app.private&&!app.sales?'Découvrir une mission':app.capacity.full?'Garder mes 3 jours gratuits':'Essayer gratuitement'}</Button>
+ <small>{app.sales?'Fin de l’essai sans débit. Prix TTC avant confirmation.':'Tarif cible : ouverture des ventes après vérification du total.'}</small>
  <button className="link" onClick={()=>open('preview')}><Play size={14} fill="currentColor"/>Tester une mission sans compte</button>
  </div>
  </div>
@@ -44,12 +44,12 @@ export function Landing(){
  <section className="wrap method section" id="methode"><div><Label>Comment ça marche</Label><h2>De l’intention<br/>à <em>l’action.</em></h2>
  {[[Target,'Définis ton cap','Choisis un objectif, tes jours disponibles et le temps que tu veux y consacrer.'],[CalendarDays,'Lance ta mission du jour','Une séance guidée, une relance client ou une tâche que tu as choisie. Tu sais par où commencer.'],[ChartNoAxesCombined,'Vois ce qui change','Retrouve tes séances, ton chiffre d’affaires et tes bilans de semaine. Ajuste ton rythme au fil du temps.']].map(([Icon,t,p]:any)=><div className="feature" key={t}><Icon/><div><strong>{t}</strong><p>{p}</p></div></div>)}
  </div><Preview/></section>
- <section id="tarif" className="wrap section"><div className="pricing"><div><Label>Sport + Business + Total</Label><h2>Essaye pendant<br/><em>3 jours.</em></h2><p>Sans carte. À la fin des 72 heures, l’essai s’arrête. Tu décides si tu veux garder ton programme, ton atelier et tes rappels.</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><AvailabilityNotice/><Button onClick={()=>start()}>Commencer gratuitement</Button><small>Abonnement facultatif, hors taxes éventuelles. Si tu le choisis, il se renouvelle tous les 30 jours. Résiliable à tout moment.</small></div></div></section>
+ <section id="tarif" className="wrap section"><div className="pricing"><div><Label>Sport + Business + Total</Label><h2>Essaye pendant<br/><em>3 jours.</em></h2><p>Sans carte. À la fin des 72 heures, l’essai s’arrête. Tu décides si tu veux garder ton programme, ton atelier et tes rappels.</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><AvailabilityNotice/><Button onClick={()=>start()}>{!app.private&&!app.sales?'Découvrir une mission':'Commencer gratuitement'}</Button><small>{app.sales?'Abonnement facultatif, prix TTC. Si tu le choisis, il se renouvelle tous les 30 jours. Résiliable à tout moment.':'Tarif cible, ventes fermées jusqu’à validation.'}</small></div></div></section>
  <section className="wrap faq section" id="faq"><div><Label>FAQ</Label><h2>Des questions <em>?</em></h2></div><div>{faq.map(([q,a])=><details key={q}><summary>{q}<Plus/></summary><p>{a}</p></details>)}</div></section>
  <div className="wrap"><Footer/></div></div>
 }
 export function Preview(){
- const {open,setMode,visitor,showPreview}=ui()
+ const {open,setMode,visitor,showPreview,app}=ui()
  const [kind,pick]=useState(0),[audience,target]=useState(''),[result,deliver]=useState(''),[running,run]=useState(0),[time,tick]=useState(30)
  React.useEffect(()=>{
   if(!running)return
@@ -67,7 +67,7 @@ export function Preview(){
  <Field label="À faire quoi ?" maxLength={120} placeholder="publier trois vidéos par semaine" value={result} onChange={e=>deliver(e.target.value)}/>
  <div className="paper">J’aide <b>{audience.trim()||'…'}</b> à <b>{result.trim()||'…'}</b>.</div></>}
  {ready&&<div className="link"><Check size={18}/>{kind?'Ta première offre prend forme.':'Première mission terminée.'}</div>}
- {visitor?<Button onClick={()=>showPreview(false)}>Retour à mon compte privé</Button>:<Button onClick={()=>{setMode(kind?'business':'sport');open('signup')}}>Essayer 3 jours sans carte</Button>}<small>Exercice non enregistré. Aucun prélèvement automatique après l’essai.</small></div>
+ {visitor?<Button onClick={()=>showPreview(false)}>Retour à mon compte privé</Button>:app.private||app.sales?<Button onClick={()=>{setMode(kind?'business':'sport');open('signup')}}>Essayer 3 jours sans carte</Button>:<small>Les inscriptions ouvrent après validation du parcours.</small>}<small>Exercice non enregistré. Aucun prélèvement automatique après l’essai.</small></div>
 }
 function Picker({label,value,options,change}:any){
  return <label className="picker">{label}<select value={value||options[0]} onChange={e=>change(e.target.value)}>{options.map(x=><option key={x}>{x}</option>)}</select></label>

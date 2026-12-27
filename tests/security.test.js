@@ -1,0 +1,164 @@
+import test,{before,after} from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {build} from 'esbuild'
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare'
+import {Webhook} from 'standardwebhooks'
+import {boundedText,accepted,validRevision} from '../server/security.js'
+import {verifyOffer,verifyCheckout,capacity,HOLD_MS} from '../server/capacity.js'
+import {paymentOK} from '../server/billing.js'
+import {day,newProfile,fresh} from '../src/plan.js'
+import {fields} from '../server/common.js'
+import {DatabaseSync} from 'node:sqlite'
+const digest=k=>createHash('sha256').update(k).digest('hex')
+const origin='https://comeback.test',secret='fake-test-signing-secret-not-a-real-key'
+const fakeOwner='owner-local-test-only',fakeTester='tester-local-test-only'
+const env={APP_ORIGIN:origin,WHOP_ACCOUNT:'biz_test',WHOP_PRODUCT:'prod_test',WHOP_VARIANT:'plan_test'}
+const money=amount=>({currency:'eur',amount,decimals:2,display_decimals:2})
+const offer={id:env.WHOP_VARIANT,account:{id:env.WHOP_ACCOUNT},product:{id:env.WHOP_PRODUCT},billing_type:'renewal',billing_period:30,currency:'eur',renewal_price:3.99,initial_price:0,trial_period_days:null,initial_price_due:money('3.99'),tax_type:'inclusive',split_pay_required_payments:null,allow_multiple_quantity:false,unlimited_stock:false,stock:25,release_method:'buy_now',visibility:'hidden'}
+const checkout={id:'ch_test1',account_id:env.WHOP_ACCOUNT,mode:'payment',variant:offer,redirect_url:origin+'/#retour',purchase_url:'https://whop.com/checkout/test-placeholder'}
+const fakePass='a-long-local-test-password'
+let dir
+before(async()=>{dir=await mkdtemp(join(tmpdir(),'comeback-security-'));await build({entryPoints:['server/worker.js'],outfile:join(dir,'worker.mjs'),bundle:true,format:'esm',platform:'node',external:['cloudflare:workers'],target:'es2022'})})
+after(async()=>{if(dir)await rm(dir,{recursive:true,force:true})})
+const respond=v=>Response.json(v)
+const ready=async (f)=>{for(let i=0;i<100;i++){if(f())return;await new Promise(r=>setTimeout(r,25))}assert.fail('service simulé sans réponse')}
+const make=(mode='private')=>{
+ const network={mail:[],calls:[],offer:{...offer},checkoutBody:null,payment:null,member:null}
+ const outbound=async req=>{
+  const u=new URL(req.url);network.calls.push([req.method,u.hostname,u.pathname])
+  if(u.hostname==='api.brevo.com'&&u.pathname==='/v3/smtp/email'){network.mail.push(await req.json());return respond({ok:true})}
+  if(u.hostname==='api.whop.com'){
+   if(u.pathname==='/api/v1/variants/'+env.WHOP_VARIANT&&req.method==='GET')return respond(network.offer)
+   if(u.pathname==='/api/v1/checkout_configurations'&&req.method==='POST'){
+    network.checkoutBody=await req.json();assert.match(req.headers.get('Idempotency-Key'),/^[a-f0-9]{64}$/);return respond(checkout)
+   }
+   if(u.pathname.startsWith('/api/v1/memberships/')&&req.method==='GET')return network.member?respond(network.member):new Response(null,{status:404})
+   if(u.pathname.startsWith('/api/v1/payments/')&&req.method==='GET')return network.payment?respond(network.payment):new Response(null,{status:404})
+  }
+  throw Error('Aucun réseau réel autorisé dans les tests')
+ }
+ const options={name:'audit',rootPath:dir,modules:true,scriptPath:'worker.mjs',compatibilityDate:'2026-12-01',compatibilityFlags:['nodejs_compat'],bindings:{...env,MODE:mode,SALES:mode==='private'?'off':'on',PAYMENT_RECONCILIATION:'on',PRIVATE_DIGEST:digest(fakeOwner),TESTER_DIGEST:digest(fakeTester),WHOP_CHECKOUT_API_KEY:'fake',WHOP_PRODUCTS_API_KEY:'fake',WHOP_WEBHOOK_SECRET:secret,BREVO_API_KEY:'fake',MAIL_FROM:'test@example.invalid'},durableObjects:{CORE:{className:'Comeback',useSQLite:true}},serviceBindings:{ASSETS:()=>new Response('local test asset')},outboundService:outbound,unsafeInspectDurableObjects:true}
+ return {m:new Miniflare(convertV4MiniflareOptions(options)),network}
+}
+const cookie=r=>r.headers.get('set-cookie')?.split(';')[0]
+const call=(m,path,{method='GET',body,cookies='',headers={},url=origin}={})=>m.dispatchFetch(url+path,{method,redirect:'manual',headers:{...(cookies?{cookie:cookies}:{}),...(method==='POST'?{Origin:origin,'Content-Type':'application/json'}:{}),...headers},body:body===undefined?undefined:typeof body==='string'?body:JSON.stringify(body)})
+const post=(m,path,body,cookies='')=>call(m,path,{method:'POST',body,cookies})
+const unlock=(m,key,headers={})=>call(m,'/unlock',{method:'POST',body:new URLSearchParams({key}).toString(),headers:{'Content-Type':'application/x-www-form-urlencoded',...headers}})
+const json=async r=>r.json()
+
+test('Primitives : taille en octets, consentement explicite et révision valide',async()=>{
+ assert(!accepted('false'));assert(!accepted(false));assert(accepted(true));assert(accepted('on'));assert(!validRevision(-1));assert(!validRevision('1'));assert(validRevision(1))
+ const stream=new ReadableStream({start(c){c.enqueue(new TextEncoder().encode('ééé'));c.close()}})
+ await assert.rejects(boundedText(new Request(origin,{method:'POST',body:stream,duplex:'half'}),5),e=>e.status===413)
+ assert.equal(await boundedText(new Request(origin,{method:'POST',body:'é'}),2),'é')
+})
+test('Prix TTC, acompte, essai Whop, identité marchande, stock et configuration de paiement',()=>{
+ assert.equal(verifyOffer(offer,env.WHOP_VARIANT,env.WHOP_ACCOUNT,env.WHOP_PRODUCT),25)
+ for(const mod of [{initial_price:4},{trial_period_days:3},{renewal_price:399},{tax_type:'exclusive'},{initial_price_due:money('4.79')},{split_pay_required_payments:3},{account:{id:'biz_other'}},{product:{id:'prod_other'}},{stock:26}])assert.throws(()=>verifyOffer({...offer,...mod},env.WHOP_VARIANT,env.WHOP_ACCOUNT,env.WHOP_PRODUCT))
+ assert.doesNotThrow(()=>verifyCheckout(checkout,env))
+ for(const mod of [{mode:'setup'},{account_id:'biz_other'},{variant:{...offer,renewal_price:5}},{redirect_url:'https://other.invalid'}])assert.throws(()=>verifyCheckout({...checkout,...mod},env))
+})
+test('Réservation expirée : une réponse ancienne ne peut écraser ni supprimer la nouvelle',()=>{
+ const d=new DatabaseSync(':memory:'),settings=new Map(),run=(q,...v)=>{const s=d.prepare(q);return s.columns().length?s.all(...v):(s.run(...v),[])},first=(...a)=>run(...a)[0]
+ run('CREATE TABLE accounts(uid TEXT PRIMARY KEY,paid INTEGER)');run('INSERT INTO accounts VALUES(?,NULL)','u')
+ const cap=capacity({run,first,get:k=>settings.get(k),set:(k,v)=>settings.set(k,v)}),t=Date.now()
+ const old=cap.reserve('u',t),fresh=cap.reserve('u',t+HOLD_MS)
+ assert(old.ok&&fresh.ok);assert(!cap.remember('u','ancienne',old.expires,t+HOLD_MS));cap.release('u',old.expires);assert(cap.hasHold('u',t+HOLD_MS,fresh.expires));assert(cap.remember('u','nouvelle',fresh.expires,t+HOLD_MS))
+ cap.soldOut(t);assert(cap.status(null,t+1).full);assert(!cap.status(null,t+5*60*1000).full);d.close()
+})
+test('Worker privé : verrou, accès propriétaire distinct, testeur sans administration, comptes isolés, paiement bloqué',async()=>{
+ const {m,network}=make()
+ try{
+  for(const path of ['/','/index.html','/api/me','/api/admin','/api/checkout','/app.js','/app.webmanifest'])assert.equal((await call(m,path)).status,401,path)
+  const root=await call(m,'/');assert.match(root.headers.get('cache-control'),/no-store/);assert.match(root.headers.get('content-security-policy'),/frame-ancestors 'none'/)
+  assert.equal((await unlock(m,'faux')).status,401)
+  assert.equal((await unlock(m,fakeOwner,{Origin:'https://foreign.invalid'})).status,403)
+  const own=await unlock(m,fakeOwner);assert.equal(own.status,303);assert.match(own.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Lax/)
+  assert.equal((await call(m,'/api/admin',{cookies:cookie(own)})).status,200)
+  const tester=await unlock(m,fakeTester);assert.equal(tester.status,303);const g=cookie(tester)
+  assert.equal((await json(await call(m,'/api/me',{cookies:g}))).admin,false)
+  assert.equal((await call(m,'/api/admin',{cookies:g})).status,405)
+  assert.equal((await post(m,'/api/admin',{info:{support:'test@example.invalid'}},g)).status,401)
+  assert.equal((await call(m,'/owner',{cookies:g})).status,401)
+  const a=await post(m,'/api/signup',{email:'a@example.invalid',password:fakePass,agree:true},g);assert.equal(a.status,200);const ca=g+'; '+cookie(a)
+  const b=await post(m,'/api/signup',{email:'b@example.invalid',password:fakePass,agree:true},g);assert.equal(b.status,200);const cb=g+'; '+cookie(b)
+  const profile=await json(await call(m,'/api/me',{cookies:ca}));const state=fresh({...newProfile('2026-12-27','Europe/Paris','business'),name:'A'})
+  assert.equal((await post(m,'/api/state',{revision:0,state,uid:profile.profile.uid},ca)).status,200)
+  assert.equal((await post(m,'/api/state',{revision:0,state},ca)).status,409)
+  assert.equal((await json(await post(m,'/api/export',{uid:profile.profile.uid},cb))).state,null)
+  assert.equal((await json(await post(m,'/api/export',{},ca))).state.p.name,'A')
+  assert.equal((await post(m,'/api/checkout',{agree:true},ca)).status,403)
+  assert.equal((await post(m,'/api/state',{revision:-1,state},ca)).status,400)
+  assert.equal((await call(m,'/api/state',{method:'POST',body:{revision:1,state},cookies:ca,headers:{Origin:'https://foreign.invalid'}})).status,403)
+  assert.equal((await post(m,'/api/delete',{password:'wrong-password-123'},ca)).status,401)
+  assert.equal((await post(m,'/api/logout',{},ca)).status,200)
+  assert.equal((await json(await call(m,'/api/me',{cookies:ca}))).profile,null)
+  assert.equal(network.calls.length,0)
+ }finally{await m.dispose()}
+})
+test('Worker public simulé : inscription vérifiée, essai sans carte, prix bloqué, reçu exact et webhook authentique avant premium',async()=>{
+ const {m,network}=make('production')
+ try{
+  assert.equal((await call(m,'/api/me',{url:'https://foreign.invalid'})).status,403)
+  assert.equal((await call(m,'/api/admin')).status,405)
+  assert.equal((await unlock(m,fakeTester)).status,401)
+  const own=await unlock(m,fakeOwner);assert.equal(own.status,303)
+  const info=Object.fromEntries(fields.map(k=>[k,'test@example.invalid']))
+  assert.equal((await post(m,'/api/admin',{info},cookie(own))).status,200)
+  assert((await json(await call(m,'/api/me'))).sales)
+  assert.equal((await post(m,'/api/signup',{email:'a@example.invalid',agree:'false'})).status,400)
+  const sign=await post(m,'/api/signup',{email:'a@example.invalid',password:fakePass,agree:true});assert.equal(sign.status,200);assert.equal(cookie(sign),undefined);assert.deepEqual(await json(sign),{verify:true})
+  await ready(()=>network.mail.length===1)
+  const token=network.mail[0].textContent.match(/#verify=([A-Za-z0-9_-]{32})/)[1]
+  assert.equal((await post(m,'/api/login',{email:'a@example.invalid',password:fakePass})).status,401)
+  assert.equal((await post(m,'/api/verify',{code:token,password:fakePass,agree:false})).status,400)
+  const v=await post(m,'/api/verify',{code:token,password:fakePass,agree:true});assert.equal(v.status,200);const s=cookie(v),backup=(await json(v)).backup;assert(backup)
+  assert.equal((await post(m,'/api/verify',{code:token,password:fakePass,agree:true})).status,400)
+  const me=(await json(await call(m,'/api/me',{cookies:s}))).profile
+  assert(me.access);assert(me.trialUntil-me.serverNow>71*3600000);assert.equal((await post(m,'/api/checkout',{agree:true},s)).status,403)
+  assert.equal(network.calls.filter(x=>x[1]==='api.whop.com').length,0)
+  const db=await m.unsafeGetDurableObjectStorage('audit','Comeback',{name:'live'})
+  await db.exec('UPDATE accounts SET created=? WHERE uid=?',Date.now()-73*3600000,me.uid)
+  assert(!(await json(await call(m,'/api/me',{cookies:s}))).profile.access)
+  const stage=(await post(m,'/api/checkout',{agree:'false'},s));assert.equal(stage.status,403)
+  network.offer={...offer,tax_type:'exclusive'}
+  assert.equal((await post(m,'/api/checkout',{agree:true},s)).status,503)
+  assert.equal(network.calls.filter(x=>x[0]==='POST'&&x[1]==='api.whop.com').length,0)
+  network.offer={...offer}
+  const buy=await post(m,'/api/checkout',{agree:true,price:0,variant:'foreign'},s);assert.equal(buy.status,200);assert.equal((await json(buy)).url,checkout.purchase_url)
+  assert.equal(network.checkoutBody.mode,'payment');assert.equal(network.checkoutBody.variant_id,env.WHOP_VARIANT);assert.equal(network.checkoutBody.metadata.customer_id,me.uid);assert(network.checkoutBody.metadata.checkout_token)
+  network.offer={...offer,initial_price:100}
+  assert.equal((await post(m,'/api/checkout',{agree:true},s)).status,503)
+  assert.equal(network.calls.filter(x=>x[0]==='POST'&&x[1]==='api.whop.com').length,1)
+  const member={id:'mem_test',account:{id:env.WHOP_ACCOUNT},product_id:env.WHOP_PRODUCT,variant_id:env.WHOP_VARIANT,user_id:'user_test',status:'active',metadata:{...network.checkoutBody.metadata},manage_url:'https://whop.com/test'}
+  const payment={id:'pay_test',account_id:env.WHOP_ACCOUNT,product_id:env.WHOP_PRODUCT,variant_id:env.WHOP_VARIANT,checkout_configuration_id:checkout.id,metadata:{...network.checkoutBody.metadata},status:'paid',substatus:'succeeded',currency:'eur',paid_at:new Date().toISOString(),billing_reason:'subscription_create',promo_code_id:null,subtotal:money('3.99'),total:money('3.99'),refunded_amount:money('0.00'),membership_id:member.id,user:{id:member.user_id}}
+  const hooks=new Webhook(Buffer.from(secret).toString('base64'))
+  const hook=(type,data,id)=>{const body=JSON.stringify({type,data}),now=new Date(),headers={'webhook-id':id,'webhook-timestamp':String(Math.floor(now.getTime()/1000)),'webhook-signature':hooks.sign(id,now,body)};return call(m,'/api/whop',{method:'POST',body,headers})}
+  assert.equal((await post(m,'/api/whop',{type:'membership.activated',data:member})).status,401)
+  network.member=member
+  assert.equal((await hook('membership.activated',member,'msg_member')).status,200)
+  assert(!(await json(await call(m,'/api/me',{cookies:s}))).profile.access)
+  const [intent]=await db.exec('SELECT * FROM checkout_intents WHERE checkout_id=?',checkout.id)
+  assert(paymentOK(payment,env,intent));for(const mod of [{status:'pending'},{total:money('4.79')},{checkout_configuration_id:'ch_other'},{refunded_amount:money('3.99')},{metadata:{customer_id:'fake'}},{promo_code_id:'promo_fake'}])assert(!paymentOK({...payment,...mod},env,intent))
+  network.payment={...payment,total:money('0.00')}
+  assert.equal((await hook('payment.succeeded',payment,'msg_wrong_amount')).status,200)
+  assert(!(await json(await call(m,'/api/me',{cookies:s}))).profile.access)
+  network.payment=payment
+  const results=await Promise.all([hook('payment.succeeded',payment,'msg_paid'),hook('payment.succeeded',payment,'msg_paid')]);for(const r of results)assert.equal(r.status,200)
+  await ready(()=>network.mail.filter(x=>x.subject==='Bienvenue dans COMEBACK').length===1)
+  const paid=(await json(await call(m,'/api/me',{cookies:s}))).profile;assert(paid.access);assert(paid.paid);assert.equal(paid.trialUntil,0)
+  assert.equal((await post(m,'/api/delete',{password:fakePass},s)).status,409)
+  assert.equal((await hook('payment.succeeded',payment,'msg_paid')).status,200)
+  assert.equal(network.mail.filter(x=>x.subject==='Bienvenue dans COMEBACK').length,1)
+  network.member={...member,status:'canceled'}
+  assert.equal((await hook('membership.deactivated',member,'msg_cancel')).status,200)
+  assert(!(await json(await call(m,'/api/me',{cookies:s}))).profile.access)
+  const reset=await post(m,'/api/reset',{email:'a@example.invalid',code:backup,password:'another-safe-test-password'});assert.equal(reset.status,200)
+  assert.equal((await post(m,'/api/reset',{email:'a@example.invalid',code:backup,password:fakePass})).status,400)
+  assert.equal((await json(await call(m,'/api/me',{cookies:s}))).profile,null)
+ }finally{await m.dispose()}
+})

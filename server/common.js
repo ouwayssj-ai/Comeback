@@ -18,7 +18,7 @@ const profile=z.object({name:z.string().trim().min(1).max(32),start:date,tz:z.st
 // The trial belongs to the account, never the editable profile or the device clock.
 export function trialUntil(a){
  if(!a||a.active||a.paid!=null||a.mid||!Number.isSafeInteger(a.created)||a.created<=0)return 0
- try{return JSON.parse(a.accepted||'{}').trial===1?a.created+72*3600000:0}catch{return 0}
+ try{const accepted=JSON.parse(a.accepted||'{}');return accepted.trial===1&&accepted.verified===a.created?a.created+72*3600000:0}catch{return 0}
 }
 export const inTrial=(a,now)=>now>=a?.created&&now<trialUntil(a)
 const studio=z.object({offer:z.string().max(140),client:z.string().max(85),benefit:z.string().max(140),delay:z.string().max(55),price:z.number().min(0).max(1e7),cost:z.number().min(0).max(1e7),hours:z.number().min(0).max(1e5)})
@@ -34,15 +34,15 @@ export const endpointOk=x=>{try{const u=new URL(x)
 }catch{return false}}
 export const subscription=z.object({endpoint:z.string().max(3000).refine(endpointOk),keys:z.object({auth:z.string().regex(/^[A-Za-z0-9_-]{22}={0,2}$/),p256dh:z.string().regex(/^B[A-Za-z0-9_-]{86}=?$/)})})
 export const mailOK=e=>!!(e.BREVO_API_KEY&&email.safeParse(e.MAIL_FROM).success)
-export const canSell=(e,info)=>!!(e.MODE==='production'&&e.SALES==='on'&&e.WHOP_WEBHOOK_SECRET&&e.WHOP_CHECKOUT_API_KEY&&e.WHOP_PRODUCTS_API_KEY&&legalReady(info)&&mailOK(e)&&e.APP_ORIGIN?.startsWith('https://'))
-export async function whop(e,route,body){
- const key=body?e.WHOP_CHECKOUT_API_KEY:e.WHOP_PRODUCTS_API_KEY
- const r=await fetch('https://api.whop.com/api/v1/'+route,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Api-Version-Date':'2026-12-16-2'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(9000)})
+export const canSell=(e,info)=>!!(e.MODE==='production'&&e.SALES==='on'&&e.PAYMENT_RECONCILIATION==='on'&&e.WHOP_WEBHOOK_SECRET&&e.WHOP_CHECKOUT_API_KEY&&e.WHOP_PRODUCTS_API_KEY&&legalReady(info)&&mailOK(e)&&e.APP_ORIGIN?.startsWith('https://'))
+export async function whop(e,route,body,idempotencyKey){
+ const key=body?e.WHOP_CHECKOUT_API_KEY:route.startsWith('payments/')?(e.WHOP_PAYMENT_READ_API_KEY||e.WHOP_PRODUCTS_API_KEY):e.WHOP_PRODUCTS_API_KEY
+ const r=await fetch('https://api.whop.com/api/v1/'+route,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Api-Version-Date':'2026-12-16-2',...(idempotencyKey?{'Idempotency-Key':idempotencyKey}:{})},redirect:'manual',body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(9000)})
  if(!r.ok) fail(503,'Whop ne répond pas pour le moment. Réessaie plus tard.')
  return r.json()
 }
-export const whopUrl=url=>{try{let u=new URL(url);return /^https:$/.test(u.protocol)&&/(^|\.)whop\.com$/.test(u.hostname)&&!/fondateur/i.test(decodeURIComponent(u.href))}catch{return false}}
-export function memberOK(m,e){return m.product_id===e.WHOP_PRODUCT&&m.variant_id===e.WHOP_VARIANT&&(m.account_id||m.account?.id)===e.WHOP_ACCOUNT&&/^user_\w+$/.test(m.user_id)&&/^mem_\w+$/.test(m.id)}
+export const whopUrl=url=>{try{let u=new URL(url);return /^https:$/.test(u.protocol)&&!u.username&&!u.password&&!u.port&&/(^|\.)whop\.com$/.test(u.hostname)&&!/fondateur/i.test(decodeURIComponent(u.href))}catch{return false}}
+export function memberOK(m,e){return !!m&&m.product_id===e.WHOP_PRODUCT&&m.variant_id===e.WHOP_VARIANT&&(m.account_id||m.account?.id)===e.WHOP_ACCOUNT&&/^user_\w+$/.test(m.user_id)&&/^mem_\w+$/.test(m.id)}
 export function gatePage(bad=false){
  return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accès privé · COMEBACK</title><style>
  *{box-sizing:border-box}body{display:grid;place-items:center;min-height:100svh;margin:0;background:radial-gradient(ellipse at 75% 110%,#462512,transparent 58%),#0c0c0d;color:#fff;font:16px system-ui}
