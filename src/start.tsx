@@ -17,39 +17,52 @@ const faq=[
  ['Faut-il passer par un magasin d’applications ?','Non. Ouvre COMEBACK dans ton navigateur, puis utilise Installer. Sur iPhone, ajoute le site à ton écran d’accueil depuis le menu Partager de Safari.'],
  ['Comment arrêter mon abonnement ?','Depuis Profil, tu peux gérer ton abonnement sur Whop ou déposer ta demande de résiliation. La résiliation arrête le prochain renouvellement. Tu conserves en principe l’accès jusqu’à la fin de la période réglée.']
 ]
+const discoveryFaq=[
+ ['Combien ça coûte ?', 'Tu profites de trois jours gratuits à partir du moment où tu enregistres ton parcours. Ensuite, tu gardes une mission gratuite par jour. Aucun paiement, aucune carte.'],
+ ['Où retrouver ma progression ?', 'Rouvre COMEBACK sur le même appareil, dans le même navigateur. Tes données restent ici. Si tu as ouvert le lien depuis une messagerie, passe dans Chrome ou Safari avant de démarrer.'],
+ faq[2],faq[3],
+ ['Comment recevoir un rappel ?', 'Ouvre Profil, puis Programmer un rappel. Choisis l’heure et ajoute le fichier téléchargé à ton agenda.'],
+ faq[5]
+]
 export function Landing(){
- const {open,app,setMode,visitor,showPreview}=ui(),[menu,toggle]=useState(false)
- const start=(m='total')=>{if(visitor||(!app.private&&!app.sales))return open('preview');setMode(m);open('signup')}
+ const {open,app,setMode,visitor,showPreview,startLocal}=ui(),[menu,toggle]=useState(false)
+ const start=(m='total')=>{if(app.local)return startLocal(m);if(visitor||(!app.private&&!app.sales))return open('preview');setMode(m);open('signup')}
  return <div className="landing"><div className="hero">
- <header className="wrap"><Logo/><nav className={menu?'open':''}>{[['Parcours','parcours'],['Fonctionnement','methode'],['Tarif','tarif'],['FAQ','faq']].map(([t,id])=><a key={id} href={'#'+id} onClick={()=>toggle(false)}>{t}</a>)}</nav>
- <div className="actions">{visitor?<button onClick={()=>showPreview(false)}>Retour</button>:<button onClick={()=>open('login')}>Connexion</button>}<button className="outline" aria-label="Installer COMEBACK" onClick={()=>open('install')}><Download size={17}/><span>Installer</span></button><button className="hamb" aria-label="Menu" aria-expanded={menu} onClick={()=>toggle(!menu)}>{menu?<X/>:<Menu/>}</button></div></header>
+ <header className="wrap"><Logo/><nav className={menu?'open':''}>{[['Parcours','parcours'],['Fonctionnement','methode'],[app.local?'Accès gratuit':'Tarif','tarif'],['FAQ','faq']].map(([t,id])=><a key={id} href={'#'+id} onClick={()=>toggle(false)}>{t}</a>)}</nav>
+ <div className="actions">{app.local?null:visitor?<button onClick={()=>showPreview(false)}>Retour</button>:<button onClick={()=>open('login')}>Connexion</button>}<button className="outline" aria-label="Installer COMEBACK" onClick={()=>open('install')}><Download size={17}/><span>Installer</span></button><button className="hamb" aria-label="Menu" aria-expanded={menu} onClick={()=>toggle(!menu)}>{menu?<X/>:<Menu/>}</button></div></header>
  <div className="heroin wrap">
  <Label>Sport <b>·</b> Business <b>·</b> Discipline</Label>
  <h1>Tu reprends<br/><em>aujourd’hui.</em></h1>
  <p>Une séance guidée, une offre à préparer ou les deux. Chaque jour, avance sur une mission à ta portée.</p>
  <div className="offerHero">
+ {app.local?<><Button onClick={()=>start()}>Commencer gratuitement</Button>
+ <small>3 jours de découverte · Sans compte ni carte</small>
+ {app.temporary&&<small role="alert">Stockage indisponible. Ta progression sera temporaire.</small>}</>:<>
  <div className="trialHead"><div><strong>3 jours gratuits</strong><small>Sans carte bancaire</small></div><div><strong>3,99 € <i>/ 30 j</i></strong><small>Si tu t’abonnes</small></div></div>
  <AvailabilityNotice/>
  <Button onClick={()=>start()}>{!app.private&&!app.sales?'Découvrir une mission':app.capacity.full?'Garder mes 3 jours gratuits':'Essayer gratuitement'}</Button>
- <small>{app.sales?'Fin de l’essai sans débit. Prix TTC avant confirmation.':'Tarif cible : ouverture des ventes après vérification du total.'}</small>
+ <small>{app.sales?'Fin de l’essai sans débit. Prix TTC avant confirmation.':'Tarif cible : ouverture des ventes après vérification du total.'}</small></>}
  <button className="link" onClick={()=>open('preview')}><Play size={14} fill="currentColor"/>Tester une mission sans compte</button>
  </div>
  </div>
  <a href="#parcours" className="down" aria-label="Découvrir les parcours"><ChevronDown size={25}/></a>
  </div>
- <section id="parcours" className="wrap section"><div className="headline"><div><Label>Un seul abonnement</Label><h2>Quel est ton <em>objectif ?</em></h2></div><p>Choisis ton parcours pour commencer. Tu pourras changer de cap en gardant ton historique.</p></div>
+ <section id="parcours" className="wrap section"><div className="headline"><div><Label>{app.local?'Trois parcours':'Un seul abonnement'}</Label><h2>Quel est ton <em>objectif ?</em></h2></div><p>Choisis ton parcours pour commencer. Tu pourras changer de cap en gardant ton historique.</p></div>
  <div className="cards">{tracks.map(([key,title,desc,Icon],i)=><button className={'route r'+i} key={key} onClick={()=>start(key)}>
  <div className="pic"/><div className="routecontent"><div className="row"><Icon size={28}/><span className="go"><ArrowUpRight/></span></div>
  <div><h3>{title}</h3><p>{desc}</p></div></div></button>)}</div></section>
  <section className="wrap method section" id="methode"><div><Label>Comment ça marche</Label><h2>De l’intention<br/>à <em>l’action.</em></h2>
  {[[Target,'Définis ton cap','Choisis un objectif, tes jours disponibles et le temps que tu veux y consacrer.'],[CalendarDays,'Lance ta mission du jour','Une séance guidée, une relance client ou une tâche que tu as choisie. Tu sais par où commencer.'],[ChartNoAxesCombined,'Vois ce qui change','Retrouve tes séances, ton chiffre d’affaires et tes bilans de semaine. Ajuste ton rythme au fil du temps.']].map(([Icon,t,p]:any)=><div className="feature" key={t}><Icon/><div><strong>{t}</strong><p>{p}</p></div></div>)}
  </div><Preview/></section>
- <section id="tarif" className="wrap section"><div className="pricing"><div><Label>Sport + Business + Total</Label><h2>Essaye pendant<br/><em>3 jours.</em></h2><p>Sans carte. À la fin des 72 heures, l’essai s’arrête. Tu décides si tu veux garder ton programme, ton atelier et tes rappels.</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><AvailabilityNotice/><Button onClick={()=>start()}>{!app.private&&!app.sales?'Découvrir une mission':'Commencer gratuitement'}</Button><small>{app.sales?'Abonnement facultatif, prix TTC. Si tu le choisis, il se renouvelle tous les 30 jours. Résiliable à tout moment.':'Tarif cible, ventes fermées jusqu’à validation.'}</small></div></div></section>
- <section className="wrap faq section" id="faq"><div><Label>FAQ</Label><h2>Des questions <em>?</em></h2></div><div>{faq.map(([q,a])=><details key={q}><summary>{q}<Plus/></summary><p>{a}</p></details>)}</div></section>
+ <section id="tarif" className="wrap section"><div className="pricing">{app.local?<><div><Label>Sport + Business + Total</Label><h2>Trois jours<br/><em>pour te lancer.</em></h2>
+ <p>Choisis ton rythme, teste tes séances et avance sur ton projet. Après les trois jours, une mission gratuite t’attend chaque jour.</p></div>
+ <div><h3>0 € <span>sans carte</span></h3><Button onClick={()=>start()}>Créer mon parcours</Button>
+ <small>Ta progression est enregistrée dans ce navigateur. Aucun abonnement automatique.</small></div></>:<><div><Label>Sport + Business + Total</Label><h2>Essaye pendant<br/><em>3 jours.</em></h2><p>Sans carte. À la fin des 72 heures, l’essai s’arrête. Tu décides si tu veux garder ton programme, ton atelier et tes rappels.</p></div><div><h3>3,99 € <span>/ 30 jours</span></h3><AvailabilityNotice/><Button onClick={()=>start()}>{!app.private&&!app.sales?'Découvrir une mission':'Commencer gratuitement'}</Button><small>{app.sales?'Abonnement facultatif, prix TTC. Si tu le choisis, il se renouvelle tous les 30 jours. Résiliable à tout moment.':'Tarif cible, ventes fermées jusqu’à validation.'}</small></div></>}</div></section>
+ <section className="wrap faq section" id="faq"><div><Label>FAQ</Label><h2>Des questions <em>?</em></h2></div><div>{(app.local?discoveryFaq:faq).map(([q,a])=><details key={q}><summary>{q}<Plus/></summary><p>{a}</p></details>)}</div></section>
  <div className="wrap"><Footer/></div></div>
 }
 export function Preview(){
- const {open,setMode,visitor,showPreview,app}=ui()
+ const {open,setMode,visitor,showPreview,app,startLocal}=ui()
  const [kind,pick]=useState(0),[audience,target]=useState(''),[result,deliver]=useState(''),[running,run]=useState(0),[time,tick]=useState(30)
  React.useEffect(()=>{
   if(!running)return
@@ -67,7 +80,7 @@ export function Preview(){
  <Field label="À faire quoi ?" maxLength={120} placeholder="publier trois vidéos par semaine" value={result} onChange={e=>deliver(e.target.value)}/>
  <div className="paper">J’aide <b>{audience.trim()||'…'}</b> à <b>{result.trim()||'…'}</b>.</div></>}
  {ready&&<div className="link"><Check size={18}/>{kind?'Ta première offre prend forme.':'Première mission terminée.'}</div>}
- {visitor?<Button onClick={()=>showPreview(false)}>Retour à mon compte privé</Button>:app.private||app.sales?<Button onClick={()=>{setMode(kind?'business':'sport');open('signup')}}>Essayer 3 jours sans carte</Button>:<small>Les inscriptions ouvrent après validation du parcours.</small>}<small>Exercice non enregistré. Aucun prélèvement automatique après l’essai.</small></div>
+ {app.local?<Button onClick={()=>startLocal(kind?'business':'sport')}>Créer mon parcours {kind?'Business':'Sport'}</Button>:visitor?<Button onClick={()=>showPreview(false)}>Retour à mon compte privé</Button>:app.private||app.sales?<Button onClick={()=>{setMode(kind?'business':'sport');open('signup')}}>Essayer 3 jours sans carte</Button>:<small>Les inscriptions ouvrent après validation du parcours.</small>}<small>Exercice de démonstration non enregistré.</small></div>
 }
 function Picker({label,value,options,change}:any){
  return <label className="picker">{label}<select value={value||options[0]} onChange={e=>change(e.target.value)}>{options.map(x=><option key={x}>{x}</option>)}</select></label>
@@ -110,10 +123,12 @@ export function Wizard({edit=false}){
   e.preventDefault()
   if(!step&&!p.name.trim())return notify('Choisis un prénom ou un pseudo.')
   if(current==='Ton business'&&!p.project.trim())return notify('Donne un nom à ton projet.')
+  if(current==='Ton sport'&&p.sport===sports.at(-1)&&!p.sportDetail?.trim())return notify('Précise ton objectif sportif.')
+  if(current==='Ton business'&&p.sector===sectors.at(-1)&&!p.specialty?.trim())return notify('Précise ton activité.')
   if(!last){go(step+1);return}
   busy(true)
   try{
-   const profile={...p,sportDetail:p.sport===sports.at(-1)?p.sportDetail?.trim()||'':''}
+   const profile={...p,name:p.name.trim(),project:p.project.trim(),sportDetail:p.sport===sports.at(-1)?p.sportDetail?.trim()||'':''}
    const next=edit?{...s,p:profile}:fresh(profile)
    if(edit){let d=day(new Date(),p.tz),entry=s.log[d];if(entry){
       const updated=plan(next,d,entry.short).filter(t=>t.id==='business'||t.id==='sport')
@@ -124,11 +139,11 @@ export function Wizard({edit=false}){
   }catch{}finally{busy(false)}
  }
  const group=(label,items,key,byIndex=false)=><div className="group"><b>{label}</b><Choices items={items} value={byIndex?p[key]:items.indexOf(p[key])} change={i=>patch({[key]:byIndex?i:items[i]})}/></div>
- return <div className={edit?'':'fullpage'}><div className={edit?'wizard':'wizard box'}>{!edit&&<div className="row"><Logo/><button onClick={()=>open('logout')} className="muted">Quitter</button></div>}
+ return <div className={edit?'':'fullpage'}><div className={edit?'wizard':'wizard box'}>{!edit&&<div className="row"><Logo/><button onClick={()=>app.local?location.replace('/'):open('logout')} className="muted">Quitter</button></div>}
  <div className="row"><Label>Étape {step+1} / {steps.length}</Label><span className="muted">{modes[p.mode]}</span></div>
  <Progress v={(step+1)*100/steps.length}/><h2>{current}</h2>
  <form onSubmit={next} className="stack" key={step}>
- {!step&&<><Field label="Comment veux-tu qu’on t’appelle ?" placeholder="Prénom ou pseudo" value={p.name} onChange={e=>patch({name:e.target.value})} required maxLength={32}/>
+ {!step&&<>{app.local&&<small>{app.temporary?'Ton navigateur ne peut pas conserver la progression. Ce parcours restera ouvert dans cet onglet seulement.':'Ton parcours reste dans ce navigateur. Utilise un pseudo et évite les informations sensibles.'}</small>}<Field label="Comment veux-tu qu’on t’appelle ?" placeholder={app.local?'Ton pseudo':'Prénom ou pseudo'} value={p.name} onChange={e=>patch({name:e.target.value})} required maxLength={32}/>
  <div className="group"><b>Choisis ton parcours</b>{tracks.map(([key,t,desc,Icon])=><button type="button" className={'choice '+(p.mode===key?'selected':'')} aria-pressed={p.mode===key} key={key} onClick={()=>patch({mode:key})}><Icon/><div><b>{t}</b><small>{desc}</small></div>{p.mode===key&&<Check/>}</button>)}</div></>}
  {current==='Ton sport'&&<SportOptions p={p} patch={patch}/>}
  {current==='Ton business'&&<BusinessOptions p={p} patch={patch}/>}
@@ -140,6 +155,7 @@ export function Wizard({edit=false}){
  {last&&<><p>{p.name}, tu réserves {p.minutes} minutes, {p.days.length} jour{p.days.length>1?'s':''} par semaine à ton comeback {modes[p.mode].toLowerCase()}.</p>
  <div className="reviewPlan">{p.mode!=='business'&&<div><Dumbbell size={19}/><span><b>{p.sport===sports.at(-1)?p.sportDetail:p.sport}</b><small>{(p.zones||[zones[0]]).join(' · ')} · {p.equipment}</small></span></div>}{p.mode!=='sport'&&<div><TrendingUp size={19}/><span><b>{p.project}</b><small>{p.specialty||p.sector} · {p.priority&&p.priority!==priorities[0]?p.priority:stages[p.stage]}</small></span></div>}</div><label>Qu’est-ce qui te donne envie de revenir ?<textarea rows={3} value={p.why} placeholder="Je veux pouvoir me dire que…" onChange={e=>patch({why:e.target.value})} maxLength={300}/></label>
  {group('Quel ton préfères-tu ?',['Direct','Encourageant'],'tone',true)}<div className="hint">{p.tone?'Ton objectif compte toujours.':'Hé, souviens-toi de ce que tu t’étais promis.'} On s’y remet cinq minutes ?</div></>}
+ {last&&!edit&&app.local&&<small>En démarrant, tu lances tes 3 jours gratuits. {app.temporary?'Session temporaire uniquement.':'Ton parcours sera enregistré sur cet appareil.'} <button type="button" className="link" onClick={()=>open('legal','Confidentialité')}>Confidentialité</button></small>}
  <div className="row">{step>0&&<IconBtn title="Étape précédente" onClick={()=>go(step-1)}><ArrowLeft/></IconBtn>}<Button disabled={saving||(!p.days.length&&current==='Ton rythme')}>{last?(edit?'Enregistrer':'Démarrer mon comeback'):'Continuer'}</Button></div>
  </form></div></div>
 }

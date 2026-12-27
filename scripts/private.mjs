@@ -16,6 +16,8 @@ const account=accounts[0].id
 const {subdomain}=await cf('accounts/'+account+'/workers/subdomain')
 const cfg=JSON.parse(fs.readFileSync('wrangler.jsonc','utf8'))
 if(!subdomain||!cfg.assets.run_worker_first||cfg.vars.MODE!=='private'||cfg.vars.SALES!=='off'||cfg.preview_urls!==false||cfg.routes||cfg.name!=='comeback-prive-25')throw Error('Contrôle privé refusé')
+const site=cfg.vars.PUBLIC_ORIGIN
+if(site!=='https://comebackappio.com')throw Error('Domaine non reconnu')
 const origin='https://'+cfg.name+'.'+subdomain+'.workers.dev'
 const secrets={PRIVATE_DIGEST:env.PRIVATE_DIGEST||fs.readFileSync('private.sha256','utf8').trim()}
 if(!/^[a-f0-9]{64}$/.test(secrets.PRIVATE_DIGEST))throw Error('Clé de test requise')
@@ -27,6 +29,25 @@ try{
  const r=spawnSync('./node_modules/.bin/wrangler',['deploy','--secrets-file',file],{env:{...env,CLOUDFLARE_ACCOUNT_ID:account,WRANGLER_SEND_METRICS:'false'},stdio:'inherit'})
  if(r.status!==0)throw Error('Échec du déploiement privé')
 }finally{fs.rmSync(dir,{recursive:true,force:true})}
+const publicCheck=async()=>{
+ const get=path=>fetch(site+path,{redirect:'manual',signal:AbortSignal.timeout(9000)})
+ const page=await get('/')
+ if(page.status!==200||!page.headers.get('content-type')?.includes('text/html')||!(await page.text()).includes('src="/app.js"'))throw Error('Page publique absente '+page.status)
+ const profile=await get('/api/me')
+ if(!profile.ok||profile.headers.has('set-cookie')||!profile.headers.get('cache-control')?.includes('no-store'))throw Error('Démarrage visiteur indisponible')
+ const v=await profile.json()
+ if(v.local!==true||v.admin!==false||v.sales!==false||v.profile!==null||Object.keys(v.info).length)throw Error('Profil public incorrect')
+ for(const [path,type] of Object.entries({'/app.js':'javascript','/app.css':'css','/sw.js':'javascript','/hero.webp':'image/webp','/launch.webp':'image/webp','/app.webmanifest':'json','/mark.svg':'image/svg','/badge-v4.png':'image/png','/maskable-v4-512.png':'image/png'})){
+  const r=await get(path)
+  if(r.status!==200||!r.headers.get('content-type')?.includes(type))throw Error('Ressource invalide '+path+' '+r.status)
+  await r.body?.cancel()
+ }
+ for(const path of ['/owner','/api/admin','/api/checkout','/api/export']){
+  const r=await get(path)
+  if(r.status!==401||!r.headers.get('cache-control')?.includes('no-store'))throw Error('Contrôle privé non validé '+path+' '+r.status)
+ }
+ console.log('Domaine HTTPS vérifié '+site+' : page, ressources, installation, visiteur sans données, administration et paiement verrouillés.')
+}
 for(let n=0;n<10;n++){
  try{
    for(const p of ['/','/index.html','/hero.webp','/launch.webp','/mountain.webp','/dawn.webp','/climb-ridge.webp','/mark.svg','/app.js','/api/me','/api/checkout','/app.webmanifest']){
@@ -37,7 +58,8 @@ for(let n=0;n<10;n++){
     const r=await fetch(origin+p)
     if(r.status!==200||!r.headers.get('content-type')?.includes('image/png')) throw Error('Image de notification inaccessible '+p+' '+r.status)
    }
-   console.log('Icônes de notification accessibles sans session ; données et application verrouillées.')
+   await publicCheck()
+   console.log('Icônes accessibles, données isolées et accès workers.dev privé.')
    console.log('Accès privé OK. URL vérifiée '+origin)
    process.exit(0)
  }catch(e){if(n===9)throw e;await new Promise(r=>setTimeout(r,3500))}

@@ -26,7 +26,7 @@ before(async()=>{dir=await mkdtemp(join(tmpdir(),'comeback-security-'));await bu
 after(async()=>{if(dir)await rm(dir,{recursive:true,force:true})})
 const respond=v=>Response.json(v)
 const ready=async (f)=>{for(let i=0;i<100;i++){if(f())return;await new Promise(r=>setTimeout(r,25))}assert.fail('service simulé sans réponse')}
-const make=(mode='private')=>{
+const make=(mode='private',publicOrigin='')=>{
  const network={mail:[],calls:[],offer:{...offer},checkoutBody:null,payment:null,member:null}
  const outbound=async req=>{
   const u=new URL(req.url);network.calls.push([req.method,u.hostname,u.pathname])
@@ -41,7 +41,7 @@ const make=(mode='private')=>{
   }
   throw Error('Aucun réseau réel autorisé dans les tests')
  }
- const options={name:'audit',rootPath:dir,modules:true,scriptPath:'worker.mjs',compatibilityDate:'2026-12-01',compatibilityFlags:['nodejs_compat'],bindings:{...env,MODE:mode,SALES:mode==='private'?'off':'on',PAYMENT_RECONCILIATION:'on',PRIVATE_DIGEST:digest(fakeOwner),TESTER_DIGEST:digest(fakeTester),WHOP_CHECKOUT_API_KEY:'fake',WHOP_PRODUCTS_API_KEY:'fake',WHOP_WEBHOOK_SECRET:secret,BREVO_API_KEY:'fake',MAIL_FROM:'test@example.invalid'},durableObjects:{CORE:{className:'Comeback',useSQLite:true}},serviceBindings:{ASSETS:()=>new Response('local test asset')},outboundService:outbound,unsafeInspectDurableObjects:true}
+ const options={name:'audit',rootPath:dir,modules:true,scriptPath:'worker.mjs',compatibilityDate:'2026-12-01',compatibilityFlags:['nodejs_compat'],bindings:{...env,PUBLIC_ORIGIN:publicOrigin,MODE:mode,SALES:mode==='private'?'off':'on',PAYMENT_RECONCILIATION:'on',PRIVATE_DIGEST:digest(fakeOwner),TESTER_DIGEST:digest(fakeTester),WHOP_CHECKOUT_API_KEY:'fake',WHOP_PRODUCTS_API_KEY:'fake',WHOP_WEBHOOK_SECRET:secret,BREVO_API_KEY:'fake',MAIL_FROM:'test@example.invalid'},durableObjects:{CORE:{className:'Comeback',useSQLite:true}},serviceBindings:{ASSETS:()=>new Response('local test asset')},outboundService:outbound,unsafeInspectDurableObjects:true}
  return {m:new Miniflare(convertV4MiniflareOptions(options)),network}
 }
 const cookie=r=>r.headers.get('set-cookie')?.split(';')[0]
@@ -160,5 +160,27 @@ test('Worker public simulé : inscription vérifiée, essai sans carte, prix blo
   const reset=await post(m,'/api/reset',{email:'a@example.invalid',code:backup,password:'another-safe-test-password'});assert.equal(reset.status,200)
   assert.equal((await post(m,'/api/reset',{email:'a@example.invalid',code:backup,password:fakePass})).status,400)
   assert.equal((await json(await call(m,'/api/me',{cookies:s}))).profile,null)
+ }finally{await m.dispose()}
+})
+
+test('Découverte sur le domaine : visiteur sans données privées, les espaces restent séparés',async()=>{
+ const {m,network}=make('private',origin)
+ try{
+  for(const path of ['/','/app.js','/app.css','/sw.js','/app.webmanifest','/hero.webp'])assert.equal((await call(m,path)).status,200,path)
+  const me=await call(m,'/api/me')
+  assert.equal(me.status,200);assert.equal(me.headers.get('set-cookie'),null)
+  assert.match(me.headers.get('cache-control'),/no-store/)
+  const guest=await me.json()
+  assert.equal(guest.local,true);assert.equal(guest.profile,null);assert.equal(guest.admin,false);assert.equal(guest.sales,false)
+  assert.equal((await call(m,'/',{url:'https://private.invalid'})).status,401)
+  assert.equal((await call(m,'/owner')).status,401)
+  for(const path of ['/api/admin','/api/checkout','/api/state','/api/signup','/api/export'])assert.equal((await post(m,path,{})).status,401,path)
+  const own=cookie(await unlock(m,fakeOwner))
+  assert.equal((await call(m,'/owner',{cookies:own})).status,303)
+  const privateMe=await json(await call(m,'/api/me',{cookies:own}))
+  assert.equal(privateMe.admin,true);assert.equal(privateMe.private,true);assert(!privateMe.local)
+  await post(m,'/lock',{},own)
+  assert.deepEqual(await json(await call(m,'/api/me',{cookies:own})),guest)
+  assert.equal(network.calls.length,0)
  }finally{await m.dispose()}
 })

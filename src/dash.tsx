@@ -14,7 +14,7 @@ export function Dash(){
  const {s,d,open,tab,nav,app}=ui(),p=s.p
  const tabs=[['Aujourd’hui',House],['Planning',CalendarDays],...(p.mode==='sport'?[]:[['Business',BriefcaseBusiness]]),['Progrès',ChartNoAxesCombined],['Profil',UserRound]]
  return <div className="dash"><header className="wrap"><Logo/><nav>{tabs.map(([t,Icon]:any)=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>nav(t)}><Icon size={18}/>{t}</button>)}</nav>
- <div className="actions"><IconBtn title="Mes notifications" onClick={()=>open('reminders')}><Bell size={20}/></IconBtn><button className="avatar" aria-label="Mon profil" onClick={()=>nav('Profil')}>{p.name.charAt(0).toUpperCase()}</button></div></header>
+ <div className="actions"><IconBtn title={app.local?"Programmer un rappel":"Mes notifications"} onClick={()=>open('reminders')}><Bell size={20}/></IconBtn><button className="avatar" aria-label="Mon profil" onClick={()=>nav('Profil')}>{p.name.charAt(0).toUpperCase()}</button></div></header>
  <div className="wrap inner" key={tab}>{tab==='Aujourd’hui'?<Today/>:tab==='Planning'?<Calendar/>:tab==='Business'&&p.mode!=='sport'?<Business/>:tab==='Progrès'?<Results/>:<Settings/>}<Footer/></div></div>
 }
 function Today(){
@@ -24,7 +24,8 @@ function Today(){
  return <main className="focusWidth todayPage stack">
  <div className="row top todayTop"><div><Label>{nice(d)}</Label><h2>{!next&&list.length?'Bien joué,':'À toi,'} <em>{p.name}.</em></h2></div>
  <button onClick={()=>nav('Progrès')} aria-label="Voir mes progrès"><Badge><Flame size={16}/>{st.streak} j</Badge></button></div>
- {a.trialUntil>0&&<button className="row trialLine" onClick={()=>nav('Profil')}>Essai gratuit · {Math.max(1,hours)} h restantes <ChevronRight size={16}/></button>}
+ {app.local&&app.temporary&&<div className="warn">Session temporaire · Exporte ta progression avant de fermer cette page.</div>}
+ {a.trialUntil>0&&<button className="row trialLine" onClick={()=>nav('Profil')}>{app.local?'Découverte gratuite':'Essai gratuit'} · {Math.max(1,hours)} h restantes <ChevronRight size={16}/></button>}
  {a.trialUntil>0&&app.capacity.full&&<button className="hint" onClick={()=>open('waiting')}>Abonnements complets · Voir la liste d’attente <ChevronRight size={16}/></button>}
  <Expedition s={s} d={d}/>
  <button className="reliefLink" onClick={()=>open('mountain')}><Mountain size={17}/> Mon objectif en 3D <ChevronRight size={16}/></button>

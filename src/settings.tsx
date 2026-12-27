@@ -1,3 +1,4 @@
+import {GuestSettings} from './guest'
 import {PaymentOptions} from './availability'
 import React,{useEffect,useState} from 'react'
 import {Bell,CalendarDays,Settings2,Download,ArrowRight,ChevronRight,LogOut,KeyRound,FileText,ShieldCheck,Check,Plus,LockKeyhole,Mail,LifeBuoy,Wallet} from 'lucide-react'
@@ -5,6 +6,7 @@ import {api,ui,Button,Field,Label,saveFile,Logo,Footer,Choices} from './ui'
 import {modes} from './plan'
 export function Settings(){
  const {app,s,open,notify,showPreview}=ui(),a=app.profile
+ if(app.local)return <GuestSettings/>
  const exportData=async()=>saveFile(new Blob([JSON.stringify(await api('export',{}),null,2)],{type:'application/json'}),'COMEBACK-donnees.json')
  const list=(items:any[])=>items.map(([t,Icon,op])=><button key={t} className="line textleft" onClick={()=>typeof op==='function'?op():open(op)}><Icon size={20}/><span className="grow">{t}</span><ChevronRight size={17}/></button>)
  return <><div className="top"><Label>Mon profil</Label><h2>{s.p.name}</h2><p>{a.email}</p></div><div className="grid2"><div className="stack">

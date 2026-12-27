@@ -1,3 +1,4 @@
+import {discovery,guest} from './discovery.js'
 import {capacity,verifyOffer,verifyCheckout} from './capacity.js'
 import {paymentOK} from './billing.js'
 import {boundedText,accepted,validRevision,opaqueCode} from './security.js'
@@ -30,7 +31,16 @@ export default {async fetch(req,e){
    return harden(await e.ASSETS.fetch(new Request(url,req)))
   }
   if((req.method==='GET'||req.method==='HEAD')&&['/badge-v4.png','/icon-v4-192.png','/icon-v4-512.png','/maskable-v4-512.png'].includes(url.pathname))return harden(await e.ASSETS.fetch(req))
+  const route=discovery(req,e)
+  if(route==='asset'){
+   const res=harden(await e.ASSETS.fetch(req))
+   if(res.ok)res.headers.delete('X-Robots-Tag')
+   return res
+  }
+  // Visitors without a gate never need the private database to start.
+  if(route==='guest'&&!/(^|;\s*)__Host-cbg=/.test(req.headers.get('Cookie')||''))return harden(J(guest()))
   const result=await e.CORE.getByName(e.MODE==='production'?'live':'private').fetch(req)
+  if(route==='guest'&&result.status===401)return harden(J(guest()))
   if(result.headers.get('x-cb-asset')==='1')return harden(await e.ASSETS.fetch(req))
   return harden(result)
  }catch{return harden(Response.json({error:'Serveur momentanément indisponible.'},{status:503}))}
@@ -93,9 +103,9 @@ export class Comeback extends DurableObject{
    this.run('INSERT INTO sessions VALUES(?,?,?)',sha(key),role+':'+digest,t+age)
    return new Response(null,{status:303,headers:{Location:'/','Set-Cookie':cookie('g',key,age/1000)}})
   }
+  if(path==='/owner'&&!post)return owner?new Response(null,{status:303,headers:{Location:'/'}}):gatePage()
   if(!owner&&!tester&&!this.live)return path==='/'?gatePage():Response.json({error:'Accès privé requis.'},{status:401})
   if(this.live&&url.origin!==e.APP_ORIGIN)fail(403,'Adresse non reconnue.')
-  if(path==='/owner'&&!owner)return gatePage()
   if(path==='/lock'&&post){
    this.run('DELETE FROM sessions WHERE key IN (?,?)',gate,session)
    return new Response(null,{status:303,headers:{Location:'/','Set-Cookie':cookie('g','',0)}})
@@ -109,7 +119,7 @@ export class Comeback extends DurableObject{
   if(op==='me'&&!post){
     if(a){this.rate('me:'+a.uid,120,60000);if(this.live&&!a.active){await this.reconcile(a);a=this.first('SELECT * FROM accounts WHERE uid=?',a.uid)}}
     const access=a&&(!this.live||inTrial(a,t)||await this.access(a))
-    return J({info,admin,capacity:this.capacity.status(a?.uid,t),private:!this.live,sales,mail:this.live&&mailOK(e),pub:this.get('vapid').pub,profile:a?{trialUntil:this.live?trialUntil(a):0,serverNow:t,email:a.email,uid:a.uid,revision:a.revision,state:access?JSON.parse(a.state||'null'):null,access,paid:a.paid,manage:a.manage,device:!!this.first('SELECT uid FROM devices WHERE uid=?',a.uid),tickets:this.run('SELECT key,kind,created,status FROM tickets WHERE uid=? ORDER BY created DESC',a.uid)}:null})
+    return J({info:admin||sales?info:{},admin,capacity:this.capacity.status(a?.uid,t),private:!this.live,sales,mail:this.live&&mailOK(e),pub:this.get('vapid').pub,profile:a?{trialUntil:this.live?trialUntil(a):0,serverNow:t,email:a.email,uid:a.uid,revision:a.revision,state:access?JSON.parse(a.state||'null'):null,access,paid:a.paid,manage:a.manage,device:!!this.first('SELECT uid FROM devices WHERE uid=?',a.uid),tickets:this.run('SELECT key,kind,created,status FROM tickets WHERE uid=? ORDER BY created DESC',a.uid)}:null})
   }
   if(op==='admin-stock'&&admin&&!post){
    this.rate('admin-stock:'+ip,6,60000)

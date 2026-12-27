@@ -4,7 +4,8 @@ export const Context=createContext<any>(null)
 export const ui=()=>useContext(Context)
 export async function api(op:string,b?:any){
  const r=await fetch('/api/'+op,b===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})
- const j=await r.json().catch(()=>({}))
+ const j=await r.json().catch(()=>null)
+ if(!j||typeof j!=='object'||(op==='me'&&r.ok&&(!j.capacity||!('profile' in j))))throw Object.assign(Error('Réponse indisponible. Réessaie dans un instant.'),{status:r.status})
  if(!r.ok)throw Object.assign(Error(j.error||'Connexion interrompue. Réessaie.'),{code:j.code,status:r.status})
  return j
 }
@@ -28,18 +29,19 @@ export function Dialog({children,title,wide=false,sticky=false}:any){
 let prompt:any
 window.addEventListener('beforeinstallprompt',(e)=>{e.preventDefault();prompt=e})
 export function Install(){
+ const {app}=ui()
  const [installed,set]=useState(matchMedia('(display-mode: standalone)').matches||(navigator as any).standalone)
  const [manual,show]=useState(!prompt)
  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
  async function go(){if(!prompt)return show(true);try{const e=prompt;prompt=null;await e.prompt();if((await e.userChoice).outcome==='accepted')set(true);else show(true)}catch{show(true)}}
  return <div className="stack"><Label>Sur ton écran d’accueil</Label><h2>{installed?'Application ajoutée':'Installer COMEBACK'}</h2>
- {installed?<p>Tu peux maintenant ouvrir l’application depuis ton écran d’accueil.</p>:<><p>Retrouve tes missions en un geste, avec la même progression et les mêmes identifiants.</p>
+ {installed?<p>Tu peux maintenant ouvrir l’application depuis ton écran d’accueil.</p>:<><p>{app.local?'Pour retrouver ta progression, installe COMEBACK avant de démarrer ton parcours.':'Retrouve tes missions en un geste, avec la même progression et les mêmes identifiants.'}</p>
  {!manual?<Button onClick={go} icon={false}><Download/> Installer sur cet appareil</Button>:<ol className="steps">{(ios?['Ouvre cette page dans Safari.','Appuie sur le bouton Partager.','Choisis « Sur l’écran d’accueil », puis « Ajouter ».']:['Ouvre cette page dans Chrome ou Edge, en dehors du navigateur d’une messagerie.','Ouvre le menu ⋮ en haut du navigateur.','Choisis « Ajouter à l’écran d’accueil » ou « Installer COMEBACK », puis confirme.']).map(s=><li key={s}>{s}</li>)}</ol>}
- <p className="muted">L’installation dépend du navigateur. Une connexion est nécessaire pour synchroniser tes données.</p></>}</div>
+ <p className="muted">L’installation dépend du navigateur. {app.local?'Le stockage peut différer de celui du navigateur.':'Une connexion est nécessaire pour synchroniser tes données.'}</p></>}</div>
 }
 export function Footer(){
  const {open,app}=ui()
- return <footer><Logo/><div>{['Mentions légales','Confidentialité','CGU','CGV','Résilier votre contrat','Renoncer au contrat ici','Remboursement'].map(k=><button key={k} onClick={()=>open('legal',k)}>{k}</button>)}
+ return <footer><Logo/><div>{(app.local?['Confidentialité','Conditions d’utilisation']:['Mentions légales','Confidentialité','CGU','CGV','Résilier votre contrat','Renoncer au contrat ici','Remboursement']).map(k=><button key={k} onClick={()=>open('legal',k)}>{k}</button>)}
  {app.admin&&<button onClick={()=>open('admin')}>Administration</button>}
  {(app.private||app.admin)&&<form action="/lock" method="post"><button>Verrouiller</button></form>}</div></footer>
 }
