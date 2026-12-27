@@ -1,0 +1,48 @@
+name: Contrôle COMEBACK sans commande
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/integrations.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrations:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Vérifier les accès sans exposer de clé ni de donnée client
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WHOP_PRODUCTS_API_KEY: ${{ secrets.WHOP_PRODUCTS_API_KEY }}
+          WHOP_WEBHOOK_SECRET: ${{ secrets.WHOP_WEBHOOK_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+        run: |
+          node --input-type=module <<'JS'
+          const env=process.env
+          for(const k of ['BREVO_API_KEY','RESEND_API_KEY','MAIL_FROM','WHOP_WEBHOOK_SECRET'])console.log('CB configuration GitHub',k,Boolean(env[k]))
+          const read=async(base,path,token,headers={})=>{
+            if(!token)return null
+            const r=await fetch(base+path,{headers:{Authorization:'Bearer '+token,...headers},redirect:'error',signal:AbortSignal.timeout(8000)})
+            return r.ok?await r.json():null
+          }
+          const cf=p=>read('https://api.cloudflare.com/client/v4/',p,env.CLOUDFLARE_API_TOKEN)
+          const api=p=>read('https://api.whop.com/api/v1/',p,env.WHOP_PRODUCTS_API_KEY,{'Api-Version-Date':'2026-12-16-2'})
+          const zone=(await cf('zones?name=comebackappio.com'))?.result?.find(r=>r.name==='comebackappio.com')
+          if(zone){
+            const keys=(await cf('accounts/'+zone.account.id+'/workers/scripts/comeback-prive-25/secrets'))?.result
+            if(keys)for(const k of ['BREVO_API_KEY','RESEND_API_KEY','MAIL_FROM','WHOP_WEBHOOK_SECRET'])console.log('CB configuration Worker',k,keys.some(x=>x.name===k))
+            const dns=(await cf('zones/'+zone.id+'/dns_records?per_page=100'))?.result
+            if(dns)console.log('CB DNS',JSON.stringify({resend:dns.some(x=>x.name.startsWith('resend._domainkey.')),brevo:dns.some(x=>/^brevo[0-9]*\._domainkey\./.test(x.name)),mx:dns.some(x=>x.type==='MX'&&x.name===zone.name)}))
+          }
+          const account='biz_qv7kuIQzGpCaXk',variant='plan_SNCZuXgIiC8l6'
+          const perms=await api('permissions?'+new URLSearchParams({resource_id:account,actions:'member:basic:read,payment:basic:read,member:email:read'}))
+          for(const action of ['member:basic:read','payment:basic:read','member:email:read'])console.log('CB accès',action,perms?.data?.some(x=>x.action===action&&x.granted))
+          for(const route of ['memberships','payments']){
+            const page=await api(route+'?'+new URLSearchParams({account_id:account,variant_id:variant,include_total_count:'true',first:0}))
+            console.log('CB lecture',route,Number.isInteger(page?.page_info?.total_count),page?.page_info?.total_count===0?'vide':'à vérifier')
+          }
+          JS
