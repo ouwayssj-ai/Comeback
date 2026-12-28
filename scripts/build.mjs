@@ -16,6 +16,6 @@ for(const n of [192,512]){
  await sharp(Buffer.from(color)).png().toFile('dist/icon'+n+'.png')
 }
 await sharp(Buffer.from(wrap(inner,bg,512,24))).png().toFile('dist/maskable-v4-512.png')
-await sharp(Buffer.from(wrap(inner.replace(/#ff762b|#fff9f3/g,'#ffffff'),'',96,9))).png().toFile('dist/badge-v4.png')
+await sharp(Buffer.from(wrap(inner.replace(/#c5ff38|#fff9f3/g,'#ffffff'),'',96,9))).png().toFile('dist/badge-v4.png')
 await build({entryPoints:{app:'src/main.tsx'},outdir:'dist',bundle:true,jsx:'automatic',minify:true,external:['/hero.webp','/paths.webp','/dawn.webp','/climb-ridge.webp','/launch.webp','/mountain.webp'],target:'es2022',loader:{'.woff2':'file','.woff':'file'},legalComments:'eof',define:{'process.env.NODE_ENV':'"production"'}})
 if(process.env.GITHUB_ACTIONS==='true')await import('./smoke.mjs')

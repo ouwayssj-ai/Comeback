@@ -24,7 +24,7 @@ export function htmlLetter(subject,text,origin,lang='fr'){
   if(origin&&line===origin)return '<a href="'+escape(origin)+'/" style="color:#ff985b">'+(en?'Open COMEBACK':'Ouvrir COMEBACK')+'</a>'
   return escape(line)
  }).join('<br>')
- return '<!doctype html><html lang="'+(en?'en':'fr')+'"><meta charset="utf-8"><body style="margin:0;padding:24px 12px;background:#0b0b0d"><div style="max-width:480px;margin:auto;padding:28px 22px;background:#19191d;color:#fafafa;border-radius:18px;font:16px/1.55 Arial,sans-serif"><div style="font-size:19px;font-style:italic;letter-spacing:1px;color:#ff873f"><b>COMEBACK</b></div><h1 style="font-size:25px;line-height:1.2">'+escape(subject)+'</h1><p style="color:#e5e5e8">'+body+'</p><div style="margin-top:24px;border-top:1px solid #444;padding-top:16px;color:#b8b8bf;font-size:13px">COMEBACK · Sport &amp; Business</div></div></body></html>'
+ return '<!doctype html><html lang="'+(en?'en':'fr')+'"><meta charset="utf-8"><body style="margin:0;padding:24px 12px;background:#0b0b0d"><div style="max-width:480px;margin:auto;padding:28px 22px;background:#19191d;color:#fafafa;border-radius:18px;font:16px/1.55 Arial,sans-serif"><div style="font-size:19px;font-style:italic;letter-spacing:1px;color:#ff873f"><b>COMEBACK</b></div><h1 style="font-size:25px;line-height:1.2">'+escape(subject)+'</h1><p style="color:#e5e5e8">'+body+'</p><div style="margin-top:24px;border-top:1px solid #444;padding-top:16px;color:#b8b8bf;font-size:13px">COMEBACK · Sport &amp; Discipline</div></div></body></html>'
 }
 export async function sendMail(env,to,subject,textContent,unique,lang='fr'){
  if(!mailOK(env)||!email.safeParse(to).success)return false

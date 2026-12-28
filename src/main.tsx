@@ -2,7 +2,7 @@ import {Subscription,SignInResult} from './subscription'
 import {supportPage} from './contact.js'
 import {tr,applyLanguage,initialLanguage,languageKey,supported,missionTitle} from './locale.js'
 import {GuestDaily,CalendarReminder,GuestInfo,localStore} from './guest'
-import {loadLocal,localProfile,writeLocal,storageKey} from './discovery.js'
+import {readSetup,loadLocal,localProfile,writeLocal,storageKey} from './discovery.js'
 import {QueuePanel} from './availability'
 import {ReliefCard} from './summit'
 import {Offer,Message} from './studio'
@@ -19,6 +19,7 @@ import './motion.css'
 import './refine.css'
 import './guide.css'
 import './journey.css'
+import './sport.css'
 import {Celebration} from './ascent'
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 const resetKey=location.hash.startsWith('#reset=')?location.hash.slice(7):''
@@ -38,7 +39,7 @@ function App(){
   window.addEventListener('storage',sync)
   return ()=>window.removeEventListener('storage',sync)
  },[])
- const [app,set]=useState<any>(),[mode,setMode]=useState('total'),[tab,page]=useState('Aujourd’hui'),[selected,date]=useState(''),[historyStack,push]=useState<any[]>(verifyKey?[['verify',null]]:resetKey?[['reset',null]]:[]),[toast,msg]=useState(''),[offline,down]=useState(false),[,clock]=useState(0)
+ const [app,set]=useState<any>(),[mode,setMode]=useState('sport'),[tab,page]=useState('Aujourd’hui'),[selected,date]=useState(''),[historyStack,push]=useState<any[]>(verifyKey?[['verify',null]]:resetKey?[['reset',null]]:[]),[toast,msg]=useState(''),[offline,down]=useState(false),[,clock]=useState(0)
  const [climb,showClimb]=useState<any>(null)
  const [visitor,preview]=useState(false)
  const showPreview=(enabled=true)=>{preview(enabled);push([]);window.scrollTo({top:0,behavior:'instant'})}
@@ -100,6 +101,7 @@ function App(){
   window.scrollTo({top:0,behavior:'instant'})
  }
  const refresh=async()=>{
+  try{readSetup(sessionStorage)}catch{}
   const v=await api('me')
   if(v.local){
    discoveryProfile(v)
@@ -124,7 +126,7 @@ function App(){
  }
  const backToTracks=()=>{
   set(v=>({...v,profile:null}))
-  requestAnimationFrame(()=>document.getElementById('parcours')?.scrollIntoView({behavior:'instant'}))
+  requestAnimationFrame(()=>window.scrollTo({top:0,behavior:'instant'}))
  }
  const notify=x=>{msg(x);clearTimeout(timer.current);timer.current=setTimeout(()=>msg(''),x.startsWith('Bienvenue')?1800:3300)}
  useEffect(()=>{
@@ -138,7 +140,11 @@ function App(){
  const replace=(name,data=null)=>push(v=>[...v.slice(0,-1),[name,data]])
  const close=()=>push(v=>v.slice(0,-1))
  const nav=(t,k='')=>{msg('');page(t);date(k);window.scrollTo({top:0,behavior:'instant'})}
- const a=app?.profile,s=a?.state,d=day(new Date(),s?.p.tz)
+ const a=app?.profile,raw=a?.state
+ // Keep old logs, notes and projects available for export. Future sessions use sport only.
+ const d=day(new Date(),raw?.p.tz)
+ const s=raw&&raw.p.mode!=='sport'?{...raw,p:{...raw.p,mode:'sport'},log:{...raw.log,
+  ...(raw.log[d]?.base?{[d]:{...raw.log[d],base:raw.log[d].done?.includes('sport')?raw.log[d].base.filter(t=>t.id==='sport'):undefined}}:{})}}:raw
  useEffect(()=>{
   if(!a?.access||!a.trialUntil)return
   if(app.local){
@@ -193,7 +199,7 @@ function App(){
  const [modal]=historyStack.at(-1)||[]
  if(offline)return <div className="fullpage"><div className="box stack"><Logo/><p>{tr("Impossible de joindre COMEBACK. Vérifie ta connexion puis réessaie.")}</p><button className="btn" onClick={()=>location.reload()}>{tr("Réessayer")}</button></div></div>
  if(!app)return <div className="fullpage"><Logo/></div>
- const contents=(data:any)=>({subscription:<Subscription/>,whopResult:<SignInResult status={data}/>,capacityPreview:app.admin?<QueuePanel simulate/>:null,waiting:app.capacity.full?<QueuePanel/>:null,mountain:s?<ReliefCard s={s} d={d} dialog/>:null,offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,verify:<Auth type="verify" resetKey={verifyKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:app.local||app.profile?.viaWhop?<GuestInfo name={data==='CGU'?'Conditions d’utilisation':data}/>:<Legal name={data==='Conditions d’utilisation'?'CGU':data}/>,reminders:app.local?<CalendarReminder/>:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>})
+ const contents=(data:any)=>({subscription:<Subscription lost={!!data?.lost}/>,whopResult:<SignInResult status={data}/>,capacityPreview:app.admin?<QueuePanel simulate/>:null,waiting:app.capacity.full?<QueuePanel/>:null,mountain:s?<ReliefCard s={s} d={d} dialog/>:null,offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,verify:<Auth type="verify" resetKey={verifyKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:app.local||app.profile?.viaWhop?<GuestInfo name={data==='CGU'?'Conditions d’utilisation':data}/>:<Legal name={data==='Conditions d’utilisation'?'CGU':data}/>,reminders:app.local?<CalendarReminder/>:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>})
  return <Context.Provider value={{lang,changeLanguage,s,d,app,save,startLocal,startDiscovery,leaveDiscovery,backToTracks,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify,showClimb,showPreview,visitor}}>
  {!a||visitor&&app.admin?<Landing/>:!a.access?(app.local?<GuestDaily/>:<Pay/>):!s?<Wizard/>:<Dash/>}
  {historyStack.map(([modal,data],i)=><Dialog key={i+modal} title={modal==='subscription'?'Abonnement COMEBACK':data&&typeof data==='string'&&modal==='legal'?data:'COMEBACK'} wide={['admin','legal','wizard','mountain'].includes(modal)} sticky={modal==='backup'} guardOutside={['session','wizard','custom','offer','deal','journal','message','letter'].includes(modal)}>{contents(data)[modal]}{i===historyStack.length-1&&toast&&<div role="status" className="toast insideToast">{toast}</div>}</Dialog>)}

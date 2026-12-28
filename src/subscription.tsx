@@ -1,17 +1,21 @@
 import React,{useState} from 'react'
 import {ArrowUpRight,Check,ChevronRight,CreditCard} from 'lucide-react'
-import {tr,locale} from './locale.js'
+import {storefront} from './discovery.js'
+import {tr,locale,language} from './locale.js'
 import {Button,Label,ui,api} from './ui'
 import {manageLink} from './contact.js'
 import './subscription.css'
 
 // The public preview and a confirmed Whop trial have different billing rules.
 // Only an authenticated account can get a checkout URL from the Worker.
+export function ExitTest(){
+ return <form action="/lock" method="post"><button className="planEntry" type="submit"><CreditCard size={19}/>{language()==='fr'?'Quitter le test et voir l’offre Whop':'Exit test and view Whop offer'}<ChevronRight size={17}/></button></form>
+}
 export function SubscriptionLink({compact=false}){
  const {open,app}=ui()
  return <button type="button" className={'planEntry'+(compact?' compact':'')} onClick={()=>open('subscription')}>
   <CreditCard size={19} aria-hidden="true"/>
-  <span>{app.local&&app.sales&&app.offerVersion?tr('S’abonner'):tr('Voir l’abonnement')}</span>
+  <span>{app.local&&app.sales&&app.offerVersion?tr('S’abonner avec Whop'):tr('Voir l’abonnement')}</span>
   <b>{tr('3,99 €')} <span>{tr('/ 30 j')}</span></b><ChevronRight size={17} aria-hidden="true"/>
  </button>
 }
@@ -71,7 +75,7 @@ export function PlanAction({dialog=false}){
  return <Button onClick={()=>enter('signup')}>{tr('S’abonner avec Whop')}</Button>
 }
 
-export function Subscription(){
+export function Subscription({lost=false}={}){
  const {app,open,close,replace,leaveDiscovery}=ui(),a=app.profile
  const account=!app.local&&a
  const available=app.offer?.sales||(!app.private&&app.sales&&(!app.local||!!app.offerVersion))
@@ -81,7 +85,7 @@ export function Subscription(){
  }
  if(account)return <div className="stack planSheet">
   <Label>COMEBACK</Label><h2>{tr('Mon abonnement')}</h2>
-  {app.private?<p>{tr('Accès privé · Aucun paiement')}</p>:<>
+  {app.private?<ExitTest/>:<>
    {a.access&&a.cancelAtEnd&&a.endsAt?<p>{tr('Renouvellement arrêté. Accès jusqu’au ')}{new Date(a.endsAt).toLocaleString(locale())}</p>:
     a.access&&a.phase==='trial'?<p>{tr('Essai Whop jusqu’au ')}{new Date(a.endsAt).toLocaleString(locale())}{tr('. Ensuite, 3,99 € TTC tous les 30 jours sauf résiliation avant cette date.')}</p>:
     a.access&&a.paid?<PlanTerms/>:<p>{tr('Ferme cette fenêtre pour retrouver les options de ton compte.')}</p>}
@@ -93,16 +97,17 @@ export function Subscription(){
  return <div className="stack planSheet">
   <Label>{tr('Abonnement COMEBACK')}</Label>
   <h2>{tr('Accès complet')}</h2>
+  {lost&&<small role="alert">{language()==='fr'?'Ce navigateur ne conserve pas tes réponses. Tu devras les saisir après la connexion.':'Your browser cannot save your answers. Fill them in again after sign-in.'}</small>}
   <ul className="planPerks">
-   {[tr('Sport, Business ou les deux'),tr('Missions adaptées à ton planning'),tr('Suivi de tes séances et de tes projets')].map(t=><li key={t}><Check size={17} aria-hidden="true"/>{t}</li>)}
+   {[...(language()==='fr'?['Séances de sport personnalisées','Chronomètre guidé','Série et progression']:['Personalized workouts','Guided timer','Streak and progress'])].map(t=><li key={t}><Check size={17} aria-hidden="true"/>{t}</li>)}
   </ul>
   <PlanTerms/>
-  {app.local&&<p>{tr('Après 3 jours sans carte, l’abonnement est nécessaire pour continuer ton parcours personnalisé.')}</p>}
+  {app.local&&!storefront(app)&&<p>{tr('Après 3 jours sans carte, l’abonnement est nécessaire pour continuer ton parcours personnalisé.')}</p>}
   {available&&(app.whopTrial||app.offer?.whopTrial)&&<p>{tr('À la confirmation sur Whop, tu paies 0 € pendant 3 jours. Un moyen de paiement est demandé. Résilie avant la fin de l’essai pour éviter le premier débit.')}</p>}
   <button className="link" type="button" onClick={()=>open('legal','CGV')}>{tr("Conditions de vente et remboursement")}</button>
   <PlanAction dialog/>
-  {app.local&&!a&&<Button style="secondary" onClick={choose}>{tr('Essayer 3 jours sans carte')}</Button>}
-  {app.local&&a&&<button className="link" onClick={close}>{tr('Retour à ma journée')}</button>}
+  {app.local&&!storefront(app)&&!a&&<Button style="secondary" onClick={choose}>{tr('Essayer 3 jours sans carte')}</Button>}
+  {app.local&&a?.state&&<button className="link" onClick={close}>{tr('Retour à ma journée')}</button>}
   {available&&!app.offerVersion&&<button className="link" onClick={()=>app.offer?leaveDiscovery('login'):replace('login')}>{tr('J’ai déjà un compte')}</button>}
   <div className="planHelp"><button type="button" onClick={()=>replace('legal','Support')}>{tr('Support')}</button>
    <button type="button" onClick={()=>replace('legal','Résilier votre contrat')}>{tr('Résilier votre contrat')}</button></div>
