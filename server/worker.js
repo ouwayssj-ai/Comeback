@@ -22,15 +22,31 @@ const parse=(schema,value)=>{const a=schema.safeParse(value);if(!a.success)fail(
 const valid=pass=>{if(!code.safeParse(pass).success)fail(400,'Choisis un mot de passe de 10 à 128 caractères.');return pass}
 const harden=r=>{
  const res=new Response(r.body,r)
- for(const [k,v] of Object.entries({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Strict-Transport-Security':'max-age=31536000','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'self'; base-uri 'none'; script-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; connect-src 'self'",'Permissions-Policy':'geolocation=(), microphone=(), camera=()'}))res.headers.set(k,v)
+ // Native form navigations (/unlock and /lock) send Origin: null under
+ // no-referrer. Keep Origin on local submissions without disclosing the
+ // referring page to other sites. API responses and redirects stay private.
+ const html=/^text\/html(?:\s*;|$)/i.test(res.headers.get('Content-Type')||'')
+ for(const [k,v] of Object.entries({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Strict-Transport-Security':'max-age=31536000','Referrer-Policy':html?'same-origin':'no-referrer','X-Robots-Tag':'noindex, nofollow','Content-Security-Policy':"default-src 'self'; base-uri 'none'; script-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; connect-src 'self'",'Permissions-Policy':'geolocation=(), microphone=(), camera=()'}))res.headers.set(k,v)
  return res
+}
+// An old tab may still send a form with an opaque origin. Reject it before
+// reading any field, and link to a fresh GET instead of a blank error page.
+function deniedForm(req,path){
+ if(!['/unlock','/lock'].includes(path)||req.headers.get('Sec-Fetch-Mode')!=='navigate')return new Response(null,{status:403})
+ const en=/^en(-|,|;|$)/i.test(req.headers.get('Accept-Language')||'')
+ const unlock=path==='/unlock'
+ const retry=unlock?'/owner?ventes=1&amp;lang='+(en?'en':'fr'):'/'
+ const message=unlock?(en?'Your access code was not checked. Open a new login page in your browser.':'Ton code n’a pas été vérifié. Rouvre la page de connexion dans ton navigateur.'):(en?'Your session is still open. Reopen COMEBACK and lock it again.':'Ta session reste ouverte. Rouvre COMEBACK et verrouille-la à nouveau.')
+ return new Response(`<!doctype html><html lang="${en?'en':'fr'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>COMEBACK</title>
+ <body style="background:#0c0c0d;color:#fff;font:17px/1.5 system-ui;margin:12vh auto;padding:24px;max-width:440px">
+ <strong>COMEBACK</strong><p role="alert">${message}</p><a style="color:#ff985b" href="${retry}">${en?'Reopen COMEBACK':'Rouvrir COMEBACK'} →</a></body></html>`,{status:403,headers:{'Content-Type':'text/html;charset=UTF-8'}})
 }
 export default {async fetch(req,e){
  const url=new URL(req.url)
  try{
   if(e.MODE==='production'&&url.origin!==e.APP_ORIGIN)return harden(new Response(null,{status:403}))
   if(!['GET','HEAD','POST'].includes(req.method))return harden(new Response(null,{status:405}))
-  if(req.method==='POST'&&url.pathname!=='/api/whop'&&req.headers.get('Origin')!==url.origin)return harden(new Response(null,{status:403}))
+  if(req.method==='POST'&&url.pathname!=='/api/whop'&&req.headers.get('Origin')!==url.origin)return harden(deniedForm(req,url.pathname))
   if(+req.headers.get('Content-Length')>800000)return harden(new Response(null,{status:413}))
   // Notification image fetches can be anonymous in the background. Only these
   // generated brand images are exempt; app, manifest, accounts and APIs stay locked.

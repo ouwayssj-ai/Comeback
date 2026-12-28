@@ -53,6 +53,8 @@ const publicCheck=async()=>{
  }else if(v.sales||Object.keys(v.info).length)throw Error('Brouillon public ou achat avant publication')
  const setup=await get('/owner?ventes=1')
  if(setup.status!==401||!(await setup.text()).includes('value="sales"'))throw Error('Console des ventes indisponible')
+ if(setup.headers.get('referrer-policy')!=='same-origin'||page.headers.get('referrer-policy')!=='same-origin')throw Error('Origine des formulaires non conservée')
+ console.log('Formulaires de connexion et de verrouillage vérifiés sur le domaine public.')
  console.log('Accès propriétaire vérifié. Ventes sur le site : '+(v.sales?'ouvertes':v.offerVersion?'suspendues':'informations du vendeur non publiées'))
  const auth=await get('/connexion')
  const target=new URL(auth.headers.get('location')||'/',site)
