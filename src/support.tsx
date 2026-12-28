@@ -1,5 +1,6 @@
 import React,{useState} from 'react'
 import {tr} from './locale.js'
+import {privacyTexts} from './privacy.js'
 import {contact,manageLink,draftLink} from './contact.js'
 import {api,ui,Label,Button,Field,saveFile} from './ui'
 import {ArrowUpRight,Mail} from 'lucide-react'
@@ -94,14 +95,28 @@ export function PublicNotice({kind}){
  </form>
 }
 
+function PrivacyInfo({info}:any){
+ // Only translate unmodified template paragraphs. Custom text stays verbatim.
+ function paragraphs(field:string){
+  const standard=privacyTexts[field],value=info?.[field]||standard
+  return value.split(/\n\n/).map((part,i)=><p key={i} className="pre">{value===standard?tr(part):part}</p>)
+ }
+ return <>
+  <h4>{tr('Accès et conservation des données')}</h4>{paragraphs('data')}
+  <a className="link" href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noreferrer">{tr('Adresser une réclamation à la CNIL')}</a>
+  <h4>{tr('Prestataires et transferts de données')}</h4>{paragraphs('transfers')}
+  <p>{tr('En savoir plus sur les transferts')} · <a className="link" target="_blank" rel="noreferrer" href="https://www.cloudflare.com/cloudflare-customer-dpa/">Cloudflare</a> · <a className="link" target="_blank" rel="noreferrer" href="https://whop.com/privacy/">Whop</a> · <a className="link" target="_blank" rel="noreferrer" href="https://policies.google.com/privacy/frameworks?hl=fr">Google</a></p>
+ </>
+}
 export function Seller({terms=false,privacy=false}){
  const {app}=ui(),f=app.info
- if(!f?.company||app.private)return null
+ if(!f?.company||app.private)return privacy?<PrivacyInfo info={null}/>:null
  return <>
   <h4>{tr('Vendeur')}</h4>
   <p className="pre">{f.company} · {f.form}<br/>{f.address}<br/>{f.register}<br/>{f.vat}<br/>{f.phone} · {f.support}</p>
-  {privacy?<><h4>{tr('Données et finalités')}</h4><p className="pre">{f.data}</p><p className="pre">{f.transfers}</p></>:<>
-   <h4>{tr('Médiation')}</h4><p className="pre">{f.mediator}</p>
+  {privacy?<PrivacyInfo info={f}/>:<>
+   <h4>{tr('Médiation')}</h4>
+   <p>{tr('Pour obtenir de l’aide, écris au support. Si ta réclamation écrite ne permet pas de résoudre le litige, tu peux saisir gratuitement le médiateur indiqué ci-dessous.')}</p><p className="pre">{f.mediator}</p>
    {terms&&<div className="box"><h4>{tr('Garantie légale de conformité')}</h4><p className="pre">{f.guarantee}</p></div>}
   </>}
  </>
@@ -126,8 +141,8 @@ export function Terms(){
   <p>{tr('À l’attention de')} {f.company||contact.director} · {f.address&&f.address+' · '}{f.support||contact.support}<br/>{tr('Je vous notifie ma rétractation du contrat d’abonnement COMEBACK.')} {tr("Indique ton nom, ton adresse, la date de souscription, la référence et la date de la demande. Signe si tu utilises un courrier papier.")}</p>
   <h4>{tr('Remboursement')}</h4><Policy kind="Remboursement"/>
   <button type="button" className="link" onClick={()=>open('legal','Remboursement')}>{tr('Remboursement')}</button>
-  <h4>{tr('Garantie légale de conformité')}</h4>
-  <p>{tr('Le vendeur répond des défauts de conformité du service pendant la fourniture continue. Le consommateur peut notamment obtenir la mise en conformité sans frais, puis dans les cas prévus par la loi une réduction du prix ou la résolution du contrat. Les mises à jour nécessaires au maintien de la conformité sont incluses.')}</p>
+  {(!f.company||app.private)&&<><h4>{tr('Garantie légale de conformité')}</h4>
+  <p>{tr('Le vendeur répond des défauts de conformité du service pendant la fourniture continue. Le consommateur peut notamment obtenir la mise en conformité sans frais, puis dans les cas prévus par la loi une réduction du prix ou la résolution du contrat. Les mises à jour nécessaires au maintien de la conformité sont incluses.')}</p></>}
   <h4>{tr('Support')}</h4><Contact/>
   <button className="link" onClick={()=>window.print()}>{tr('Imprimer ou enregistrer en PDF')}</button>
  </div>

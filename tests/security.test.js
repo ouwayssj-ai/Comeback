@@ -709,6 +709,56 @@ async function shopFlow(m,network,order,version){
  const back='/auth/whop/callback?state='+auth.searchParams.get('state')
  return ()=>call(m,back+'&code=local',{cookies:cookie(r)})
 }
+test('Le brouillon propose les mentions techniques au seul propriétaire et préserve chaque saisie',async()=>{
+ const {m,network}=make('private',origin,shopConfig)
+ try{
+  const {admin,write,me,order,command}=await setShop(m,network)
+  const draft=async()=>json(await call(m,'/api/admin',{cookies:admin}))
+  const initial=await draft()
+  assert(!initial.legal&&!initial.shop.sales)
+  assert.deepEqual(initial.suggested.sort(),['company','data','director','guarantee','host','support','transfers'])
+  assert.equal(initial.info.company,initial.info.director)
+  assert.match(initial.info.host,/Cloudflare/)
+  for(const period of ['10 minutes','30 jours','24 heures','365 jours'])assert(initial.info.data.includes(period))
+  assert.match(initial.info.transfers,/États-Unis/)
+  assert.match(initial.info.transfers,/clauses contractuelles types/)
+  assert.match(initial.info.guarantee,/3 jours.*30 jours/)
+  assert.match(initial.info.guarantee,/vices cachés/)
+  for(const k of initial.suggested)assert(initial.info[k].length<=2000)
+  assert.deepEqual(fields.filter(k=>!initial.info[k]),['form','address','register','vat','phone','mediator'])
+  assert.equal((await write({...command,info:initial.info})).status,400)
+  const custom={company:'Nom privé',director:'Direction privée',support:'person@example.invalid',address:'Adresse privée',host:'Hébergeur saisi',transfers:'  ',data:'Durée personnalisée',guarantee:''}
+  assert.equal((await post(m,'/api/admin',{info:custom},admin)).status,200)
+  const edited=await draft()
+  assert.deepEqual(edited.suggested.sort(),['guarantee','transfers'])
+  assert.deepEqual(edited.info,{...custom,guarantee:initial.info.guarantee,transfers:initial.info.transfers})
+  assert.equal((await post(m,'/api/admin',{info:edited.info},admin)).status,200)
+  const saved=await draft()
+  assert.deepEqual(saved.info,edited.info)
+  assert.deepEqual(saved.suggested,[])
+  assert.deepEqual((await me()).info,{})
+  const tester=cookie(await unlock(m,fakeTester))
+  assert.deepEqual((await me(tester)).info,{})
+  assert.equal((await call(m,'/api/admin',{cookies:tester})).status,405)
+  assert.equal((await order('')).status,403)
+  assert.equal(network.calls.length,0)
+ }finally{await m.dispose()}
+})
+test('Les textes proposés ne sont publiés qu’après validation explicite du dossier complet',async()=>{
+ const {m,network}=make('private',origin,shopConfig)
+ try{
+  const {admin,write,me,command}=await setShop(m,network)
+  const draft=await json(await call(m,'/api/admin',{cookies:admin}))
+  const {guarantee,data,transfers}=draft.info
+  const info={...sellerInfo,guarantee,data,transfers}
+  assert.equal((await post(m,'/api/admin',{info},admin)).status,200)
+  assert.equal((await write({...command,info,authorized:false})).status,400)
+  assert.deepEqual((await me()).info,{})
+  assert(!network.calls.length)
+  assert.equal((await write({...command,info})).status,200)
+  assert.deepEqual((await me()).info,info)
+ }finally{await m.dispose()}
+})
 test('Ventes sur le site : seules les informations publiées par le propriétaire sont visibles, sans compte mail',async()=>{
  const {m,network}=make('private',origin,shopConfig)
  try{

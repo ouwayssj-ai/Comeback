@@ -4,7 +4,7 @@ import {currentDevice,isInstalled,pushStatus,validTimes} from './device.js'
 import {Language} from './language'
 import {GuestSettings} from './guest'
 import {PaymentOptions} from './availability'
-import React,{useEffect,useState} from 'react'
+import React,{useEffect,useRef,useState} from 'react'
 import {Bell,CalendarDays,Settings2,Download,ArrowRight,ChevronRight,LogOut,KeyRound,FileText,ShieldCheck,Check,Plus,LockKeyhole,Mail,LifeBuoy,Wallet} from 'lucide-react'
 import {api,ui,Button,Field,Label,saveFile,Logo,Footer,Choices,money} from './ui'
 import {modes} from './plan'
@@ -141,6 +141,7 @@ export function Reminders(){
 }
 const fields={company:'Nom légal ou raison sociale',form:'Forme juridique et capital si applicable',address:'Adresse du siège ou de domiciliation',register:'SIREN, immatriculation et ville du registre',vat:'N° TVA ou régime applicable',director:'Directeur de publication',phone:'Téléphone professionnel',support:'E-mail de support et de remboursement',mediator:'Médiateur de la consommation, adresse et site',host:'Hébergeur, raison sociale, adresse et téléphone',transfers:'Pays de traitement et garanties de transfert des données',data:'Durées de conservation, responsable et contact RGPD',guarantee:'Garantie légale des services numériques, encadré réglementaire et conditions applicables'}
 export function Admin(){
+ const form=useRef<HTMLFormElement>(null)
  const [authority,authorize]=useState(false),[failure,warn]=useState('')
  const [stock,report]=useState(''),[reading,checking]=useState(false),[budget,setBudget]=useState<any>()
  const verify=async()=>{
@@ -156,6 +157,14 @@ export function Admin(){
  useEffect(()=>{load()},[])
  if(!a)return <p>{tr("Chargement…")}</p>
  const missing=Object.keys(fields).filter(k=>!info[k]?.trim())
+ const firstMissing=()=>{
+  const field=form.current?.elements.namedItem(missing[0])
+  if(!(field instanceof HTMLElement))return
+  const panel=field.closest('details')
+  if(panel)panel.open=true
+  field.focus()
+  field.scrollIntoView({block:'center'})
+ }
  const save=async e=>{
   e.preventDefault()
   if(busy)return
@@ -200,11 +209,28 @@ export function Admin(){
  </div>}
  {failure&&<p role="alert" className="warn">{failure}</p>}
  <div className="hint">{tr("Ces informations apparaîtront sur les pages légales. Ne renseigne aucun mot de passe ni aucune clé. Vérifie les textes avant leur utilisation commerciale.")}</div>
- <details open><summary>{tr("Entreprise et support")} <Plus/></summary><form onSubmit={save} className="stack" onChange={e=>{if(e.target.name!=='authority')authorize(false)}}>{Object.entries(fields).map(([k,l])=><label key={k}>{tr(l)}{['guarantee','transfers','data','mediator','host'].includes(k)?<textarea rows={3} name={k} value={info[k]||''} maxLength={2000} onChange={e=>edit({...info,[k]:e.target.value})}/>:<input type={k==='support'?'email':'text'} name={k} value={info[k]||''} maxLength={300} onChange={e=>edit({...info,[k]:e.target.value})}/>}</label>)}<Button type="submit" name="draft" style={a.shop?'secondary':''} disabled={busy}>{a.shop?tr("Enregistrer le brouillon"):tr("Enregistrer les informations")}</Button>
+ <details open><summary>{tr("Entreprise et support")} <Plus/></summary><form ref={form} onSubmit={save} className="stack" onChange={e=>{if(e.target.name!=='authority')authorize(false)}}>
+ {a.shop&&!!a.suggested?.length&&<p>{tr('Les champs préremplis restent modifiables. Vérifie le nom légal du vendeur et les textes avant publication. Le brouillon reste privé.')}</p>}
+ {Object.entries(fields).map(([k,l])=>{
+  const long=['data','transfers','guarantee'].includes(k)
+  const attrs={name:k,id:'seller-'+k,value:info[k]||'',disabled:busy,
+   onChange:e=>edit({...info,[k]:e.target.value})}
+  return <div key={k}>
+   <label htmlFor={attrs.id}>{tr(l)}
+    {a.suggested?.includes(k)&&a.info[k]===info[k]&&<small style={{display:'block',marginTop:4}}>{tr('Prérempli · à vérifier')}</small>}
+    {long||['mediator','host'].includes(k)?<textarea rows={long?7:3} maxLength={2000} {...attrs}/>:<input type={k==='support'?'email':k==='phone'?'tel':'text'} maxLength={300} {...attrs}/>}
+   </label>
+   {a.shop&&k==='mediator'&&<small>{tr('Indique le médiateur auquel le vendeur a effectivement adhéré.')}</small>}
+   {a.shop&&k==='data'&&info.data===a.info.data&&<small>{tr('Après le traitement d’une demande ou d’un litige, pense à supprimer de Gmail les échanges devenus inutiles. COMEBACK ne peut pas le faire automatiquement.')}</small>}
+   {a.shop&&k==='guarantee'&&<a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000045981322" className="link" target="_blank" rel="noreferrer">{tr('Voir le modèle officiel sur Légifrance')}</a>}
+  </div>
+ })}
+ <Button type="submit" name="draft" style={a.shop?'secondary':''} disabled={busy}>{a.shop?tr("Enregistrer le brouillon"):tr("Enregistrer les informations")}</Button>
  {a.shop&&<>
   <label className="shopConsent"><input name="authority" type="checkbox" checked={authority} onChange={e=>authorize(e.target.checked)}/>
-   <span>{tr('Je confirme que les informations du vendeur sont exactes et peuvent être publiées, et que je dispose des autorisations nécessaires, notamment celle de mon représentant légal si je suis mineur.')}</span>
+   <span>{tr('Je confirme que les informations du vendeur sont exactes et peuvent être publiées, et que je dispose de toutes les autorisations nécessaires pour proposer cet abonnement.')}</span>
   </label>
+  {!!missing.length&&<button type="button" className="link" onClick={firstMissing}>{tr('Revenir au premier champ manquant')} · {tr(fields[missing[0]])}</button>}
   <Button name="publish" type="submit" disabled={busy||!authority||!!missing.length}>{a.shop.sales?tr('Publier les modifications'):tr('Publier et ouvrir les ventes')}</Button>
   {failure&&<p role="alert" className="warn">{failure}</p>}
  </>}</form></details>

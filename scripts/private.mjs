@@ -67,7 +67,9 @@ const publicCheck=async()=>{
    const app=await r.text()
    if(![contact.support,orders,'#resiliation','#retractation','#remboursement','#support'].every(v=>app.includes(v)))throw Error('Mise à jour des accès au support en attente')
    if(!['#abonnement','planEntry','planSheet','planClosed','whopOrder','admin-shop','/connexion','#cgv','whopConnect'].every(v=>app.includes(v))||/abonnement facultatif|optional subscription/i.test(app))throw Error('Mise à jour de l’abonnement en attente')
+   if(!['#confidentialite','365 jours','24 heures','seller-','LEGIARTI000045981322'].every(v=>app.includes(v)))throw Error('Mise à jour des informations de confidentialité en attente')
    if(app!==fs.readFileSync('dist/app.js','utf8'))throw Error('La version publiée ne correspond pas encore à la version testée')
+   console.log('Formulaire vendeur et textes de confidentialité présents dans la version en ligne.')
    console.log('Application publique identique au fichier testé, abonnement et support disponibles.')
   }else await r.body?.cancel()
  }
