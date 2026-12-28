@@ -1,0 +1,137 @@
+:root {
+ --a:#c5ff38;--ink:#090a09;--box:#181a18;--surface:#161816;--edge:#343733;--soft:#b6bdb3;--white:#fafbf8;
+ --glow:#c5ff38;--panel:#191c19;
+}
+body{background:var(--ink)}
+body .btn:not(.secondary):not(.danger),body .btn:not(.secondary):not(.danger):hover{
+ background:var(--a);border:0;color:#101407;box-shadow:none;border-radius:9px;min-height:54px;font-weight:800
+}
+body .btn:not(.secondary):not(.danger):hover{background:#d7ff72}
+body .btn.secondary,body .outline,body .iconbtn{background:#181b18;border-color:#393c37}
+body :is(.eyebrow,.missionMeta,.planEntry b,.planEntry>svg,.planPerks svg,.languagePicker svg,.link,.planHelp button,.dayPlan .upNext svg){color:var(--a)}
+body .planEntry,body .planEntry.compact{background:#171a16;border:1px solid #515c3b;border-radius:10px;padding:12px;gap:7px;min-height:52px;color:white;font-size:14px}
+body .planEntry:hover{border-color:var(--a);background:#21281a}
+body .planEntry b span{color:#ccd2c5}
+body :is(.choices,.daypick) button.selected{background:#252f18;color:var(--a);border-color:var(--a)}
+body input:not([type=checkbox],[type=range],[type=radio]),body textarea,body select{background:#141713;border-color:#41483b}
+body input{accent-color:var(--a)}
+body .avatar{background:var(--a);color:#070906}
+.athletics{background:#090a09}
+.athletics>header.wrap{position:relative;z-index:2;height:76px;min-height:0}
+.athletics .actions{gap:12px}
+.athletics .outline{width:42px;padding:0}
+.race{position:relative;isolation:isolate;margin-top:-76px;background:#050505;outline:0}
+.race:before,.race:after{content:'';position:absolute;inset:0;z-index:-1}
+.race:before{background:url(/hero.webp) right 35%/auto 110% no-repeat}
+.race:after{background:linear-gradient(90deg,#050505 3%,#050505ea 27%,transparent 69%),linear-gradient(0deg,#090a09,transparent 28%,transparent 86%,#090a09a6)}
+.raceCopy{padding:clamp(125px,11vw,200px) 0 70px;max-width:660px}
+.pace,.jTag{display:flex;align-items:center;gap:10px;font:800 11px/1.35 Manrope;letter-spacing:.16em;text-transform:uppercase;color:var(--a)}
+.pace i{display:block;width:24px;height:13px;transform:skew(-22deg);background:repeating-linear-gradient(90deg,var(--a) 0 5px,transparent 5px 8px)}
+.race .raceCopy h1,.athletics main h2,.dash .inner h2,.jPanel h1,.planSheet h2{
+ font:400 clamp(68px,7.2vw,119px)/1.01 Anton,Impact,sans-serif;letter-spacing:-.018em;text-transform:uppercase;transform:none;margin:17px 0;text-wrap:initial
+}
+.raceCopy h1 em{color:var(--a)}
+.raceCopy>p,.demonstration p{color:#d5dad3;max-width:410px;font-size:17px;line-height:1.55}
+.raceCopy .offerHero{gap:9px;max-width:420px;margin-top:22px}
+.raceCopy .offerHero small{color:#b0b6ac;font-size:12px;text-align:left}
+.jLogin{font-size:13px;color:white;text-align:left;text-decoration:underline;text-underline-offset:4px;padding-block:5px}
+.demonstration,.pitch{display:grid;grid-template-columns:1fr 1fr;gap:8%;align-items:center;border-top:1px solid var(--edge);padding-block:70px}
+.athletics main h2{font-size:clamp(44px,5vw,81px)}
+.testClock,.pitch .stack{background:linear-gradient(130deg,#21251d,#121312);padding:clamp(20px,3vw,40px);border:1px solid #34382f;border-radius:18px;display:grid;gap:14px}
+.testClock b{font-size:20px}
+.testClock p{font-size:14px}
+.dial{font:400 70px/1 Anton;letter-spacing:.01em;color:var(--a)}
+.pitch p{display:flex;align-items:center;gap:10px;color:#ddd;margin:12px 0}
+.pitch svg{color:var(--a);flex-shrink:0}
+.pitch .btn svg{color:inherit}
+.questions{padding:10px 0 56px}
+.questions p{padding:0 0 24px}
+.questions summary{padding:20px 0}
+.jPanel h1,.planSheet h2{font-size:clamp(32px,8.5vw,46px);margin:5px 0;line-height:1.1;text-wrap:balance}
+.jPanel .jCount strong{color:var(--a);font:400 84px Anton}
+.jFrame,.journey .jFrame{background:#10110f}
+.jOptions .jGlyph{background:#292c27;color:#e5e9dd}
+.jOptions [aria-pressed=true] .jGlyph,.journey .jEdit svg,.jMoves span,.journey .jTask svg{color:var(--a)}
+.journey button[aria-pressed=true]{background:#222d17;border-color:var(--a);box-shadow:none}
+.journey .jWeek button[aria-pressed=true],.jOptions [aria-pressed=true] i{background:var(--a);color:#11170b}
+.jWeek button[aria-pressed=true] i{background:black}
+.jPanel label :is(select,input){border-color:#464c40}
+.jBottom{background:linear-gradient(transparent,#10110f 15%)}
+.jPanel .jChips button:disabled{opacity:.52}
+.jBar>button{border-color:#50534f}
+.jTask p{color:#d5dbce}
+.jFrame .jMoves summary{border-color:#ffffff21}
+.jMoves details{border:0}
+.dash{background:#0b0d0b;min-height:100dvh}
+.dash header nav{background:#111310f7;border-color:#30342d}
+.dash header nav button[aria-current=page]{background:#202719;color:var(--a);border-radius:10px}
+.dash .inner h2{font-size:clamp(37px,5vw,56px);line-height:1.06;margin:0}
+.dash .inner .todayPage{gap:15px}
+.ledger,.trainingDays,.movesStrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.ledger div{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:8px;font-size:11px;font-weight:700;color:var(--soft);background:#191c18;padding:12px;border-radius:12px}
+.ledger div:after{content:''}
+.ledger svg{color:var(--a);width:18px}
+.ledger strong{font:400 29px/1.3 Anton;color:white}
+.ledger div{display:block}
+.ledger strong{display:block}
+.ledger svg{float:right}
+.trainingDays{grid-template-columns:repeat(7,1fr);gap:4px}
+.trainingDays button{display:grid;gap:6px;justify-items:center;align-content:center;font-size:11px;color:#a6ac9f;padding:8px 0;border-radius:10px;border:1px solid transparent}
+.trainingDays b{font-size:15px}
+.trainingDays .scheduled{background:#1b2017;color:#e1ffab}
+.trainingDays [aria-current=date]{border-color:var(--a);color:var(--a)}
+.trainingDays button.nailed{background:var(--a);color:#10130e}
+.dash .dayPlan,.dash .focusWidth .box,.dash .upNext,.dash .dayPlan .nextAction,.dash .moreToday,.planSheet,.session .guidedClock{background:var(--box);border-color:#ffffff1a}
+.dash .dayPlan{border-radius:18px}
+.raceShot{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;min-height:195px;gap:36px;padding:18px;background:linear-gradient(90deg,#050605ef,transparent 84%),linear-gradient(0deg,#050605c2,transparent 70%),url(/hero.webp) 50% 28%/cover}
+.raceShot span{font-size:11px;color:#101409;letter-spacing:.09em;background:var(--a);padding:6px 10px;border-radius:5px;font-weight:800;text-transform:uppercase}
+.raceShot strong{font:italic 800 clamp(24px,5.6vw,34px)/1.06 'Barlow Condensed';text-transform:uppercase;max-width:72%;text-wrap:balance}
+.movesStrip{margin-top:15px}
+.movesStrip span{display:flex;flex-direction:column;justify-content:space-between;gap:10px;background:#10120f;padding:10px;font-size:12px;border-radius:8px;font-weight:700}
+.movesStrip b{color:var(--a)}
+.express{display:flex;align-items:center;justify-content:center;gap:10px;padding:13px;background:#202719;border-radius:9px;color:var(--a);font-size:14px}
+.sportDial{position:relative;display:grid;place-items:center;width:min(52vw,215px);aspect-ratio:1;margin:0 auto 20px}
+.sportDial svg{position:absolute;width:100%;height:100%;transform:rotate(-90deg)}
+.sportDial circle{fill:none;stroke:#353a33;stroke-width:4}
+.sportDial circle+circle{stroke:var(--a);transition:stroke-dashoffset .4s linear;stroke-linecap:round}
+.session .guidedClock .sportDial h3{margin:0;font:400 clamp(40px,11vw,59px) Anton;letter-spacing:.01em}
+.guidedClock .track{display:none}
+body .planSheet .planPrice strong,.planSheet .link,.planSheet .planHelp button,.planSheet .planPerks svg{color:var(--a)}
+body .planSheet .planTerms{background:#21251d;border-color:#505c40}
+@media(max-width:860px){
+ .race:before{background-size:cover;background-position:55% top;bottom:auto;height:clamp(292px,78vw,520px)}
+ .race:after{background:linear-gradient(#050505b8,transparent 16%,transparent 32%,#090a09 80%);height:clamp(380px,100vw,664px)}
+ .raceCopy{padding:clamp(200px,54vw,368px) 0 32px}
+ .race .raceCopy h1{font-size:clamp(46px,13.8vw,85px);margin:12px 0}
+ .raceCopy>p{font-size:15px}
+ .raceCopy .offerHero{margin-top:17px}
+ .pace{letter-spacing:.11em;font-size:10px}
+ .demonstration,.pitch{padding-block:34px;grid-template-columns:1fr;gap:22px}
+ .athletics>header.wrap{height:68px}
+ .race{margin-top:-68px}
+ .athletics .actions .outline{min-width:36px;height:38px;min-height:38px;width:38px}
+ .athletics .actions{gap:8px}
+ .ledger div{padding:9px}
+}
+@media(max-width:380px){
+ body .planEntry,body .planEntry.compact{font-size:12px;gap:5px;padding:10px 8px}
+ body .planEntry b{font-size:14px}
+ .ledger svg{width:15px}
+ .ledger div{font-size:10px}
+}
+.jPanel .jMoves summary,.session .moveIntro small,.dash .moreToday svg,.dash summary svg,.athletics .questions svg{color:var(--a)}
+.journey .jOptions i{border-color:#656d60}
+.athletics .actions button.outline{display:inline-flex}
+.dash .dayPlan .nextAction .btn{order:2;margin:13px 0 0}
+.dash .dayPlan .nextAction .movesStrip{order:3}
+.dash .dayPlan .nextAction p{order:4;font-size:13px}
+.dash .dayPlan .nextAction .missionMeta{margin-bottom:5px}
+@media(max-width:600px){
+ .dash .raceShot{min-height:152px;padding:15px;gap:22px}
+ .dash .inner .todayPage{gap:12px}
+ .dash .dayPlan .nextAction{padding:14px 16px}
+}
+@media(min-width:861px){
+ .race:before{background-size:auto 103%;background-position:calc(100% + 10vw) 35%}
+ .race:after{background:linear-gradient(90deg,#050505 2%,#050505ee 28%,transparent 65%),linear-gradient(0deg,#090a09,transparent 28%,transparent 86%,#090a09a6)}
+}

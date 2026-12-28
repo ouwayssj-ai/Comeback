@@ -1,51 +1,5 @@
-:root {
- --a:#ff7189;--ink:#0a0c18;--box:#171b30;--edge:#303450;--soft:#bac1db;--white:#fafaff;--surface:#14172a;
- --glow:linear-gradient(115deg,#ff776e 0%,#ff426b 50%,#fa2860);
- --panel:linear-gradient(123deg,#1d2139,#131629);
-}
-body{background:var(--ink)}
-.logo img,.landing .pic,.hero:before,.expedition .ridge{filter:hue-rotate(-34deg)}
-body .btn:not(.secondary):not(.danger){
- background:var(--glow);color:#160916;box-shadow:inset 0 1px #ffffff42,0 6px 26px #fb20542e;
- border:0;border-radius:15px;font-weight:800
-}
-body .btn:not(.secondary):hover{filter:brightness(1.11)}
-body .btn:disabled{opacity:.5;box-shadow:none}
-body .btn.secondary,body .outline,body .iconbtn{background:#191c30d9;border:1px solid #ffffff24}
-body .planEntry,body .planEntry.compact{background:var(--panel);border:1px solid #ff819869;border-radius:15px}
-body .planEntry b,body .planEntry>svg,body .planPerks svg,body .missionMeta,body .eyebrow{color:var(--a)}
-body .planEntry:hover{border-color:var(--a)}
-.landing .hero{background:var(--ink)}
-.landing .hero:after{background:linear-gradient(0deg,var(--ink),transparent 25%),linear-gradient(90deg,#090b1bf7,#0b0c1ec7 36%,#2d122413 78%),linear-gradient(#0b0e22ad,transparent 28%)}
-.landing .hero .heroin h1{font:800 clamp(56px,6.6vw,112px)/1.01 Manrope,sans-serif;letter-spacing:-.072em;text-transform:none}
-.landing h1 em,.jCount strong{background:linear-gradient(120deg,#ffab80,#ff5e7d 55%,#ff3979);background-clip:text;color:transparent}
-.landing .offerHero{gap:10px}
-.jLogin{font-size:13px;text-align:center;padding:7px;color:#e4e6f8}
-.landing .section h2,.dash .inner h2,.landing .routecontent h3{font:800 clamp(31px,4.4vw,63px)/1.1 Manrope;letter-spacing:-.055em;text-transform:none}
-.landing .routecontent h3{font-size:clamp(23px,2.4vw,40px)}
-.landing .pricing,.landing .trycard,.dash .dayPlan,.dash .focusWidth .box,.dash .upNext,body .dialog,body .planSheet{background:var(--panel);border-color:#ffffff21}
-.dash{min-height:100dvh;background:radial-gradient(ellipse at 82% 0,#48182f80,transparent 470px),var(--ink)}
-.dash header nav,.dash header nav.open{background:#101325f5;border-color:#ffffff21}
-.dash header nav button[aria-current=page]{color:#ff8299;background:#ff52731c;border-radius:14px}
-.dash .inner h2{font-size:clamp(28px,4vw,46px)}
-.dash .dayPlan .nextAction,.dash .todayPage .dayPlan .ascentCardFoot{background:linear-gradient(transparent,#16192e)}
-.dash .dayPlan .nextAction{background:#16192e}
-.dash .avatar,.dash .tick.done{background:var(--glow);color:#170819}
-body .choices .selected,body .daypick .selected{background:#492039;color:#fff;border-color:#ff6581}
-body input:not([type=range],[type=checkbox],[type=radio]),body textarea,body .picker select{background:#0e1020;border-color:var(--edge)}
-@media(max-width:740px){
- .landing .hero:after{background:linear-gradient(#0b0c1c92,transparent 32vw,#0a0c1859 49vw,var(--ink) 83vw)}
- .landing .hero .heroin h1{font-size:clamp(35px,10.6vw,64px);margin:11px 0}
- .landing .hero .heroin{padding-block:clamp(135px,43vw,245px) 25px}
- .landing .hero .heroin p{font-size:15px;line-height:1.5}
- .landing .offerHero{margin-top:16px}
- .landing .cards .route{background:var(--panel);min-height:108px}
- .landing .cards .routecontent h3{font-size:18px}
- .landing .cards .routecontent p{font-size:12px}
- .dash header nav{box-shadow:0 -10px 24px #06071155}
-}
 .journey{
- min-height:100dvh;background:radial-gradient(ellipse at 87% -10%,#77163277,transparent 440px),radial-gradient(ellipse at 0 80%,#212e6836,transparent 380px),#090b18;
+ min-height:100dvh;background:var(--ink);
  padding:0 clamp(16px,5vw,36px)
 }
 .jFrame{margin:auto;max-width:530px;display:flex;flex-direction:column;min-height:100dvh}
@@ -59,31 +13,31 @@ body input:not([type=range],[type=checkbox],[type=radio]),body textarea,body .pi
 .jBar progress::-moz-progress-bar{background:var(--glow)}
 .jFrame form{display:flex;flex:1;flex-direction:column;min-width:0}
 .jPanel{display:grid;grid-template-columns:100%;gap:16px;padding:8px 0 16px}
-.jTag{color:#ff8298;gap:8px;text-transform:uppercase;letter-spacing:.13em;font-weight:800;font-size:11px}
+.jTag{color:#c5ff38;gap:8px;text-transform:uppercase;letter-spacing:.13em;font-weight:800;font-size:11px}
 .jTag svg{width:20px;height:20px}
 .jPanel h1{font:800 clamp(27px,6.9vw,38px)/1.14 Manrope;text-transform:none;letter-spacing:-.052em;outline:none}
 .jPanel>p{font-size:14px;line-height:1.52;color:var(--soft);margin:-7px 0 7px}
 .jOptions,.jWeek,.jMoves{display:grid;gap:10px}
 .jOptions.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
 .jOptions button,.jTask,.jStats,.jEdit,.jChips button,.jWeek button{
- background:var(--panel);border:1px solid #ffffff1a;border-radius:16px;padding:15px;text-align:left;font-size:14px;
+ background:var(--panel);border:1px solid #ffffff1a;border-radius:10px;padding:15px;text-align:left;font-size:14px;
  line-height:1.35;min-width:0
 }
 .jOptions button{font-weight:800;min-height:65px}
 .jOptions small{margin-top:4px;font-size:12px}
 .tiles button{align-items:flex-start;flex-direction:column;gap:9px;position:relative;padding:13px}
-.jGlyph{color:#b1bbff;background:#95a9ff16;width:38px;height:38px;border-radius:12px}
+.jGlyph{color:#c5ff38;background:#95a9ff16;width:38px;height:38px;border-radius:12px}
 .jGlyph svg{width:22px}
-.jOptions i{border-radius:50%;width:19px;height:19px;border:1.5px solid #727899;margin-left:auto}
+.jOptions i{border-radius:50%;width:19px;height:19px;border:1.5px solid #272b21;margin-left:auto}
 .tiles i{position:absolute;right:13px;top:14px}
-.journey button[aria-pressed=true]{border-color:#ff6682;background:linear-gradient(118deg,#522038,#28162c);box-shadow:0 0 16px #fc305412;color:white}
-.jOptions [aria-pressed=true] i,.jWeek button[aria-pressed=true]{background:var(--glow);border-color:transparent;color:#160610}
-.jOptions [aria-pressed=true] .jGlyph{color:#ff8897;background:#ff4d762b}
+.journey button[aria-pressed=true]{border-color:#c5ff38;background:#202916;box-shadow:0 0 16px #c5ff3812;color:white}
+.jOptions [aria-pressed=true] i,.jWeek button[aria-pressed=true]{background:var(--glow);border-color:transparent;color:#10110f}
+.jOptions [aria-pressed=true] .jGlyph{color:#c5ff38;background:#c5ff382b}
 .jChips{display:flex;flex-wrap:wrap;gap:8px}
 .jChips button{padding:12px 10px;justify-content:center;flex:1 0 auto;gap:5px;border-radius:12px}
 .jChips button:disabled{opacity:.45}
 .jPanel label{display:grid;gap:8px;font-size:14px;font-weight:700}
-.jPanel label :is(select,input){display:block;width:100%;min-width:0;height:54px;background:#15192d;border:1px solid #404563;border-radius:13px;padding:0 12px;font:600 16px Manrope}
+.jPanel label :is(select,input){display:block;width:100%;min-width:0;height:54px;background:#10110f;border:1px solid #10110f;border-radius:13px;padding:0 12px;font:600 16px Manrope}
 .jCount{justify-content:center;gap:10px;font-weight:800}
 .jCount strong{font:800 74px/1.3 Manrope;letter-spacing:-.07em}
 .jRange{width:100%;accent-color:var(--a);height:34px;padding:0;cursor:pointer}
@@ -91,36 +45,36 @@ body input:not([type=range],[type=checkbox],[type=radio]),body textarea,body .pi
 .jWeek button{display:grid;gap:4px;justify-items:center;padding:14px 0;font-size:12px;border-radius:11px}
 .jWeek b{font-size:16px}
 .jWeek i{border-radius:50%;background:var(--a);width:5px;height:5px}
-.jWeek [aria-pressed=true] i{background:#230c1a}
+.jWeek [aria-pressed=true] i{background:#10110f}
 .jStats{justify-content:space-around;text-align:center;color:var(--soft);font-size:12px;gap:4px;padding-inline:6px}
 .jStats strong{display:block;font-size:25px;color:var(--a)}
 .jTask,.jEdit{flex-wrap:wrap;font-weight:800}
 .jTask>div:first-child,.jMoves,.jTask p{width:100%}
 .jEdit svg:last-child,.jTask small,.jMoves span{margin-left:auto;white-space:nowrap}
 .jTask svg,.jEdit svg{color:var(--a);flex:none;width:20px}
-.jTask p{font-size:14px;font-weight:500;line-height:1.56;color:#d4d7ed}
+.jTask p{font-size:14px;font-weight:500;line-height:1.56;color:#cad1c2}
 .jMoves{gap:0}
 .jMoves summary{padding:13px 0;cursor:pointer;border-top:1px solid #ffffff16;font-size:13px}
-.jMoves span{float:right;color:#ff97a8}
+.jMoves span{float:right;color:#c5ff38}
 .jMoves p{padding:0 0 12px}
-.jBottom{margin-top:auto;position:sticky;bottom:0;padding:24px 0 calc(17px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#090b18 22%);z-index:2}
+.jBottom{margin-top:auto;position:sticky;bottom:0;padding:24px 0 calc(17px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#10110f 22%);z-index:2}
 .jBottom small{margin:0 0 10px;font-size:12px;text-align:center}
 .jBottom small button{color:var(--a)}
 .jBottom .btn{width:100%;font-size:16px;min-height:56px}
 @media(min-width:850px){
- .journey{background:linear-gradient(90deg,#090b18a8,#090b18 50%),url(/mountain.webp) center/cover fixed}
- .jFrame{background:linear-gradient(160deg,#341628,#0c0f1f 32%);padding:10px 36px 0;max-width:640px;border-inline:1px solid #ffffff0f}
+ .journey{background:linear-gradient(90deg,#090a08a6,#090a08fa 56%),url(/hero.webp) center/cover fixed}
+ .jFrame{background:linear-gradient(160deg,#10110f,#10110f 32%);padding:10px 36px 0;max-width:640px;border-inline:1px solid #ffffff0f}
  .jOptions.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-@media(hover:hover){.journey button:not(:disabled):hover{border-color:#ff8499}}
+@media(hover:hover){.journey button:not(:disabled):hover{border-color:#c5ff38}}
 @media(prefers-reduced-motion:no-preference){
  .jPanel{animation:jReveal .23s ease-out}
  @keyframes jReveal{from{opacity:0;transform:translateY(7px)}}
 }
 .jPanel h1{transform:none;margin:4px 0}
 .jMoves{display:block;border:none}
-.jMoves>summary{color:#ff97a8;padding:11px 0 2px}
+.jMoves>summary{color:#c5ff38;padding:11px 0 2px}
 .jMoves[open]>summary{padding-bottom:12px}
 .jMoves[open]>summary svg{transform:rotate(90deg)}
 .jFrame :is(button,input,select,summary){scroll-margin-bottom:130px}
-.jBottom{background:linear-gradient(transparent,#090b18 15%)}
+.jBottom{background:linear-gradient(transparent,#10110f 15%)}

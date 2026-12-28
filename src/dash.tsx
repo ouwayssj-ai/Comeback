@@ -1,4 +1,5 @@
-import {SubscriptionLink} from './subscription'
+import {say} from './journey'
+import {ExitTest,SubscriptionLink} from './subscription'
 import {tr,missionTitle,instruction,language} from './locale.js'
 import {Language} from './language'
 import {Business,BusinessSession} from './studio'
@@ -14,10 +15,10 @@ function Badge({children}:any){return <span className="badge">{children}</span>}
 function Metric({name,value,icon:Icon}:any){return <div className="metric"><Icon size={18}/><strong>{value}</strong><small>{name}</small></div>}
 export function Dash(){
  const {s,d,open,tab,nav,app}=ui(),p=s.p
- const tabs=[['Aujourd’hui',House],['Planning',CalendarDays],...(p.mode==='sport'?[]:[['Business',BriefcaseBusiness]]),['Progrès',ChartNoAxesCombined],['Profil',UserRound]]
+ const tabs=[['Aujourd’hui',House],['Planning',CalendarDays],['Progrès',ChartNoAxesCombined],['Profil',UserRound]]
  return <div className="dash"><header className="wrap"><Logo/><nav aria-label={tr("Navigation principale")}>{tabs.map(([t,Icon]:any)=><button key={t} aria-current={tab===t?'page':undefined} onClick={()=>nav(t)}><Icon size={18}/>{tr(t)}</button>)}</nav>
  <div className="actions"><Language compact/><IconBtn title={app.local?tr("Programmer un rappel"):tr("Mes notifications")} onClick={()=>open('reminders')}><Bell size={20}/></IconBtn><button className="avatar" aria-label={tr("Mon profil")} onClick={()=>nav('Profil')}>{p.name.charAt(0).toUpperCase()}</button></div></header>
- <div className="wrap inner" key={tab}>{tab==='Aujourd’hui'?<Today/>:tab==='Planning'?<Calendar/>:tab==='Business'&&p.mode!=='sport'?<Business/>:tab==='Progrès'?<Results/>:<Settings/>}{tab==='Profil'&&<Footer/>}</div></div>
+ <div className="wrap inner" key={tab}>{tab==='Aujourd’hui'?<Today/>:tab==='Planning'?<Calendar/>:tab==='Progrès'?<Results/>:<Settings/>}{tab==='Profil'&&<Footer/>}</div></div>
 }
 function Today(){
  const {open,s,d,nav,app,entry}=ui(),p=s.p,st=stats(s,d)
@@ -29,15 +30,27 @@ function Today(){
  const action=t=>t.id==='business'?(e.work?tr('Reprendre mon brouillon'):tr('Commencer ma mission')):t.id==='sport'?tr('Voir ma séance'):tr('Ouvrir ma mission')
  const note=t=>t.id==='sport'?tr('Suis le minuteur, un exercice à la fois. ')+(s.p.equipment==='Sans matériel'?tr('Sans équipement sportif.'):tr(s.p.equipment)+'.'):t.id==='business'?instruction(t):t.body
  return <main className="focusWidth todayPage stack">
- <div className="row top todayTop"><div><Label>{nice(d)}</Label><h2>{completeDay?tr('Bravo,'):tr('Bonjour,')} <em>{p.name}.</em></h2></div>
- {st.streak>0&&<button onClick={()=>nav('Progrès')} aria-label={tr("Voir mes progrès")}><Badge><Flame size={16}/>{st.streak} {tr("j")}</Badge></button>}</div>
+ <div className="pace"><i/>{nice(d)}</div>
+ <div className="runTitle"><h2>{completeDay?say('Bien joué,','Well done,'):say('À toi,','Your turn,')} <em>{p.name}.</em></h2></div>
+ {app.private?<ExitTest/>:app.local?<SubscriptionLink compact/>:null}
+ <div className="ledger">
+  <div><Flame size={24}/><strong>{st.streak}</strong>{say('jours de série','day streak')}</div>
+  <div><Check/><strong>{st.sport}</strong>{say('séances faites','completed')}</div>
+  <div><Target/><strong>{p.days.length}</strong>{say('jours / sem.','days / week')}</div>
+ </div>
+ <div className="trainingDays">{days.map((label,i)=>{
+  const k=add(weekstart(d),i),done=s.log[k]?.done?.includes('sport')
+  return <button key={k} className={done?'nailed':tasks(s,k).some(t=>t.id==='sport')?'scheduled':''} aria-current={k===d?'date':undefined} aria-label={nice(k)} onClick={()=>nav('Planning',k)}>{tr(label)}<b>{done?<Check size={16}/>:Number(k.slice(-2))}</b></button>
+ })}</div>
  {app.local&&app.temporary&&<div className="warn">{tr("Session temporaire. Exporte ta progression dans Profil avant de fermer cette page.")}</div>}
  {!app.whopTrial&&app.profile.trialUntil>0&&app.capacity.full&&<button className="hint" onClick={()=>open('waiting')}>{tr("Abonnements complets · Voir la liste d’attente")} <ChevronRight size={16}/></button>}
  <section className="dayPlan" aria-label={tr("Programme du jour")}>
-  <Expedition s={s} d={d}/>
+  <div className="raceShot"><span>{say('Jour','Day')} {Math.max(1,diff(d,p.start)%p.horizon+1)} / {p.horizon}</span>
+   <strong>{p.why||tr(quote(d))}</strong></div>
   <div className="nextAction" key={next?.id||'end'}>
   {next?<><div className="missionMeta">{next.id==='sport'?<Dumbbell size={19}/>:next.id==='business'?<BriefcaseBusiness size={18}/>:<Flag size={17}/>}{modes[next.id]||tr('Ma mission')} <span>·</span> {next.minutes} min</div>
   <h3>{title(next)}</h3>{note(next)&&<p>{note(next)}</p>}
+  {next.list&&<div className="movesStrip">{next.list.filter(m=>m[0]!=='Récupération').slice(0,3).map(([m,,sec],i)=><span key={i}>{tr(m)}<b>{sec} s</b></span>)}</div>}
   <Button onClick={()=>launch(next)}>{action(next)}</Button></>:
   <><h3>{completeDay?tr('Journée terminée !'):tr('Jour de repos')}</h3>
   <p>{completeDay?tr('Toutes tes missions sont enregistrées.'):tr('Profite de ta pause.')} {nextDate&&tr('Prochaine mission ')+nice(nextDate)+'.'}</p>
@@ -46,15 +59,16 @@ function Today(){
   {todo.slice(1).map(t=><button key={t.id} className="upNext" onClick={()=>launch(t)}>
   <span className="grow"><small>{tr("Ensuite ·")} {modes[t.id]||tr('Ma mission')} · {t.minutes} min</small><b>{title(t)}</b></span><ChevronRight size={18}/></button>)}
  </section>
+ {list.length===todo.length&&list.some(t=>t.id==='sport'||t.id==='business')&&<button className="express" onClick={()=>entry(d,{short:!e.short,base:undefined})}><Zap size={18}/>{e.short?tr('Rétablir les durées normales'):say('Peu de temps ? Séance de 5 min','Short on time? 5 min workout')}</button>}
  <details className="moreToday">
  <summary>{tr("Outils du jour")} <Plus size={19}/></summary>
- <div>{list.length===todo.length&&list.some(t=>t.id==='sport'||t.id==='business')&&<button onClick={()=>entry(d,{short:!e.short,base:undefined})}><Zap size={18}/>{e.short?tr('Rétablir les durées normales'):tr('Réduire à 5 min par mission')}</button>}
+ <div>
  <button onClick={()=>open('journal',d)}><BookOpen size={18}/>{tr("Mon journal")}</button>
  <button onClick={()=>open('custom',d)}><Plus size={18}/>{tr("Ajouter une mission")}</button>
  <button onClick={()=>open('session',{task:{title:tr('Concentration'),body:tr('Choisis une durée et travaille sur une seule tâche.'),id:'focus',minutes:25},date:d})}><Timer size={18}/>{tr("Minuteur libre")}</button>
  <button onClick={()=>nav('Planning',d)}><CalendarDays size={18}/>{tr("Revoir mes missions")}</button></div></details>
- {app.local&&<SubscriptionLink compact/>}
- {completeDay&&<blockquote>« {p.why||tr(quote(d))} »</blockquote>}
+ <Expedition s={s} d={d}/>
+
  </main>
 }
 export function TaskList({date}:any){
@@ -132,7 +146,7 @@ function TimerSession({data}:any){
  <><h2>{missionTitle(t)}</h2><p className="pre">{t.id==='sport'?t.body.split(' · ').map(k=>tr(k)).join(' · '):t.body}</p></>}
  {focus&&!began&&<Choices items={['5 min','15 min','25 min','45 min','60 min']} value={[5,15,25,45,60].indexOf(minutes)} change={i=>{set([5,15,25,45,60][i]);tick([5,15,25,45,60][i]*60)}}/>}
  <div className="timer guidedClock">
- <h3 role="timer">{clock(left)}</h3>
+ <div className="sportDial"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55"/><circle cx="60" cy="60" r="55" pathLength="100" strokeDasharray="100" strokeDashoffset={100-(left/(ex?ex[index][2]:full))*100}/></svg><h3 role="timer">{clock(left)}</h3></div>
  <Progress v={(1-left/(ex?ex[index][2]:full))*100}/>
  <Button onClick={()=>{begin(true);until(end?0:Date.now()+left*1000)}} icon={false}>{end?<Pause size={18}/>:<Play size={18}/>}{end?'Pause':began?tr('Reprendre'):ex?tr('Démarrer la séance'):tr('Démarrer le chrono')}</Button>
  {ex?.[index+1]&&<small>{tr("Ensuite ·")} {ex[index+1][0]} ({ex[index+1][2]} s)</small>}
@@ -193,9 +207,9 @@ function Results(){
   const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1350
   const c=canvas.getContext('2d'),im=new Image();im.src='/hero.webp';await im.decode()
   c.drawImage(im,-800,0,2400,1350);const g=c.createLinearGradient(0,0,0,1350);g.addColorStop(0,'#0006');g.addColorStop(1,'#000e');c.fillStyle=g;c.fillRect(0,0,1080,1350)
-  c.fillStyle='#ff7225';c.font='italic 800 78px "Barlow Condensed"';c.fillText('COMEBACK',74,150)
+  c.fillStyle='#c6ff32';c.font='italic 800 78px "Barlow Condensed"';c.fillText('COMEBACK',74,150)
   c.fillStyle='white';c.font='142px Anton';c.fillText(st.total+' MISSIONS',74,880,930);c.fillText(st.active+tr(' JOURS ACTIFS'),74,1060,930)
-  c.fillStyle='#ff7225';c.font='bold 54px Manrope';c.fillText(st.xp+tr(' XP     /     NIVEAU ')+st.level,80,1210)
+  c.fillStyle='#c6ff32';c.font='bold 54px Manrope';c.fillText(st.xp+tr(' XP     /     NIVEAU ')+st.level,80,1210)
   canvas.toBlob(async blob=>{const f=new File([blob],'COMEBACK.png',{type:'image/png'})
    try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else saveFile(blob,f.name)}catch(e){if(e.name!=='AbortError')saveFile(blob,f.name)}},'image/png')
  }

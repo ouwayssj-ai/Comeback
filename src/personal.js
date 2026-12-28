@@ -92,6 +92,12 @@ export function selection(p,n=0){
  const keys=focus.length?focus:[['Jambes','Dos','Abdos et gainage'],['Hanches','Mollets','Épaules'],['Fessiers','Pectoraux','Bras']][n%3]
  return keys
 }
+// Select only moves compatible with the user's zones and workout style.
+export function moveOptions(p){
+ const focus=(p.zones||[]).filter(z=>z!==zones[0]&&catalogue[z])
+ return (focus.length?focus:Object.keys(catalogue)).flatMap(z=>catalogue[z])
+  .filter(m=>p.style!=='Tout debout'||!standingOnly.has(m[0]))
+}
 export function workout(p,n=0,short=false,effort=0){
  const recovery=effort<0, gentle=p.style==='Doux'||p.sport===sports[3]
  const level=gentle||recovery?0:Math.min(2,p.level+effort)
@@ -104,6 +110,12 @@ export function workout(p,n=0,short=false,effort=0){
  const target=i=>moves[i%moves.length]?.[(n+Math.floor(i/moves.length))%moves[i%moves.length].length]||easy
  const bonus=extras[p.equipment]
  const sequence=recovery?[easy,goalMoves[4],easy]:[target(0),permitted(primary)?primary:goalMoves[2],target(1),...(permitted(bonus)?[bonus]:[]),target(2)]
+ if(!recovery&&p.favorites?.length){
+  const pool=moveOptions(p).filter(m=>permitted(m)&&p.favorites.includes(m[0]))
+  const picked=Array.from({length:Math.min(3,pool.length)},(_,i)=>pool[(i+n)%pool.length])
+  const others=sequence.filter(m=>!picked.some(v=>v[0]===m[0]))
+  sequence.splice(0,sequence.length,...[...picked,...others,...sequence].slice(0,sequence.length))
+ }
  const list=[['Mise en route','Marche tranquillement. Relâche les épaules et respire.',60]]
  const size=brief||recovery?3:sequence.length
  for(let r=0;r<sets;r++)for(let j=0;j<size;j++){

@@ -102,7 +102,7 @@ function PrivacyInfo({info}:any){
   return value.split(/\n\n/).map((part,i)=><p key={i} className="pre">{value===standard?tr(part):part}</p>)
  }
  return <>
-  <h4>{tr('Accès et conservation des données')}</h4>{paragraphs('data')}
+  <h4>{tr('Accès et conservation des données')}</h4><p>{document.documentElement.lang==='fr'?'Pour reprendre ton programme après la connexion, tes réponses sont disponibles dans cet onglet pendant 24 heures au maximum.':'To resume your program after signing in, your answers are available in this tab for up to 24 hours.'}</p>{paragraphs('data')}
   <a className="link" href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noreferrer">{tr('Adresser une réclamation à la CNIL')}</a>
   <h4>{tr('Prestataires et transferts de données')}</h4>{paragraphs('transfers')}
   <p>{tr('En savoir plus sur les transferts')} · <a className="link" target="_blank" rel="noreferrer" href="https://www.cloudflare.com/cloudflare-customer-dpa/">Cloudflare</a> · <a className="link" target="_blank" rel="noreferrer" href="https://whop.com/privacy/">Whop</a> · <a className="link" target="_blank" rel="noreferrer" href="https://policies.google.com/privacy/frameworks?hl=fr">Google</a></p>
@@ -127,8 +127,8 @@ export function Terms(){
   <Label>COMEBACK</Label><h2>{tr('Conditions générales de vente')}</h2>
   <Seller terms/>
   <h4>{tr("Service et accès")}</h4>
-  <p>{tr("COMEBACK propose des programmes Sport, Business et Total, un planning et un suivi de progression dans un navigateur récent connecté à Internet. Les rappels dépendent des autorisations de l’appareil. Aucun résultat sportif ou financier n’est garanti.")}</p>
-  <p>{tr("La découverte sur cet appareil dure trois jours, sans carte. Elle prend fin sans débit. La connexion à Whop permet de retrouver un abonnement déjà souscrit.")}</p>
+  <p>{tr("COMEBACK propose un programme sportif personnalisé, un planning et un suivi de progression dans un navigateur récent connecté à Internet. Les rappels dépendent des autorisations de l’appareil. Aucun résultat sportif n’est garanti.")}</p>
+  <p>{tr("Le questionnaire et l’aperçu sont gratuits. La confirmation sur Whop active l’abonnement. La connexion à Whop permet de retrouver un abonnement déjà souscrit.")}</p>
   <h4>{tr('Offre et prix')}</h4>
   <p>{tr("Pour l’offre avec essai sur Whop, vérifie le prix, le moyen de paiement et la date de renouvellement avant de confirmer. L’essai de trois jours coûte 0 €. Sans résiliation, Whop prélève ensuite 3,99 € TTC tous les 30 jours. L’accès commence dès confirmation de l’abonnement.")}</p>
   <h4>{tr('Résiliation et remboursements')}</h4>

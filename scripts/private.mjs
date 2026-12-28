@@ -56,6 +56,13 @@ const publicCheck=async()=>{
  if(setup.headers.get('referrer-policy')!=='same-origin'||page.headers.get('referrer-policy')!=='same-origin')throw Error('Origine des formulaires non conservée')
  console.log('Formulaires de connexion et de verrouillage vérifiés sur le domaine public.')
  console.log('Accès propriétaire vérifié. Ventes sur le site : '+(v.sales?'ouvertes':v.offerVersion?'suspendues':'informations du vendeur non publiées'))
+ if(v.sales){
+  // Exercise the real order endpoint without agreeing, reserving stock or beginning a purchase.
+  const refused=await fetch(site+'/api/buy',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(9000),
+   headers:{Origin:site,'Content-Type':'application/json'},body:JSON.stringify({version:v.offerVersion,agree:false})})
+  if(refused.status!==409||!(await refused.json()).error?.includes('conditions'))throw Error('Contrôle du consentement Whop indisponible')
+  console.log('Commande Whop en ligne, refus sans consentement vérifié.')
+ }
  const auth=await get('/connexion')
  const target=new URL(auth.headers.get('location')||'/',site)
  if(auth.status!==303||target.origin!=='https://api.whop.com'||target.pathname!=='/oauth/authorize'||target.searchParams.get('redirect_uri')!==site+'/auth/whop/callback'||target.searchParams.get('scope')!=='openid'||target.searchParams.get('client_id')!==cfg.vars.WHOP_CLIENT_ID||target.searchParams.get('code_challenge_method')!=='S256'||!auth.headers.get('set-cookie')?.includes('HttpOnly'))throw Error('Redirection Whop non vérifiée')

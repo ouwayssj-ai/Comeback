@@ -22,7 +22,7 @@ export function applyLanguage(value,persist=true){
  const lang=supported(value)?value:'fr'
  document.documentElement.lang=lang
  const meta=document.querySelector('meta[name=description]')
- if(meta)meta.content=lang==='fr'?'Choisis ton objectif. Transforme-le en actions quotidiennes en sport, en business ou dans les deux.':'Pick a goal and turn it into daily fitness or business missions, or combine both.'
+ if(meta)meta.content=lang==='fr'?'Crée tes séances de sport, suis le chrono et construis ta discipline jour après jour.':'Plan your workouts, follow the timer and build discipline day by day.'
  const manifest=document.querySelector('link[rel=manifest]')
  if(manifest)manifest.href=lang==='en'?'/app-en.webmanifest':'/app.webmanifest'
  if(persist)try{localStorage.setItem(languageKey,lang)}catch{}

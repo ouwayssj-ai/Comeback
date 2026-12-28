@@ -1,3 +1,5 @@
+import {moveOptions} from './personal.js'
+import {storefront} from './discovery.js'
 import React,{useState,useLayoutEffect,useRef} from 'react'
 import {ArrowLeft,Check,Activity,Target,Dumbbell,Flame,Wind,Footprints,Heart,Timer,Mountain,PersonStanding,Plus,TrendingUp,CalendarDays,Bike,BriefcaseBusiness,ChevronRight,Sunrise,Pencil,Layers,Flag} from 'lucide-react'
 import {tr,language,missionTitle,instruction} from './locale.js'
@@ -27,7 +29,7 @@ function Options({items,selected,change,icons=[],grid=false,notes=[]}:any){
 
 // Forecast on a separate state. The live plan adapts to completed days and feedback.
 function Week({p}){
- const sample=fresh({...p,project:p.project.trim()||tr('Mon projet')})
+ const sample=fresh(p)
  const week=Array.from({length:7},(_,i)=>{
   const date=add(p.start,i),tasks=plan(sample,date)
   sample.log[date]={done:tasks.map(t=>t.id)}
@@ -36,29 +38,35 @@ function Week({p}){
  const [index,select]=useState(()=>week.findIndex(d=>d.tasks.length))
  const {date,tasks}=week[index]
  return <>
-  <div className="jStats">{[[p.days.length,say('jours / sem.','days / week')],[p.minutes,say('min / jour','min / day')],[p.horizon,say('jours','days')]].map(([v,k])=><div key={k}><strong>{v}</strong>{k}</div>)}</div>
+  <div className="jStats">{[[p.days.length,say('jours / sem.','days / week')],[p.minutes,say('min max.','min max.')],[p.horizon,say('jours','days')]].map(([v,k])=><div key={k}><strong>{v}</strong>{k}</div>)}</div>
   <div className="jWeek">{week.map(({date,tasks},i)=><button type="button" key={date} aria-label={nice(date)} aria-pressed={i===index} onClick={()=>select(i)}>{tr(days[wd(date)])}<b>{Number(date.slice(-2))}</b>{tasks.length>0&&<i/>}</button>)}</div>
   <b>{nice(date)}</b>
   {!tasks.length&&<div className="jTask"><Sunrise/>{tr('Jour de repos')}</div>}
   {tasks.map(task=><article key={task.id} className="jTask">
    <div>{task.id==='sport'?<Dumbbell/>:<BriefcaseBusiness/>}{missionTitle(task)} <small>{task.minutes} min</small></div>
-   {task.list?<details className="jMoves" key={date}><summary>{say('Voir les exercices','View exercises')}<ChevronRight size={16}/></summary>{task.list.map(([title,body,seconds],i)=><details key={i}><summary>{tr(title)} <span>{seconds} s</span></summary><p>{tr(body)}</p></details>)}</details>:<p>{instruction(task)}</p>}
+   {task.list?<details className="jMoves" key={date} open><summary>{say('Voir les exercices','View exercises')}<ChevronRight size={16}/></summary>{task.list.map(([title,body,seconds],i)=><details key={i}><summary>{tr(title)} <span>{seconds} s</span></summary><p>{tr(body)}</p></details>)}</details>:<p>{instruction(task)}</p>}
   </article>)}
   <small>{say('Aperçu si tu termines chaque journée. Les missions évoluent avec tes résultats.','Preview assuming you complete each day. Missions adapt to your results.')}</small>
  </>
 }
 
+export function Moves({p,patch}){
+ const options=moveOptions(p),chosen=(p.favorites||[]).filter(v=>options.some(m=>m[0]===v))
+ return <div className="jChips">{options.map(([name,desc])=>{
+  const on=chosen.includes(name)
+  return <button key={name} type="button" aria-pressed={on} disabled={!on&&chosen.length>=3} onClick={()=>patch({favorites:on?chosen.filter(v=>v!==name):[...chosen,name]})}>{on&&<Check size={16}/>}{tr(name)}</button>
+ })}</div>
+}
+
 export function Journey({p,patch,saving,finish,children}){
  const {app,open,backToTracks}=ui()
- const [step,go]=useState(0),[switching,swap]=useState(false)
+ const [step,go]=useState(0)
  const title=useRef<HTMLHeadingElement>(null)
- const sport=p.mode!=='business',biz=p.mode!=='sport'
- const track=p.mode==='total'?'Sport + Business':sport?'Sport':'Business'
  const steps:any[]=[]
  const ask=(question,hint,body,ok=true)=>steps.push({question,hint,body,ok})
  const pick=(key,items,icons=[],grid=false,indexed=false,notes=[])=><Options items={items} icons={icons} grid={grid} selected={indexed?p[key]:items.indexOf(p[key])} notes={notes} change={i=>patch({[key]:indexed?i:items[i]})}/>
  const dropdown=(key,label,items)=><label>{tr(label)}<select value={p[key]} onChange={e=>patch({[key]:e.target.value})}>{items.map(v=><option key={v} value={v}>{tr(v)}</option>)}</select></label>
- if(sport){
+ {
   const custom=p.sport===sports.at(-1)
   ask(tr('Quel est ton objectif ?'),say('Choisis la priorité de tes séances.','Pick the main goal of your workouts.'),<>
    {pick('sport',sports,goals,true)}
@@ -71,19 +79,7 @@ export function Journey({p,patch,saving,finish,children}){
     return <button key={v} type="button" aria-pressed={on} disabled={i>0&&!on&&rest.length>=3} onClick={()=>patch({zones:!i||on&&!rest.length?[zones[0]]:on?rest:[...rest,v]})}>{on&&<Check size={15}/>}{tr(v)}</button>
    })}</div>{dropdown('style','Type de séance',styles)}</>)
  }
- if(biz){
-  const other=p.sector===sectors.at(-1)
-  ask(say('Où en est ton projet ?','Where are you with your project?'),say('Tes premières missions partent de cette étape.','Your first missions start here.'),pick('stage',stages,[Sunrise,Layers,Target,Heart],false,true))
-  ask(say('Sur quoi travailles-tu ?','What are you building?'),say('Précise ton activité pour adapter tes missions.','Tailor the missions to your work.'),<>
-   <Field label={tr('Nom de ton projet')} placeholder={tr('Mon projet')} value={p.project} maxLength={45} onChange={e=>patch({project:e.target.value})}/>
-   {dropdown('sector','Ton activité',sectors)}
-   <Field label={other?tr('Précise ton activité'):tr('Ta spécialité (facultatif)')} value={p.specialty} maxLength={85} required={other} onChange={e=>patch({specialty:e.target.value})}/>
-   {dropdown('audience','À qui s’adresse ton offre ?',audiences)}</>,!other||!!p.specialty.trim())
-  ask(say('Quelle est ta priorité ?','What comes first?'),say('Choisis un axe et un objectif de chiffre d’affaires pour le parcours.','Pick a focus and a revenue goal for the program.'),<>
-   {dropdown('priority','Ta priorité du moment',priorities)}
-   <div className="jChips">{[100,500,1000,2500].map(target=><button type="button" key={target} aria-pressed={p.target===target} onClick={()=>patch({target})}>{target} €</button>)}</div>
-   <Field label={tr('Chiffre d’affaires visé sur la période (€)')} type="number" min={1} max={10000000} required value={p.target||''} onChange={e=>patch({target:Number(e.target.value)})}/></>,Number.isInteger(p.target)&&p.target>0&&p.target<=10000000)
- }
+ ask(say('Tes exercices préférés ?','Your favorite moves?'),say('Choisis jusqu’à trois mouvements à privilégier ou laisse ton programme varier les exercices.','Prioritize up to three moves or leave this blank for variety.'),<Moves p={p} patch={patch}/>)
  const schedule=steps.length
  ask(say('Quels jours es-tu dispo ?','Which days work for you?'),say('Touche un jour pour l’ajouter ou le retirer.','Tap a day to add or remove it.'),<>
   <div className="jCount"><strong>{p.days.length}</strong>{say(p.days.length===1?'jour par semaine':'jours par semaine','days per week')}</div>
@@ -91,37 +87,38 @@ export function Journey({p,patch,saving,finish,children}){
   <small>{p.days.length?tr('Les jours non sélectionnés sont des jours de repos.'):tr('Choisis au moins un jour.')}</small>
   <b>{tr('Durée du parcours')}</b><div className="jChips">{[14,30,60,90].map(horizon=><button type="button" key={horizon} aria-pressed={p.horizon===horizon} onClick={()=>patch({horizon})}>{tr(horizon+' jours')}</button>)}</div></>,!!p.days.length)
  const choices=[15,30,45,60,90]
- ask(say('Combien de temps par jour ?','How much time per day?'),p.mode==='total'?say('Ton temps est réparti entre sport et business.','Your time is split between sport and business.'):say('Pars sur une durée que tu peux tenir.','Pick a duration you can stick with.'),<>
+ ask(say('Combien de temps par jour ?','How much time per day?'),say('Indique ton temps maximum. Une séance peut être plus courte selon ton niveau.','Choose your time limit. Workouts can be shorter depending on your level.'),<>
   <div className="jCount"><strong>{p.minutes}</strong>min</div>
   <input className="jRange" type="range" min="0" max="4" value={choices.indexOf(p.minutes)} aria-label={tr('Temps disponible par jour')} aria-valuetext={p.minutes+' min'} onChange={e=>patch({minutes:choices[+e.target.value]})}/>
   <div className="jChips">{choices.map(minutes=><button type="button" key={minutes} aria-pressed={p.minutes===minutes} onClick={()=>patch({minutes})}>{minutes}</button>)}</div>
   <div className="jTask"><Timer/>{p.days.length*p.minutes} min {say('par semaine','per week')}</div></>)
  ask(say('Comment t’appeler ?','What should we call you?'),say('Un pseudo suffit. Tu pourras tout modifier dans Profil.','A nickname works. You can change everything in Profile.'),<>
   <Field label={tr('Prénom ou pseudo')} required placeholder={tr('Ex. Sam')} maxLength={32} autoComplete="nickname" value={p.name} onChange={e=>patch({name:e.target.value})}/>
+  <Field label={say('Ta raison de tenir (facultatif)','Your reason to keep going (optional)')} value={p.why} maxLength={150} placeholder={say('Me sentir plus fort chaque semaine','Feel stronger each week')} onChange={e=>patch({why:e.target.value})}/>
   <b>{tr('Quel ton préfères-tu ?')}</b>{pick('tone',['Direct','Encourageant'],[Target,Heart],true,true)}</>,!!p.name.trim())
  const last=steps.length
- ask(say('Ta première semaine','Your first week'),[sport&&(p.sport===sports.at(-1)?p.sportDetail:tr(p.sport)),biz&&(p.project.trim()||tr(stages[p.stage]))].filter(Boolean).join(' · '),step===last&&<>
+ ask(say('Ta première semaine','Your first week'),p.sport===sports.at(-1)?p.sportDetail:tr(p.sport),step===last&&<>
   <Week p={p}/>
   <button className="jEdit" type="button" onClick={()=>go(schedule)}><CalendarDays size={18}/>{tr('Jours et durée')}<Pencil size={16}/></button>
   <button className="jEdit" type="button" onClick={()=>go(0)}><Target size={18}/>{say('Revoir mes réponses','Review my answers')}<ChevronRight size={16}/></button>
  </>)
- useLayoutEffect(()=>{window.scrollTo({top:0,behavior:'instant'});title.current?.focus({preventScroll:true})},[step,switching])
+ useLayoutEffect(()=>{window.scrollTo({top:0,behavior:'instant'});title.current?.focus({preventScroll:true})},[step])
  const item=steps[step],final=step===last
  return <main className="journey"><div className="jFrame">
-  <div className="jBar"><button type="button" aria-label={tr('Retour')} onClick={()=>switching?swap(false):step?go(step-1):app.local?backToTracks():swap(true)}><ArrowLeft size={19}/></button>
+  <div className="jBar"><button type="button" aria-label={tr('Retour')} disabled={!step&&!app.local} onClick={()=>step?go(step-1):backToTracks()}><ArrowLeft size={19}/></button>
    <progress max={steps.length} value={step+1}/><b>{step+1} / {steps.length}</b><Language compact/></div>
-  {switching?<Options items={['Sport','Business','Sport + Business']} icons={[Dumbbell,TrendingUp,Mountain]} selected={['sport','business','total'].indexOf(p.mode)} change={i=>{patch({mode:['sport','business','total'][i]});swap(false)}}/>:
   <form key={step} onSubmit={e=>{e.preventDefault();if(item.ok&&!saving)final?finish(e):go(step+1)}}>
    <section className="jPanel">
-    <div className="jTag">{sport?biz?<Mountain/>:<Dumbbell/>:<TrendingUp/>}{track}</div>
+    <div className="jTag"><Dumbbell/> {final?say("Programme","Program"):say("Ton profil sportif","Training profile")}</div>
     <h1 tabIndex={-1} ref={title}>{item.question}</h1><p>{item.hint}</p>
     {!step&&children}
     {item.body}
    </section>
    <div className="jBottom">
-    {final&&app.local&&<small>{app.temporary?tr('Attention, tes données seront perdues en fermant cet onglet.'):tr('3 jours gratuits. Progression enregistrée dans ce navigateur.')} <button type="button" onClick={()=>open('legal','Confidentialité')}>{tr('Confidentialité')}</button></small>}
-    <Button type="submit" disabled={!item.ok||saving}>{saving?tr('Enregistrement…'):final?say('Démarrer mon programme','Start my program'):step===last-1?say('Voir mon programme','See my program'):say('Suivant','Next')}</Button>
+     {final&&storefront(app)&&<small>{say('3 jours gratuits avec moyen de paiement, puis 3,99 € TTC tous les 30 jours. Résiliable à tout moment.','3 free days with a payment method, then €3.99 incl. tax every 30 days. Cancel anytime.')}</small>}
+    {final&&app.local&&!storefront(app)&&<small>{app.temporary?tr('Attention, tes données seront perdues en fermant cet onglet.'):tr('3 jours gratuits. Progression enregistrée dans ce navigateur.')} <button type="button" onClick={()=>open('legal','Confidentialité')}>{tr('Confidentialité')}</button></small>}
+    <Button type="submit" disabled={!item.ok||saving}>{saving?tr('Enregistrement…'):final&&storefront(app)?tr('S’abonner avec Whop'):final?say('Démarrer mon programme','Start my program'):step===last-1?say('Voir mon programme','See my program'):say('Suivant','Next')}</Button>
    </div>
-  </form>}
+  </form>
  </div></main>
 }

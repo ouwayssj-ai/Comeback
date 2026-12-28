@@ -48,3 +48,15 @@ export function dailyStep(s,d){
  ]
  return list[n%list.length]
 }
+
+// A questionnaire is a draft, never a membership or a local trial.
+// Keep it separate from historical progress, scoped to this browser tab.
+export const setupKey='comeback:setup:1'
+export function readSetup(store,now=Date.now()){
+ try{
+  const draft=JSON.parse(store.getItem(setupKey)||'null')
+  if(!draft||!Number.isFinite(draft.at)||draft.at>now||now-draft.at>=86400000){store.removeItem(setupKey);return null}
+  return loadLocal({getItem:()=>JSON.stringify({began:draft.at,revision:1,state:draft.state})})
+ }catch{return null}
+}
+export const storefront=app=>!!(app?.local&&app.whopLogin&&(app.sales||app.offerVersion))

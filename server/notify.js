@@ -75,4 +75,4 @@ export function readyReminders(s,now,lang='fr'){
   return body?[{tag:d+'-'+i,body}]:[]
  })
 }
-export const welcome='Bienvenue dans COMEBACK !\n\nChoisis ton parcours Sport, Business ou Total. Fixe un objectif qui compte pour toi et réserve ton premier créneau. Ouvre « Aujourd’hui » pour lancer ta première mission. Si ton planning change, passe en version courte.\n\nUn pas suffit pour reprendre. À toi de jouer.'
+export const welcome='Bienvenue dans COMEBACK !\n\nChoisis tes exercices. Fixe un objectif qui compte pour toi et réserve ton premier créneau. Ouvre « Aujourd’hui » pour lancer ta première mission. Si ton planning change, passe en version courte.\n\nUn pas suffit pour reprendre. À toi de jouer.'

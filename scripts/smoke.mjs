@@ -43,7 +43,25 @@ async function exercise(supportEmail){
  const result=msg=>fetch('/__result',{method:'POST',body:msg})
 
  try{
-  if(run===6)return result('OK')
+  if(run===6){
+   if(!location.search){location.replace('/?shop=1');return}
+   await wait('.offerHero .planEntry')
+   one('.offerHero .planEntry').click()
+   await wait('.whopOrder')
+   one('dialog .iconbtn').click()
+   await pause(80)
+   one('.offerHero .btn').click()
+   for(let i=1;i<=9;i++){
+    const form=await wait('.journey form')
+    if(i===8)await fill(one('.journey input[autocomplete=nickname]'),'Pilote')
+    form.requestSubmit()
+    await pause(80)
+   }
+   const order=await wait('.whopOrder')
+   if(order.checkValidity()||one('.dash')||localStorage.getItem('comeback:discovery:1')||!sessionStorage.getItem('comeback:setup:1'))throw Error('Consentement ou séparation des accès')
+   fit()
+   return result('OK')
+  }
   if(!sessionStorage.created){
    await wait('.offerHero .btn')
    const picker=await wait('.languagePicker select')
@@ -105,17 +123,19 @@ async function exercise(supportEmail){
    if(one('.actions>button:not(.outline):not(.hamb)')||one('a[href*="/owner"]'))throw Error('Connexion privée affichée')
    fit()
    one('.offerHero .btn').click()
-   one('.route.r'+track).click()
-   const count=[8,7,11][track]
+   if(/business/i.test(text))throw Error('Ancien parcours affiché')
+   const count=9
    for(let step=1;step<=count;step++){
     const form=await wait('.journey form')
     const bar=one('.jBar progress')
     if(bar.value!==step||bar.max!==count)throw Error('Étape incorrecte '+step)
+    if(step===1&&track>0){document.querySelectorAll('.tiles button')[track].click();await pause(50)}
+    if(step===5){one('.jChips button').click();await pause(50);if(!one('.jChips [aria-pressed=true]'))throw Error('Choix exercice')}
     if(step===count-1)await fill(await wait('.journey input[autocomplete=nickname]'),'Pilote')
     if(step===count){
      if(!one('.jStats')||document.querySelectorAll('.jWeek button').length!==7)throw Error('Planning absent')
-     if(document.querySelectorAll('.jTask').length!==(track===2?2:1))throw Error('Aperçu incomplet')
-     if(track!==1)one('.jMoves>summary').click()
+     if(document.querySelectorAll('.jTask').length!==1)throw Error('Aperçu incomplet')
+     if(!one('.jMoves details'))throw Error('Exercices absents')
     }
     fit()
     if(!form.checkValidity()||one('.jBottom .btn').disabled)throw Error('Formulaire invalide '+step)
@@ -127,9 +147,9 @@ async function exercise(supportEmail){
    await checkPlan()
    if(lang==='en'&&/Écoute|Reprise|séance|Bonjour|mission du jour|projet/.test(one('.dash').innerText))throw Error('Traduction incomplète')
    fit()
-   if(!!one('.upNext')!==(track===2))throw Error('Nombre de missions')
+   if(one('.upNext'))throw Error('Nombre de missions')
    action.click()
-   if(track!==1){
+   {
     await wait('.session .guidedClock')
     fit()
     if(one('.session input')||one('.session').textContent.includes('Étape suivante'))throw Error('Bilan affiché avant le départ')
@@ -139,23 +159,11 @@ async function exercise(supportEmail){
     await clickText('.session button','Terminer ma séance')
     await clickText('.session button','Valider ma séance')
     await wait('.climbDialog[open]')
-    if(track===2)await clickText('.climbDialog button','Ouvrir ma mission Business')
    }
-   if(track!==0){
-    const text=await wait('.bizSession textarea')
-    if(!one('.bizSession .btn').disabled)throw Error('Validation d’une réponse vide')
-    await fill(text,'Première idée')
-    fit()
-    await clickText('.bizSession button','Enregistrer le brouillon et quitter')
-    await clickText('.nextAction button','Reprendre mon brouillon')
-    if((await wait('.bizSession textarea')).value!=='Première idée')throw Error('Brouillon perdu')
-    await clickText('.bizSession button','Valider la mission')
-   }
-   await wait('.climbDialog[open]')
    await clickText('.climbDialog button','Retour à ma journée')
    await clickText('.nextAction button','Voir mes progrès')
    await wait('.statLine')
-   if(one('.statLine strong').textContent!==(track===2?'2':'1'))throw Error('Mauvais nombre de missions')
+   if(one('.statLine strong').textContent!=='1')throw Error('Mauvais nombre de missions')
    sessionStorage.created='yes'
   }else{
    await clickText('.nextAction button','Voir mes progrès')
@@ -163,7 +171,7 @@ async function exercise(supportEmail){
    await clickText('.dash nav button','Planning')
    await wait('.sevenDays')
    fit()
-   if(document.querySelectorAll('.task .tick[aria-pressed="true"]').length!==(track===2?2:1))throw Error('Sauvegarde perdue')
+   if(document.querySelectorAll('.task .tick[aria-pressed="true"]').length!==1)throw Error('Sauvegarde perdue')
    one('.avatar').click()
    const details=await wait('.userProfile details')
    if(!one('.userProfile .planEntry'))throw Error('Abonnement absent du profil')
@@ -190,7 +198,7 @@ const server=createServer(async(req,res)=>{
  }
  if(path.startsWith('/api/')){
   if(path!=='/api/me'||req.method!=='GET')finish('Unexpected server operation')
-  res.setHeader('content-type','application/json');return res.end(JSON.stringify({...guest(),whopLogin:true}))
+  res.setHeader('content-type','application/json');return res.end(JSON.stringify({...guest(),whopLogin:true,...(req.headers.referer?.includes('?shop=1')?{sales:true,whopTrial:true,offerVersion:'test'}:{})}))
  }
  if(path!=='/'&&!/^\/[a-zA-Z0-9._-]+$/.test(path)){res.writeHead(404);res.end();return}
  try{
@@ -210,7 +218,7 @@ child.on('exit',code=>finish('Chrome a quitté avec le code '+code))
 try{
  const message=await completed
  if(message!=='OK')throw Error('Test navigateur : '+message)
- console.log('Chrome : trois parcours FR + EN, abonnement, lien direct, paiement fermé en découverte, langue, installation, support, résiliation, rétractation, chrono, brouillon, enchaînement, ascension, planning, persistance et suppression OK')
+ console.log('Chrome : trois objectifs sportifs FR + EN, abonnement, lien direct, paiement fermé en découverte, langue, installation, support, résiliation, rétractation, chrono, choix des exercices, ascension, planning, persistance et suppression OK')
 }finally{
  clearTimeout(timeout)
  if(child.exitCode===null){child.kill();await once(child,'close').catch(()=>{})}

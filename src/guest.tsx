@@ -26,7 +26,7 @@ export function GuestSettings({daily=false}){
  }
  return <div className="stack focusWidth userProfile">
  {!daily&&<><div className="top"><Label>{tr("Mon profil")}</Label><h2>{s.p.name}</h2><Language/></div>
- <div className="box stack"><h4>{s.p.mode==='total'?'Sport + Business':modes[s.p.mode]}</h4><p>{s.p.days.length} {tr("jour")}{s.p.days.length>1?'s':''} {tr("par semaine ·")} {s.p.minutes} {tr("min par jour")}</p>
+ <div className="box stack"><h4>Sport</h4><p>{s.p.days.length} {tr("jour")}{s.p.days.length>1?'s':''} {tr("par semaine ·")} {s.p.minutes} {tr("min par jour")}</p>
  <Button style="secondary" onClick={()=>open('wizard')}><Settings2 size={18}/>{tr("Modifier mon parcours")}</Button>
  <button className="line" onClick={()=>open('reminders')}><CalendarDays size={20}/>{tr("Programmer un rappel")}</button>
  <button className="line" onClick={()=>open('install')}><Download size={20}/>{tr("Installer l’application")}</button>
@@ -75,7 +75,7 @@ export function GuestInfo({name}:any){
  if(name==='CGV'||name==='Mentions légales'||supportActions.includes(name))return <HelpPage name={name}/>
  return <div className="stack"><Label>COMEBACK</Label><h2>{tr(name)}</h2>
  {name==='Confidentialité'?<Seller privacy/>:<>
- <p>{tr("La découverte de 3 jours commence quand tu enregistres ton parcours, sans carte ni prélèvement. Ensuite, seule une mission de découverte par jour reste gratuite. Pour continuer tes missions personnalisées, un abonnement est nécessaire. Seule la confirmation sur Whop t’engage.")}</p>
+ <p>{tr("Le questionnaire et l’aperçu de la semaine sont gratuits. L’accès complet passe par un abonnement. Seule la confirmation sur Whop t’engage.")}</p>
  <p>{tr("Choisis des exercices adaptés à tes capacités. Arrête-toi en cas de douleur ou de malaise. Les activités proposées ne remplacent pas un accompagnement médical et ne garantissent aucun résultat financier.")}</p>
  <p>{tr("Utilise un pseudo et évite les informations sensibles ou les coordonnées d’autres personnes. Hébergement du site par Cloudflare, Inc.")}</p>
  <p>{tr('La découverte est personnelle. L’abus du service et l’accès sans autorisation au compte d’un tiers sont interdits. Pense à exporter tes données avant de changer de navigateur. Les abonnements éventuellement souscrits sur Whop se gèrent séparément.')}</p></>}<Contact/></div>

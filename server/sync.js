@@ -149,4 +149,4 @@ export function messageFor(kind,origin,lang='fr'){
  }
 }
 
-export const welcomeEnglish='Welcome to COMEBACK!\n\nChoose Sport, Business or Total. Set a goal you care about and schedule your first session. Open Today to start your first mission. If your plans change, try the shorter version.\n\nOne step is enough to get started again.'
+export const welcomeEnglish='Welcome to COMEBACK!\n\nChoose your exercises. Set a goal you care about and schedule your first session. Open Today to start your first mission. If your plans change, try the shorter version.\n\nOne step is enough to get started again.'

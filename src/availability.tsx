@@ -98,7 +98,7 @@ export function PaymentOptions(){
  <Label>{app.profile.trialUntil?tr('Fin de ton essai'):tr('Ton abonnement')}</Label><h2>{tr("Continue ton")} <em>{tr("ascension.")}</em></h2>
  {!!app.profile.trialUntil&&<p>{tr("Tes trois jours gratuits sont terminés. Rien n’a été prélevé. Retrouve ton parcours en choisissant un abonnement.")}</p>}
  {cap.rank>0&&<div className="hint">{tr("Les inscriptions ont rouvert. Tu décides si tu souhaites t’abonner.")}<button className="link" onClick={async()=>{await api('queue',{action:'leave'});await refresh()}}>{tr("Quitter la liste")}</button></div>}
- {app.whopTrial?<><h3>{tr("0 € pendant 3 jours")}</h3><p>{tr("Puis")} <b>{tr("3,99 € TTC tous les 30 jours")}</b>{tr(", sauf si tu résilies avant la fin de l’essai sur Whop. Renouvellement automatique. Whop te demandera un moyen de paiement.")}</p></>:<><h3>{tr("3,99 €")} <small>{tr("TTC tous les 30 jours")}</small></h3><p>{tr("Sport, Business et Total. Renouvellement automatique, résiliation possible à tout moment. Ton accès démarre dès confirmation du paiement par Whop.")}</p></>}
+ {app.whopTrial?<><h3>{tr("0 € pendant 3 jours")}</h3><p>{tr("Puis")} <b>{tr("3,99 € TTC tous les 30 jours")}</b>{tr(", sauf si tu résilies avant la fin de l’essai sur Whop. Renouvellement automatique. Whop te demandera un moyen de paiement.")}</p></>:<><h3>{tr("3,99 €")} <small>{tr("TTC tous les 30 jours")}</small></h3><p>{tr("Sport et discipline. Renouvellement automatique, résiliation possible à tout moment. Ton accès démarre dès confirmation du paiement par Whop.")}</p></>}
  {app.sales?<form className="stack" onSubmit={async e=>{
   e.preventDefault();if(pending)return
   err('');wait(true)
