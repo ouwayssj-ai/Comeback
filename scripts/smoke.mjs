@@ -101,16 +101,27 @@ async function exercise(supportEmail){
     one('dialog .iconbtn').click()
     await pause(80)
    }
-   if(!one('.offerHero .btn').textContent.includes(lang==='en'?'Choose my path':'Choisir mon parcours'))throw Error('Langue incorrecte')
+   if(!one('.offerHero .btn').textContent.includes(lang==='en'?'Build my program':'Créer mon programme'))throw Error('Langue incorrecte')
    if(one('.actions>button:not(.outline):not(.hamb)')||one('a[href*="/owner"]'))throw Error('Connexion privée affichée')
    fit()
    one('.offerHero .btn').click()
    one('.route.r'+track).click()
-   await fill(await wait('.wizard input'),'Pilote')
-   const form=await wait('.wizard form')
-   fit()
-   if(!form.checkValidity())throw Error('Formulaire invalide')
-   form.requestSubmit()
+   const count=[8,7,11][track]
+   for(let step=1;step<=count;step++){
+    const form=await wait('.journey form')
+    const bar=one('.jBar progress')
+    if(bar.value!==step||bar.max!==count)throw Error('Étape incorrecte '+step)
+    if(step===count-1)await fill(await wait('.journey input[autocomplete=nickname]'),'Pilote')
+    if(step===count){
+     if(!one('.jStats')||document.querySelectorAll('.jWeek button').length!==7)throw Error('Planning absent')
+     if(document.querySelectorAll('.jTask').length!==(track===2?2:1))throw Error('Aperçu incomplet')
+     if(track!==1)one('.jMoves>summary').click()
+    }
+    fit()
+    if(!form.checkValidity()||one('.jBottom .btn').disabled)throw Error('Formulaire invalide '+step)
+    form.requestSubmit()
+    await pause(80)
+   }
    const action=await wait('.nextAction .btn')
    one('.todayPage .planEntry').click()
    await checkPlan()
