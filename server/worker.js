@@ -1,3 +1,4 @@
+import {prepareDraft} from './draft.js'
 import {managed,published,inspect,publish,buyRequest} from './store.js'
 import {collectNotice} from './requests.js'
 import {publicAccount,isLogin,initLogin,loginEnabled,beginLogin,completeLogin,whopAccount,signOut} from './whop-login.js'
@@ -230,7 +231,12 @@ export class Comeback extends DurableObject{
    this.rate('push-diagnostic:'+ip,6,60000)
    return J({probe:await probePush(this.get('vapid'),url.origin),latest:this.get('push-diagnostic')})
   }
-  if(op==='admin'&&admin&&!post)return J({shop:storeAdmin?await e.CORE.getByName('live').publicShop():null,info,legal:legalReady(info),mail:mailOK(e),checkout:!!e.WHOP_CHECKOUT_API_KEY,products:!!e.WHOP_PRODUCTS_API_KEY,hook:!!e.WHOP_WEBHOOK_SECRET,sync:apiSync(e),mailError:this.get('mail-warning'),paymentReconciliation:e.PAYMENT_RECONCILIATION==='on',billingWarning:this.get('billing-warning'),devices:this.run('SELECT result FROM devices'),users:this.first('SELECT COUNT(*) AS n FROM accounts').n,tickets:[...(!this.live&&loginEnabled(e)?await e.CORE.getByName('live').memberTickets():[]),...this.run('SELECT * FROM tickets ORDER BY created DESC LIMIT 100')],welcome,welcomeEnglish})
+  if(op==='admin'&&admin&&!post){
+   // Default only the private owner form. Saving or publishing always uses the
+   // exact fields submitted by the owner, never an inferred live identity.
+   const draft=storeAdmin?prepareDraft(this.get('legal')||{}):{info,suggested:[]}
+   return J({shop:storeAdmin?await e.CORE.getByName('live').publicShop():null,...draft,legal:legalReady(draft.info),mail:mailOK(e),checkout:!!e.WHOP_CHECKOUT_API_KEY,products:!!e.WHOP_PRODUCTS_API_KEY,hook:!!e.WHOP_WEBHOOK_SECRET,sync:apiSync(e),mailError:this.get('mail-warning'),paymentReconciliation:e.PAYMENT_RECONCILIATION==='on',billingWarning:this.get('billing-warning'),devices:this.run('SELECT result FROM devices'),users:this.first('SELECT COUNT(*) AS n FROM accounts').n,tickets:[...(!this.live&&loginEnabled(e)?await e.CORE.getByName('live').memberTickets():[]),...this.run('SELECT * FROM tickets ORDER BY created DESC LIMIT 100')],welcome,welcomeEnglish})
+  }
   if(!post)fail(405,'Action invalide.')
   if(req.headers.get('Content-Type')?.split(';')[0]!=='application/json')fail(415,'Format invalide.')
   const body=await boundedText(req,800000)
