@@ -1,9 +1,8 @@
-name: COMEBACK privé
+name: COMEBACK · Sortie gratuite FR et EN
 on:
   push:
-    branches: [main]
-    paths: ['src/**','server/**','public/**','scripts/**','package*.json','private.sha256','wrangler.jsonc','.github/workflows/private.yml','tests/**']
-  workflow_dispatch:
+    branches: ['release/comeback-fr-en-mobile']
+    paths: ['.github/workflows/private.yml']
 permissions:
   contents: read
 concurrency:
@@ -11,11 +10,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    if: github.event_name == 'push' && github.event.before == 'aa3a0831db39a7848d73ecdbdb7a5ece4ebc6bbd' && github.repository == 'ouwayssj-ai/Comeback'
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 'aa3a0831db39a7848d73ecdbdb7a5ece4ebc6bbd'
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
