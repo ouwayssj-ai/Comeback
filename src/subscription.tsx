@@ -11,7 +11,7 @@ export function SubscriptionLink({compact=false}){
  const {open,app}=ui()
  return <button type="button" className={'planEntry'+(compact?' compact':'')} onClick={()=>open('subscription')}>
   <CreditCard size={19} aria-hidden="true"/>
-  <span>{app.local&&app.sales&&app.offerVersion?tr('Acheter'):tr('Voir l’abonnement')}</span>
+  <span>{app.local&&app.sales&&app.offerVersion?tr('S’abonner'):tr('Voir l’abonnement')}</span>
   <b>{tr('3,99 €')} <span>{tr('/ 30 j')}</span></b><ChevronRight size={17} aria-hidden="true"/>
  </button>
 }
@@ -57,7 +57,7 @@ export function PlanAction({dialog=false}){
  const enter=name=>app.offer?leaveDiscovery(name):dialog?replace(name):open(name)
  const active=app.offer||app
  if(active.local&&active.sales&&active.whopLogin&&active.offerVersion){
-  return dialog?<WhopOrder/>:<Button onClick={()=>open('subscription')}>{tr('Acheter')}</Button>
+  return dialog?<WhopOrder/>:<Button onClick={()=>open('subscription')}>{tr('S’abonner')}</Button>
  }
  if(active.private||active.local||!active.sales)return <div className="planClosed">
   <small>{app.private?tr('Accès privé · Aucun paiement'):tr("Les nouvelles souscriptions sont fermées sur ce site.")}</small>
@@ -122,7 +122,7 @@ export function SignInResult({status}){
   <Label>COMEBACK · WHOP</Label>
   <h2>{absent?tr("Aucun abonnement actif"):cancelled?tr("Connexion annulée"):tr("Connexion interrompue")}</h2>
   <p>{absent?tr("Aucun essai ni abonnement COMEBACK actif sur ce compte Whop. Si tu as déjà souscrit, vérifie l’adresse associée à ta commande."):tr("Aucun paiement lancé. Tu peux te reconnecter avec le compte Whop utilisé pour COMEBACK.")}</p>
-  {absent&&app.offerVersion&&app.sales&&<Button onClick={()=>replace('subscription')}>{tr('Acheter')}</Button>}
+  {absent&&app.offerVersion&&app.sales&&<Button onClick={()=>replace('subscription')}>{tr('S’abonner')}</Button>}
   {absent&&<a className="btn" href={manageLink(null)}>{tr('Voir mes commandes Whop')}<ArrowUpRight size={18}/></a>}
   <a className="btn secondary" href="/connexion">{tr("Se connecter avec Whop")}</a>
   <div className="planHelp"><button className="link" onClick={close}>{tr('Retour')}</button>

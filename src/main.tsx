@@ -18,6 +18,7 @@ import './app.css'
 import './motion.css'
 import './refine.css'
 import './guide.css'
+import './journey.css'
 import {Celebration} from './ascent'
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 const resetKey=location.hash.startsWith('#reset=')?location.hash.slice(7):''
