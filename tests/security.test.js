@@ -460,3 +460,58 @@ test('Un échec push ne modifie aucun horaire, un succès lie le bon appareil sa
   assert.equal(updated.lang,'en')
  }finally{await m.dispose()}
 })
+
+test('Résiliation Whop en fin d’essai, maintien de l’accès puis fermeture sans débit ni nouvelle commande',async()=>{
+ const {m,network}=make('production','',automatic)
+ try{
+  const email='cancel-test@example.invalid'
+  const cookies=await setupSync(m,network,email)
+  const me=async()=>(await json(await call(m,'/api/me',{cookies}))).profile
+  const verify=async()=>{const r=await post(m,'/api/restore',{},cookies);assert.equal(r.status,200);return me()}
+  const manage='https://whop.com/billing/manage/mber_1/'
+  network.customers=[{id:'mber_1',account_id:env.WHOP_ACCOUNT,email,user:{id:'user_1'}}]
+  network.member={...mockMember(),manage_url:manage,cancel_at_period_end:false}
+  const before=await verify()
+  assert.equal(before.manage,manage)
+  assert.equal(before.cancelAtEnd,false)
+  assert.equal(before.access,true)
+  const request={kind:'Résiliation',body:'Test',confirm:true}
+  assert.equal((await post(m,'/api/ticket',{...request,confirm:false},cookies)).status,400)
+  const r=await post(m,'/api/ticket',request,cookies)
+  const response=await json(r)
+  assert.equal(response.acknowledged,true)
+  assert.match(response.receipt,/Résiliation/)
+  assert.equal((await me()).cancelAtEnd,false)
+  assert(network.mail.some(v=>v.to.includes(email)&&v.text===response.receipt))
+  assert(network.mail.some(v=>v.to.includes('test@example.invalid')&&v.text===response.receipt))
+  network.member.cancel_at_period_end=true
+  const pending=await verify()
+  assert(pending.cancelAtEnd&&pending.access)
+  assert.equal(pending.endsAt,Date.parse(network.member.current_period_end))
+  assert.equal((await post(m,'/api/checkout',{agree:true},cookies)).status,403)
+  network.member.status='canceled'
+  const end=await verify()
+  assert(!end.access);assert.equal(end.phase,'closed')
+  assert.equal(end.paid,null)
+  assert.equal((await post(m,'/api/checkout',{agree:true},cookies)).status,409)
+  assert(!network.calls.some(([method,host])=>host==='api.whop.com'&&method==='POST'))
+ }finally{await m.dispose()}
+})
+
+test('Un échec de courriel conserve la rétractation et son accusé sans déclarer un remboursement',async()=>{
+ const {m,network}=make('production','',automatic)
+ try{
+  const cookies=await setupSync(m,network,'notice@example.invalid')
+  network.reject=true
+  const payload={kind:'Rétractation',body:'Example',confirm:true,lang:'en'}
+  assert.equal((await post(m,'/api/ticket',payload)).status,401)
+  const r=await post(m,'/api/ticket',payload,cookies)
+  const res=await json(r)
+  assert.equal(r.status,200);assert.equal(res.acknowledged,false)
+  assert.match(res.receipt,/Withdrawal/)
+  const data=await json(await post(m,'/api/export',{},cookies))
+  assert.equal(data.requests.length,1)
+  assert.equal(data.requests[0].kind,'Rétractation')
+  assert(!network.calls.some(([method,host])=>host==='api.whop.com'&&method==='POST'))
+ }finally{await m.dispose()}
+})

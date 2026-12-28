@@ -88,3 +88,16 @@ test('Les reçus en anglais confirment le tarif TTC et échappent le texte fourn
   assert.match(html,/Open COMEBACK/)
  }
 })
+
+import {contact,orders,manageLink,supportPage,draftLink} from '../src/contact.js'
+test('La résiliation mène au portail Whop et le support ne partage aucun détail du compte dans le lien',()=>{
+ assert.equal(supportPage('#resiliation'),'Résilier votre contrat')
+ assert.equal(supportPage('#retractation'),'Renoncer au contrat ici')
+ assert.equal(supportPage('#reset=example'),undefined)
+ const direct='https://whop.com/billing/manage/mber_123/'
+ assert.equal(manageLink(direct),direct)
+ for(const target of [undefined,'https://whop.com/checkout/test','http://whop.com/','https://user@whop.com/billing/manage/mem_1/','https://example.invalid/'])assert.equal(manageLink(target),orders)
+ const draft=new URL(draftLink(contact.support,'Demande','a & b'))
+ assert.equal(draft.protocol,'mailto:');assert.equal(draft.pathname,contact.support)
+ assert.equal(draft.searchParams.get('body'),'a & b')
+})

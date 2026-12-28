@@ -1,3 +1,4 @@
+import {supportPage} from './contact.js'
 import {tr,applyLanguage,initialLanguage,languageKey,supported,missionTitle} from './locale.js'
 import {GuestDaily,CalendarReminder,GuestInfo,localStore} from './guest'
 import {loadLocal,localProfile,writeLocal,storageKey} from './discovery.js'
@@ -40,6 +41,13 @@ function App(){
  const [visitor,preview]=useState(false)
  const showPreview=(enabled=true)=>{preview(enabled);push([]);window.scrollTo({top:0,behavior:'instant'})}
  const busy=useRef(false),timer=useRef<any>(null)
+ const firstLoad=useRef(true)
+ const openHelp=()=>{
+  const name=supportPage(location.hash)
+  if(!name)return
+  history.replaceState(null,'',location.pathname+location.search)
+  push(stack=>[...stack,['legal',name]])
+ }
  const refresh=async()=>{
   const v=await api('me')
   if(v.local){
@@ -55,7 +63,13 @@ function App(){
   if(!v.local&&supported(v.profile?.lang))setLang(applyLanguage(v.profile.lang))
   if(v.whopTrial&&v.profile?.access&&location.hash==='#retour')history.replaceState(null,'','/')
   set(v);down(false)
+  if(firstLoad.current){firstLoad.current=false;openHelp()}
  }
+ useEffect(()=>{
+  if(!app)return
+  window.addEventListener('hashchange',openHelp)
+  return ()=>window.removeEventListener('hashchange',openHelp)
+ },[app])
  const startLocal=track=>{
   setMode(track);push([]);page('Aujourd’hui')
   set(v=>({...v,profile:{access:true,state:null,trialUntil:0,revision:0}}))
@@ -132,7 +146,7 @@ function App(){
  const [modal]=historyStack.at(-1)||[]
  if(offline)return <div className="fullpage"><div className="box stack"><Logo/><p>{tr("Impossible de joindre COMEBACK. Vérifie ta connexion puis réessaie.")}</p><button className="btn" onClick={()=>location.reload()}>{tr("Réessayer")}</button></div></div>
  if(!app)return <div className="fullpage"><Logo/></div>
- const contents=(data:any)=>({capacityPreview:app.admin?<QueuePanel simulate/>:null,waiting:app.capacity.full?<QueuePanel/>:null,mountain:s?<ReliefCard s={s} d={d} dialog/>:null,offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,verify:<Auth type="verify" resetKey={verifyKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:app.local?<GuestInfo name={data}/>:<Legal name={data}/>,reminders:app.local?<CalendarReminder/>:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>})
+ const contents=(data:any)=>({capacityPreview:app.admin?<QueuePanel simulate/>:null,waiting:app.capacity.full?<QueuePanel/>:null,mountain:s?<ReliefCard s={s} d={d} dialog/>:null,offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,verify:<Auth type="verify" resetKey={verifyKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:app.local?<GuestInfo name={data}/>:<Legal name={data==='Conditions d’utilisation'?'CGU':data}/>,reminders:app.local?<CalendarReminder/>:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>})
  return <Context.Provider value={{lang,changeLanguage,s,d,app,save,startLocal,backToTracks,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify,showClimb,showPreview,visitor}}>
  {!a||visitor&&app.admin?<Landing/>:!a.access?(app.local?<GuestDaily/>:<Pay/>):!s?<Wizard/>:<Dash/>}
  {historyStack.map(([modal,data],i)=><Dialog key={i+modal} title={data&&typeof data==='string'&&modal==='legal'?data:'COMEBACK'} wide={['admin','legal','wizard','mountain'].includes(modal)} sticky={modal==='backup'} guardOutside={['session','wizard','custom','offer','deal','journal','message','letter'].includes(modal)}>{contents(data)[modal]}{i===historyStack.length-1&&toast&&<div role="status" className="toast insideToast">{toast}</div>}</Dialog>)}

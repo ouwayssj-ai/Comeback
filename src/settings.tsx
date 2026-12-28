@@ -1,3 +1,4 @@
+import {contact,manageLink} from './contact.js'
 import {tr,locale,language} from './locale.js'
 import {currentDevice,isInstalled,pushStatus,validTimes} from './device.js'
 import {Language} from './language'
@@ -18,7 +19,7 @@ export function Settings(){
  {app.admin&&<><Button style="secondary" onClick={()=>showPreview()}>{tr("Voir la page visiteur")}</Button>
  <button className="link" onClick={()=>open('capacityPreview')}>{tr("Simuler la 26ᵉ inscription")}</button></>}
  {!app.private&&!app.whopTrial&&a.trialUntil>0&&app.capacity.full&&<button className="link" onClick={()=>open('waiting')}>{tr("Voir la liste d’attente")}</button>}
- {a.manage&&<a href={a.manage} className="link">{tr("Gérer sur Whop")} <ArrowRight/></a>}
+ {a.manage&&<a href={manageLink(a.manage)} target="_blank" rel="noopener noreferrer" className="link">{tr("Gérer sur Whop")} <ArrowRight/></a>}
  {['Résilier votre contrat','Renoncer au contrat ici','Remboursement'].map(k=><button className="link" key={k} onClick={()=>open('legal',k)}>{tr(k)}</button>)}
  {a.tickets.map(t=><small key={t.key}>{tr(t.kind)} · {new Date(t.created).toLocaleDateString(locale())} · {tr(t.status)}</small>)}</div></details>
  </div><div className="stack"><details className="box fold"><summary>{tr("Compte et confidentialité")} <Plus size={18}/></summary><div className="stack">
@@ -146,7 +147,7 @@ export function Admin(){
   } catch(e){report(e.message)} finally{checking(false)}
  }
  const {app,refresh,notify}=ui(),[a,set]=useState<any>(),[info,edit]=useState<any>({}),[busy,wait]=useState(false)
- const load=()=>api('admin').then(v=>{set(v);edit(v.info)})
+ const load=()=>api('admin').then(v=>{set(v);edit({...contact,...Object.fromEntries(Object.entries(v.info).filter(([,val])=>!!val))})})
  useEffect(()=>{load()},[])
  if(!a)return <p>{tr("Chargement…")}</p>
  const save=async e=>{e.preventDefault();wait(true);try{await api('admin',{info});await refresh();await load();notify(tr('Informations enregistrées.'))}finally{wait(false)}}

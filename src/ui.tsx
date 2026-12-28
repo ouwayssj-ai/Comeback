@@ -81,7 +81,7 @@ export function Install(){
 }
 export function Footer(){
  const {open,app}=ui()
- return <footer><Logo/><div>{(app.local?['Confidentialité','Conditions d’utilisation']:['Mentions légales','Confidentialité','CGU','CGV','Résilier votre contrat','Renoncer au contrat ici','Remboursement']).map(k=><button key={k} onClick={()=>open('legal',k)}>{tr(k)}</button>)}
+ return <footer><Logo/><div>{(app.local?['Support','Résilier votre contrat','Renoncer au contrat ici','Remboursement','Conditions d’utilisation','Confidentialité','Mentions légales']:['Support','Mentions légales','Confidentialité','CGU','CGV','Résilier votre contrat','Renoncer au contrat ici','Remboursement']).map(k=><button key={k} onClick={()=>open('legal',k)}>{tr(k)}</button>)}
  {app.admin&&<button onClick={()=>open('admin')}>{tr("Administration")}</button>}
  {(app.private||app.admin)&&<form action="/lock" method="post"><button>{tr("Verrouiller")}</button></form>}</div></footer>
 }

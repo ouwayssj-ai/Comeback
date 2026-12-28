@@ -275,8 +275,14 @@ export class Comeback extends DurableObject{
    const key=id(),msg=String(b.body||'').slice(0,1200)
    this.run('INSERT INTO tickets VALUES(?,?,?,?,?,?)',key,a.uid,kind,t,msg,this.live?'Reçue':'Test privé')
    const receipt=lang==='en'?tr(kind,lang)+' — '+new Date(t).toISOString()+'\nReference '+key+'\nAccount '+a.email+'\nSubscription '+(a.mid||'COMEBACK')+'\n'+msg:kind+' — '+new Date(t).toISOString()+'\nRéférence '+key+'\nCompte '+a.email+'\nAbonnement '+(a.mid||'COMEBACK')+'\n'+msg
-   if(this.live){this.ctx.waitUntil(Promise.all([this.mail(a.email,tr('Demande reçue · COMEBACK',lang),receipt,undefined,lang),this.mail(info.support,'Demande client · '+kind,receipt)]))}
-   return J({receipt})
+   // The ticket already exists in the owner inbox. A delivery failure must not
+   // turn a valid notice into a failed request or imply a cancellation at Whop.
+   if(!this.live)return J({receipt})
+   const [acknowledged]=await Promise.all([
+    this.mail(a.email,tr('Demande reçue · COMEBACK',lang),receipt,'customer-'+key,lang),
+    this.mail(info.support,'Demande client · '+kind,receipt,'support-'+key)
+   ])
+   return J({receipt,acknowledged})
   }
   if(op==='checkout'){
    if(!sales||!accepted(b.agree)||a.active||inTrial(a,t))fail(403,'Paiement indisponible.')

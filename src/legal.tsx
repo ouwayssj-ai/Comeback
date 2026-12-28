@@ -1,21 +1,36 @@
+import {Contact,Portal,Policy,EmailRequest} from './support'
+import {contact} from './contact.js'
 import {tr,locale} from './locale.js'
 import React,{useState} from 'react'
 import {api,ui,Button,Field,Label,saveFile} from './ui'
 export function Legal({name}:any){
- const {app,open,refresh}=ui(),a=app.profile,f=app.info
+ const {app,open,refresh}=ui(),a=app.profile,f={...contact,...app.info}
  const [check,set]=useState(false),[receipt,show]=useState(''),[content,body]=useState(''),[customer,who]=useState(''),[busy,wait]=useState(false)
+ const [checking,verify]=useState(false),[checked,done]=useState(false),[mailFailed,failed]=useState(false),[error,alert]=useState('')
+ const checkRenewal=async()=>{
+  if(checking)return
+  verify(true);done(false);alert('')
+  try{
+   // Reload the linked membership directly from Whop, bypassing the short read cache.
+   await api('restore',{})
+   await refresh()
+   done(true)
+  }catch(e){alert(e.message)}finally{verify(false)}
+ }
  const kind=name==='Renoncer au contrat ici'?'Rétractation':name==='Résilier votre contrat'?'Résiliation':name
  const print=k=>f[k]||tr('À renseigner par l’éditeur')
  const ticket=['Résiliation','Rétractation','Remboursement','Support'].includes(kind)
  const identity=<><h4>{tr("Éditeur et interlocuteur du service")}</h4><p>{print('company')} · {print('form')}<br/>{print('address')}<br/>{print('register')}<br/>{print('vat')}</p><p>{print('phone')} · {f.support?<a className="link" href={'mailto:'+f.support}>{f.support}</a>:print('support')}</p></>
- const cancel=<><h4>{tr("Résiliation et remboursements")}</h4><p>{tr("Tu peux arrêter le renouvellement dans ton compte Whop ou via « Résilier votre contrat ». La résiliation prend en principe effet au terme de la période payée. Une demande de remboursement est examinée selon le motif, la loi applicable et les conditions du paiement. Elle ne vaut pas confirmation du remboursement.")}</p><button className="link" onClick={()=>open('legal','Résilier votre contrat')}>{tr("Résilier votre contrat")}</button>
- <h4>{tr("Rétractation")}</h4><p>{tr("Le consommateur dispose en principe de 14 jours à compter de la conclusion du contrat à distance pour se rétracter, sans donner de motif. Utilise la fonction ci-dessous ou adresse une déclaration sans ambiguïté à l’éditeur. Un accusé de réception est prévu sur un support durable. Les sommes dues sont remboursées sous 14 jours à compter de la notification, par le moyen de paiement initial sauf accord contraire. Si l’exécution du service a commencé à ta demande expresse, le montant proportionnel à la prestation déjà fournie peut être dû dans les conditions légales.")}</p>
+ const cancel=<><h4>{tr("Résiliation et remboursements")}</h4>
+ <Policy kind="Résiliation"/><button className="link" onClick={()=>open('legal','Résilier votre contrat')}>{tr("Résilier votre contrat")}</button>
+ <Policy kind="Remboursement"/><button className="link" onClick={()=>open('legal','Remboursement')}>{tr('Remboursement')}</button>
+ <h4>{tr("Rétractation")}</h4><Policy kind="Rétractation"/>
  <button className="link" onClick={()=>open('legal','Renoncer au contrat ici')}>{tr("Renoncer au contrat ici")}</button>
  <h4>{tr("Modèle de rétractation")}</h4><p>{tr("À l’attention de")} {print('company')}, {print('address')}, {print('support')}{tr(". Je vous notifie ma rétractation du contrat d’abonnement COMEBACK souscrit le [date]. Nom, adresse et e-mail du consommateur, référence du contrat, date de la demande et signature si envoi papier.")}</p></>
  async function submit(e){
-  e.preventDefault();if(!check){set(true);return}
-  wait(true)
-  try{const r=await api('ticket',{kind,confirm:true,body:[customer,content].join('\n')});show(r.receipt);await refresh()}finally{wait(false)}
+  e.preventDefault();if(busy||receipt)return;if(!check){set(true);return}
+  wait(true);alert('')
+  try{const r=await api('ticket',{kind,confirm:true,body:[customer,content].join('\n')});show(r.receipt);failed(r.acknowledged===false);await refresh().catch(()=>{})}catch(e){alert(e.message)}finally{wait(false)}
  }
  return <div className="stack law"><Label>COMEBACK</Label><h2>{tr(name)}</h2>
  {app.private&&<div className="hint">{tr("Espace privé. Les informations sont en cours de préparation. Aucun contrat ni paiement réel ici.")}</div>}
@@ -33,13 +48,23 @@ export function Legal({name}:any){
  <h4>{tr("Commande et règlement")}</h4><p>{tr("Vérifie ton compte et l’offre, corrige tes saisies, accepte les conditions, puis vérifie le total avant de confirmer l’obligation de paiement chez Whop. Le paiement et les prélèvements sont traités par Whop selon les conditions présentées à la commande. Après validation, une confirmation est envoyée à l’adresse de paiement. L’accès est ouvert sur confirmation de l’abonnement. Un paiement refusé peut suspendre l’accès.")}</p><p>{tr("Sans durée minimale au-delà de la période achetée, l’abonnement est reconduit automatiquement au tarif indiqué jusqu’à résiliation. Aucun supplément pour changer de parcours.")}</p>{cancel}
  <h4>{tr("Garantie légale de conformité")}</h4><p>{tr("Le vendeur répond des défauts de conformité du service pendant la fourniture continue. Le consommateur peut notamment obtenir la mise en conformité sans frais, puis dans les cas prévus par la loi une réduction du prix ou la résolution du contrat. Les mises à jour nécessaires au maintien de la conformité sont incluses.")}</p><p className="pre">{print('guarantee')}</p>
  <h4>{tr("Réclamations et médiation")}</h4><p>{tr("Adresse une réclamation écrite à")} {print('support')}{tr(". En cas de litige non résolu, tu peux saisir gratuitement le médiateur compétent.")} {print('mediator')}{tr(". Les règles françaises s’appliquent sous réserve des protections impératives du pays de résidence. Les recours devant les juridictions compétentes restent ouverts.")}</p></>}
- {ticket&&<>{kind==='Résiliation'&&<p>{tr("Tu souhaites arrêter le renouvellement automatique. L’accès se poursuit en principe jusqu’à la fin de la période réglée. La date effective sera confirmée après traitement.")}</p>}{kind==='Rétractation'&&<p>{tr("Tu souhaites te rétracter de ton abonnement COMEBACK. Aucun motif n’est nécessaire. Le délai légal est en principe de 14 jours à compter de la conclusion du contrat.")}</p>}
- {kind==='Remboursement'&&<p>{tr("Indique le paiement concerné et le motif de ta demande. La décision et le remboursement sont distincts de cet accusé de réception.")}</p>}
- {f.support&&<a className="link" href={'mailto:'+f.support}>{f.support}</a>}
- {!a?<Button onClick={()=>open('login')}>{tr("Identifier mon contrat")}</Button>:receipt?<><h4>{tr("Demande enregistrée")}{app.private?tr(' en test'):''}</h4><p className="pre">{receipt}</p><Button onClick={()=>saveFile(new Blob([receipt],{type:'text/plain;charset=utf-8'}),'COMEBACK-demande.txt')}>{tr("Télécharger l’accusé")}</Button></>:<form className="stack" onSubmit={submit}>
+ {ticket&&<>
+ <Policy kind={kind}/>
+ {!app.private&&<Portal kind={kind}/>}
+ {kind==='Résiliation'&&a&&app.whopTrial&&<>
+ <button className="link" disabled={checking} onClick={checkRenewal}>{checking?tr('Vérification en cours…'):tr('Vérifier ma résiliation')}</button>
+ {checked&&(!a.cancelAtEnd||!a.endsAt)&&<p className="hint" role="status">{a.syncError?tr('Vérifie ton accès'):a.access?tr('Le renouvellement reste actif sur Whop.'):['closed','refunded'].includes(a.phase)?tr('Aucun abonnement actif sur ce compte.'):tr('Vérifie ton accès')}</p>}
+ </>}
+ {kind==='Résiliation'&&!a?.syncError&&a?.cancelAtEnd&&a?.endsAt>0&&<p className="hint" role="status">{tr('Renouvellement arrêté. Accès jusqu’au ')}{new Date(a.endsAt).toLocaleString(locale())}</p>}
+ {!a&&<EmailRequest kind={kind} info={f}/>}
+ <Contact info={f}/>
+ {error&&<p role="alert" className="warn">{error}</p>}
+ {mailFailed&&<p role="alert" className="warn">{tr('Télécharge cet accusé. L’envoi de la confirmation par e-mail a échoué.')}</p>}
+ {!a?<Button onClick={()=>open('login')}>{tr("Identifier mon contrat")}</Button>:receipt?<><h4>{tr("Demande enregistrée")}{app.private?tr(' en test'):''}</h4><p className="pre">{receipt}</p>{!app.private&&<small>{tr('Cet accusé confirme la réception de ta demande. La date de résiliation ou la décision de remboursement sera confirmée séparément.')}</small>}<Button onClick={()=>saveFile(new Blob([receipt],{type:'text/plain;charset=utf-8'}),'COMEBACK-demande.txt')}>{tr("Télécharger l’accusé")}</Button></>:<form className="stack" onSubmit={submit}>
  <p>COMEBACK · {a.email}{a.paid?' · '+new Date(a.paid).toLocaleDateString(locale()):''}</p>
  {!check?<><Field label={tr("Nom et prénom")} value={customer} maxLength={100} onChange={e=>who(e.target.value)} required={!app.private}/><label>{tr("Précisions")} {kind==='Rétractation'||kind==='Résiliation'?tr('facultatives'):''}<textarea maxLength={1000} value={content} onChange={e=>body(e.target.value)} required={['Remboursement','Support'].includes(kind)}/></label></>:<><h4>{tr("Vérifie ta demande")}</h4><p>{tr(kind)} · {customer}</p><p>{content}</p><button type="button" className="link" onClick={()=>set(false)}>{tr("Modifier")}</button></>}
  <Button disabled={busy}>{!check?tr('Vérifier ma demande'):kind==='Rétractation'?tr('Confirmer la rétractation'):kind==='Résiliation'?tr('Confirmer ma résiliation'):tr('Envoyer ma demande')}</Button></form>}</>}
+ {!ticket&&<Contact info={f}/>}
  {!ticket&&<button className="link" onClick={()=>window.print()}>{tr("Imprimer ou enregistrer en PDF")}</button>}
  </div>
 }

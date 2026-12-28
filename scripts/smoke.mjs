@@ -7,8 +7,9 @@ import {join,extname} from 'node:path'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {guest} from '../server/discovery.js'
+import {contact} from '../src/contact.js'
 
-async function exercise(){
+async function exercise(supportEmail){
  const pause=n=>new Promise(r=>setTimeout(r,n))
  const one=q=>document.querySelector(q)
  const wait=async q=>{
@@ -51,6 +52,16 @@ async function exercise(){
    await pause(80)
    if(document.documentElement.lang!==lang||localStorage.getItem('comeback:language:1')!==lang)throw Error('Langue non enregistrée')
    if(track===0){
+    for(const key of ['resiliation','retractation','remboursement','support']){
+     location.hash=key
+     const panel=await wait('.publicHelp')
+     if(!panel.innerText.includes(supportEmail))throw Error('Assistance absente')
+     if(key==='resiliation'&&one('.supportPortal a')?.href!=='https://whop.com/@me/settings/orders/')throw Error('Portail Whop absent')
+     if(key==='retractation'&&!panel.innerText.includes(lang==='en'?'14 days':'14 jours'))throw Error('Délai absent')
+     fit()
+     one('dialog .iconbtn').click()
+     await pause(90)
+    }
     const manifest=await (await fetch(one('link[rel=manifest]').href)).json()
     if(manifest.lang!==lang||manifest.id!=='/'||manifest.scope!=='/'||manifest.display!=='standalone')throw Error('Manifeste incorrect')
     one('.actions button.outline').click()
@@ -151,7 +162,7 @@ const server=createServer(async(req,res)=>{
   const file=path==='/'?'/index.html':path
   const body=await readFile('dist'+file)
   res.setHeader('content-type',types[extname(file)]||'application/octet-stream')
-  res.end(path==='/'?body.toString().replace('</body>','<script>('+exercise.toString()+')()</script></body>'):body)
+  res.end(path==='/'?body.toString().replace('</body>','<script>('+exercise.toString()+')('+JSON.stringify(contact.support)+')</script></body>'):body)
  }catch{res.writeHead(404);res.end()}
 })
 const profile=await mkdtemp(join(tmpdir(),'comeback-browser-'))
@@ -164,7 +175,7 @@ child.on('exit',code=>finish('Chrome a quitté avec le code '+code))
 try{
  const message=await completed
  if(message!=='OK')throw Error('Test navigateur : '+message)
- console.log('Chrome : trois parcours FR + EN, tarif, langue, installation, chrono, brouillon, enchaînement, ascension, planning, persistance et suppression OK')
+ console.log('Chrome : trois parcours FR + EN, tarif, langue, installation, support, résiliation, rétractation, chrono, brouillon, enchaînement, ascension, planning, persistance et suppression OK')
 }finally{
  clearTimeout(timeout)
  if(child.exitCode===null){child.kill();await once(child,'close').catch(()=>{})}

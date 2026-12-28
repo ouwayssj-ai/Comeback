@@ -1,3 +1,4 @@
+import {manageLink} from './contact.js'
 import {tr,language} from './locale.js'
 import React,{useEffect,useState} from 'react'
 import {Check,Users,ChevronRight,Clock3} from 'lucide-react'
@@ -88,7 +89,7 @@ export function PaymentOptions(){
  if(app.whopTrial&&(returning||app.profile.syncError||app.profile.phase))return <>
  <Label>{tr("Ton abonnement")}</Label><h2>{checking?tr('Vérification en cours'):app.profile.phase==='closed'?tr('Abonnement terminé'):app.profile.phase==='refunded'?tr('Paiement remboursé'):tr('Vérifie ton accès')}</h2>
  <p>{checking?tr('On attend la confirmation de Whop. Ton accès s’ouvrira automatiquement.'):tr('Aucun nouvel achat n’est nécessaire pour vérifier ton abonnement. Si tu as déjà payé, ne règle pas une seconde fois.')}</p>
- {app.profile.manage&&<a className="link" href={app.profile.manage}>{tr("Gérer sur Whop")}</a>}
+ {app.profile.manage&&<a className="link" href={manageLink(app.profile.manage)} target="_blank" rel="noopener noreferrer">{tr("Gérer sur Whop")}</a>}
  {!checking&&restoreButton}
  {error&&<p role="alert" className="warn">{error}</p>}</>
  if(cap.full)return <><QueuePanel/>{restoreButton}{error&&<p role="alert">{error}</p>}</>

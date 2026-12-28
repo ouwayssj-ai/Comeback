@@ -282,3 +282,12 @@ html[lang=en] .landing .heroin h1 {font-size:clamp(58px,6.35vw,108px)}
  .installGuide .deviceLine {display:grid;gap:6px}
  .deviceLine select {width:100%;max-width:none}
 }
+
+/* Account help stays accessible before sign-in and on narrow displays. */
+.supportSignature {overflow-wrap:anywhere}
+.law .supportSignature .link,.law .supportLinks button.link {min-height:44px;display:inline-flex;align-items:center}
+.supportLinks {display:flex;flex-direction:column;align-items:flex-start;border-top:1px solid #ffffff26;padding-top:12px}
+.supportLinks button {text-align:left}
+.supportPortal .btn {text-decoration:none;justify-content:center;text-align:center;gap:12px;line-height:1.35;height:auto;min-height:54px}
+.supportPortal small {display:block}
+.publicHelp h2 {overflow-wrap:anywhere;font-size:clamp(34px,8vw,48px)}
