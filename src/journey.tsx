@@ -1,3 +1,4 @@
+import {slots,ritual} from './discipline.js'
 import {moveOptions} from './personal.js'
 import React,{useState,useLayoutEffect,useRef} from 'react'
 import {ArrowLeft,Check,Activity,Target,Dumbbell,Flame,Wind,Footprints,Heart,Timer,Mountain,PersonStanding,Plus,TrendingUp,CalendarDays,Bike,BriefcaseBusiness,ChevronRight,Sunrise,Pencil,Layers,Flag} from 'lucide-react'
@@ -70,9 +71,13 @@ export function Moves({p,patch}){
  })}</div>
 }
 
-export function Journey({p,patch,saving,finish,children}){
+export function Barrier({p,patch}){
+ return <Options items={language()==='fr'?['Mon téléphone','Je repousse tout','Je perds le rythme','Je doute de moi']:['My phone','I procrastinate','I lose momentum','Self-doubt']} icons={[Wind,Timer,CalendarDays,Heart]} grid selected={p.barrier??0} change={barrier=>patch({barrier})}/>
+}
+export function Journey({p,patch,saving,finish,children,guest=false,review=false}){
  const {app,open}=ui()
- const [step,go]=useState(0)
+ const [pushEnabled,togglePush]=useState(true)
+ const [cursor,go]=useState<number|null>(null)
  const title=useRef<HTMLHeadingElement>(null)
  const steps:any[]=[]
  const ask=(question,hint,body,ok=true)=>steps.push({question,hint,body,ok})
@@ -97,6 +102,8 @@ export function Journey({p,patch,saving,finish,children}){
   <div className="jCount"><strong>{p.days.length}</strong>{say(p.days.length===1?'jour par semaine':'jours par semaine','days per week')}</div>
   <div className="jWeek">{days.map((k,i)=><button type="button" key={k} aria-pressed={p.days.includes(i)} onClick={()=>patch({days:p.days.includes(i)?p.days.filter(v=>v!==i):[...p.days,i]})}>{tr(k)}</button>)}</div>
   <small>{p.days.length?tr('Les jours non sélectionnés sont des jours de repos.'):tr('Choisis au moins un jour.')}</small>
+  <b>{say('Quand t’entraînes-tu ?','When do you train?')}</b>
+  <div className="jChips">{['07:00','12:00','17:00','19:30'].map((time,slot)=><button type="button" key={time} aria-pressed={slot===(p.slot??2)} onClick={()=>patch({slot,reminders:slots[slot]})}>{time}</button>)}</div>
   <b>{tr('Durée du parcours')}</b><div className="jChips">{[14,30,60,90].map(horizon=><button type="button" key={horizon} aria-pressed={p.horizon===horizon} onClick={()=>patch({horizon})}>{tr(horizon+' jours')}</button>)}</div></>,!!p.days.length)
  const choices=[15,30,45,60,90]
  ask(say('Combien de temps par jour ?','How much time per day?'),say('Indique ton temps maximum. Une séance peut être plus courte selon ton niveau.','Choose your time limit. Workouts can be shorter depending on your level.'),<>
@@ -104,12 +111,21 @@ export function Journey({p,patch,saving,finish,children}){
   <input className="jRange" type="range" min="0" max="4" value={choices.indexOf(p.minutes)} aria-label={tr('Temps disponible par jour')} aria-valuetext={p.minutes+' min'} onChange={e=>patch({minutes:choices[+e.target.value]})}/>
   <div className="jChips">{choices.map(minutes=><button type="button" key={minutes} aria-pressed={p.minutes===minutes} onClick={()=>patch({minutes})}>{minutes}</button>)}</div>
   <div className="jTask"><Timer/>{p.days.length*p.minutes} min {say('par semaine','per week')}</div></>)
+ ask(say('Qu’est-ce qui te freine ?','What gets in your way?'),say('Ton défi change chaque jour, même au repos.','Get a new challenge every day, including rest days.'),<>
+  <Barrier p={p} patch={patch}/>
+  <div className="habit"><div className="pace"><i/>{say('Ton premier défi','Your first challenge')}</div><b aria-live="polite">{ritual(p,p.start,language())}</b></div></>)
  ask(say('Comment t’appeler ?','What should we call you?'),say('Un pseudo suffit. Tu pourras tout modifier dans Profil.','A nickname works. You can change everything in Profile.'),<>
   <Field label={tr('Prénom ou pseudo')} required placeholder={tr('Ex. Sam')} maxLength={32} autoComplete="nickname" value={p.name} onChange={e=>patch({name:e.target.value})}/>
   <Field label={say('Ta raison de tenir (facultatif)','Your reason to keep going (optional)')} value={p.why} maxLength={150} placeholder={say('Me sentir plus fort chaque semaine','Feel stronger each week')} onChange={e=>patch({why:e.target.value})}/>
   <b>{tr('Quel ton préfères-tu ?')}</b>{pick('tone',['Direct','Encourageant'],[Target,Heart],true,true)}</>,!!p.name.trim())
- const last=steps.length
+ const last=guest?steps.length-1:steps.length
+ const step=cursor??(review?last:0)
+ if(!guest)
  ask(say('Ta première semaine','Your first week'),p.sport===sports.at(-1)?p.sportDetail:tr(p.sport),step===last&&<>
+  <div className="habit"><div className="pace"><i/>{p.name} · {say('Ton défi','Your challenge')}</div><b>{ritual(p,p.start,language())}</b>
+  <label><input type="checkbox" checked={pushEnabled} onChange={e=>togglePush(e.target.checked)}/>{say('Recevoir mes rappels','Receive reminders')}</label>
+  <small>{say('Rappels proposés','Suggested reminders')} · {p.reminders.join(' · ')}</small>
+  <small>{say('À la création, autorise les notifications sur ton téléphone. Tu peux refuser ou modifier tes horaires avec la cloche.','Allow notifications when creating your plan. You can decline or edit reminders with the bell.')}</small></div>
   <Week p={p}/>
   <button className="jEdit" type="button" onClick={()=>go(schedule)}><CalendarDays size={18}/>{tr('Jours et durée')}<Pencil size={16}/></button>
   <button className="jEdit" type="button" onClick={()=>go(0)}><Target size={18}/>{say('Revoir mes réponses','Review my answers')}<ChevronRight size={16}/></button>
@@ -118,16 +134,18 @@ export function Journey({p,patch,saving,finish,children}){
  const item=steps[step],final=step===last
  return <main className="journey"><div className="jFrame">
   <div className="jBar"><button type="button" aria-label={tr('Retour')} disabled={!step} onClick={()=>go(step-1)}><ArrowLeft size={19}/></button>
-   <progress max={steps.length} value={step+1}/><b>{step+1} / {steps.length}</b><Language compact/></div>
-  <form key={step} onSubmit={e=>{e.preventDefault();if(item.ok&&!saving)final?finish(e):go(step+1)}}>
+   <progress max={steps.length} value={step+1}/><b>{step+1} / {steps.length}</b>{!guest&&<Language compact/>}</div>
+  <form key={step} onSubmit={e=>{e.preventDefault();if(item.ok&&!saving)final?finish(e,pushEnabled):go(step+1)}}>
    <section className="jPanel">
-    <div className="jTag"><Dumbbell/> {final?say("Programme","Program"):say("Ton profil sportif","Training profile")}</div>
+    <div className="jTag"><Dumbbell/> {final&&!guest?say("Programme","Program"):step>=7?say("Discipline","Discipline"):say("Ton profil sportif","Training profile")}</div>
     <h1 tabIndex={-1} ref={title}>{item.question}</h1><p>{item.hint}</p>
-    {!step&&children}
+    {!step&&!guest&&children}
     {item.body}
+    {guest&&final&&<small>{say('Tes réponses restent dans cet onglet jusqu’à 24 h. Elles seront reprises après connexion.','Answers stay in this tab for up to 24 hours and carry over after sign-in.')}</small>}
    </section>
    <div className="jBottom">
-    <Button type="submit" disabled={!item.ok||saving}>{saving?tr('Enregistrement…'):final?say('Démarrer mon programme','Start my program'):step===last-1?say('Voir mon programme','See my program'):say('Suivant','Next')}</Button>
+    {guest&&children}
+    <Button type="submit" disabled={!item.ok||saving}>{saving?tr('Enregistrement…'):final?(guest?say('Construire ma semaine','Build my week'):say('Créer mon programme','Create my program')):!guest&&step===last-1?say('Voir mon programme','See my program'):say('Suivant','Next')}</Button>
    </div>
   </form>
  </div></main>

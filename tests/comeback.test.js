@@ -217,3 +217,21 @@ test('Une demi-journée de missions reste dans la progression du lendemain',()=>
  s.log[d]={done:['sport']}
  assert.equal(ascentProgress(s,add(d,1)).camp,ascentProgress(s,d).progress)
 })
+test('Discipline : rappel à chaque créneau choisi, défi indépendant du sport et arrêt des relances',async()=>{
+ const {slots,ritual}=await import('../src/discipline.js')
+ for(const [slot,reminders] of slots.entries()){
+  const s=state('sport')
+  Object.assign(s.p,{slot,barrier:slot,reminders})
+  assert.equal(model.parse(s).p.slot,slot)
+  const hour=['07:00','12:00','17:00','19:30'][slot]
+  const now=new Date(d+'T'+hour+':00+01:00')
+  assert.match(readyReminders(s,now)[0].body,/séance/)
+  assert.notEqual(ritual(s.p,d,'fr'),ritual(s.p,add(d,1),'fr'))
+  s.log[d]={done:['sport']}
+  assert.equal(notification(s,d,1).includes(ritual(s.p,d,'fr')),true)
+  s.log[d].ritual=true
+  assert.equal(model.parse(s).log[d].ritual,true)
+  for(const i of [1,2,3])assert.equal(notification(s,d,i),null)
+  assert.ok(notification(s,add(d,1),1))
+ }
+})

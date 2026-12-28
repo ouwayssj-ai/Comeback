@@ -1,5 +1,6 @@
+import {permissionForPlan,bindPlan} from './activate'
 import {moveOptions} from './personal.js'
-import {Journey,Moves,say} from './journey'
+import {Barrier,Journey,Moves,say} from './journey'
 import {preferences,clearPreferences} from './home'
 import {loadLocal,setupKey,readSetup} from './discovery.js'
 import {tr} from './locale.js'
@@ -27,7 +28,7 @@ function SportOptions({p,patch}:any){
  <small>{tr("Après chaque séance, ton ressenti aide à ajuster la suivante.")}</small></>
 }
 export function Wizard({edit=false}){
- const {save,s,close,app,notify,nav,open}=ui()
+ const {save,s,close,app,notify,nav,open,refresh}=ui()
  // Never upload an anonymous browser profile until its owner chooses to import it.
  const [discovery]=useState(()=>{
   if(edit||app.local||app.private||!app.profile?.access||app.profile.revision!==0||s)return null
@@ -61,10 +62,10 @@ export function Wizard({edit=false}){
  }
  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Paris'
  const [previous]=useState(()=>!edit&&app.profile?.viaWhop&&app.profile?.access?preferences():null)
- const [p,set]=useState<any>(()=>edit?s.p:{...newProfile(day(new Date(),tz),tz,'sport'),...previous})
+ const [p,set]=useState<any>(()=>edit?s.p:{slot:2,barrier:0,...newProfile(day(new Date(),tz),tz,'sport'),...previous})
  const [saving,busy]=useState(false)
  const patch=obj=>set(old=>({...old,...obj}))
- const next=async e=>{
+ const next=async (e,pushEnabled=true)=>{
   e.preventDefault()
   if(saving)return
   if(!p.name.trim())return notify(tr('Choisis un prénom ou un pseudo.'))
@@ -84,11 +85,20 @@ export function Wizard({edit=false}){
      updatedState.log={...s.log,[d]:{...entry,base:keep.length?[...keep,...updated.filter(t=>!entry.done.includes(t.id))]:undefined}}
     }
    }
+   const permission=pushEnabled&&!edit&&!app.profile.device?permissionForPlan(app.pub):null
    await save(updatedState)
    if(previous)clearPreferences()
    close()
    if(edit)notify(tr('Parcours mis à jour'))
-   else if(!profile.days.includes(wd(day(new Date(),profile.tz))))nav('Planning')
+   else if(permission){
+    if(await permission){
+     try{
+      await bindPlan(app.pub)
+      await refresh()
+      notify(say('Programme créé · Rappels activés','Plan created · Reminders enabled'))
+     }catch{notify(say('Programme créé. Rappels inactifs, réessaie avec la cloche.','Plan saved. Reminders off. Try again with the bell.'))}
+    }else notify(say('Programme créé. Pour les rappels, touche la cloche.','Plan saved. Tap the bell for reminders.'))
+   }
    window.scrollTo({top:0,behavior:'instant'})
   }catch{}finally{busy(false)}
  }
@@ -100,7 +110,7 @@ export function Wizard({edit=false}){
   <small>{!p.days.length?tr('Choisis au moins un jour.'):tr('Les jours non sélectionnés sont des jours de repos.')}</small></div>
   <div className="group"><b>{tr("Durée du parcours")}</b><Choices value={[14,30,60,90].indexOf(p.horizon)} items={['14 jours','30 jours','60 jours','90 jours']} change={i=>patch({horizon:[14,30,60,90][i]})}/></div>
  </>
- if(!edit)return <Journey p={p} patch={patch} saving={saving} finish={next}>
+ if(!edit)return <Journey review={!!previous&&!draft&&!discovery} p={p} patch={patch} saving={saving} finish={next}>
  {previous&&<small>{say('Tes choix sont déjà sélectionnés. Vérifie-les avant de valider.','We selected your preferences. Check them before confirming.')}</small>}
  {draft&&<div className="stack box"><b>{draft.state.p.name} · {say('Ton programme est prêt','Your plan is ready')}</b><Button type="button" disabled={saving} onClick={restore}>{say('Reprendre mon programme','Use my program')}</Button></div>}
  {discovery&&<div className="box group importDiscovery">
@@ -120,7 +130,7 @@ export function Wizard({edit=false}){
  <div className="editGroups">
  <details><summary>{tr("Jours et durée")} <Plus size={19}/></summary><div className="stack">{schedule}</div></details>
  {<details><summary>{tr("Objectif, niveau et matériel")} <Plus size={19}/></summary><div className="stack"><SportOptions p={p} patch={patch}/><b>{say("Exercices préférés","Favorite moves")}</b><Moves p={p} patch={patch}/></div></details>}
- <details><summary>{tr("Motivation")} <Plus size={19}/></summary><div className="stack"><label>{tr("Pourquoi as-tu envie de reprendre ?")}<textarea rows={3} value={p.why} placeholder={tr("Je veux pouvoir me dire que…")} onChange={e=>patch({why:e.target.value})} maxLength={300}/></label>
+ <details><summary>{tr("Motivation")} <Plus size={19}/></summary><div className="stack"><b>{say("Qu’est-ce qui te freine ?","What gets in your way?")}</b><Barrier p={p} patch={patch}/><label>{tr("Pourquoi as-tu envie de reprendre ?")}<textarea rows={3} value={p.why} placeholder={tr("Je veux pouvoir me dire que…")} onChange={e=>patch({why:e.target.value})} maxLength={300}/></label>
  {group(tr('Quel ton préfères-tu ?'),['Direct','Encourageant'],'tone',true)}</div></details>
  </div>
  <div className="formEnd">

@@ -1,3 +1,4 @@
+import {ritual} from './discipline.js'
 import {say,encouragement} from './journey'
 import {ExitTest,SubscriptionLink} from './subscription'
 import {tr,missionTitle,instruction,language} from './locale.js'
@@ -60,6 +61,11 @@ function Today(){
   <span className="grow"><small>{tr("Ensuite ·")} {modes[t.id]||tr('Ma mission')} · {t.minutes} min</small><b>{title(t)}</b></span><ChevronRight size={18}/></button>)}
  </section>
  {list.length===todo.length&&list.some(t=>t.id==='sport'||t.id==='business')&&<button className="express" onClick={()=>entry(d,{short:!e.short,base:undefined})}><Zap size={18}/>{e.short?tr('Rétablir les durées normales'):say('Peu de temps ? Séance de 5 min','Short on time? 5 min workout')}</button>}
+ <section className="habit">
+  <div className="pace"><i/>{say('Défi de discipline','Daily discipline')} · {Array.from({length:7},(_,i)=>s.log[add(d,-i)]?.ritual).filter(Boolean).length}/7 {say('sur 7 jours','last 7 days')}</div>
+  <b>{ritual(p,d,language())}</b>
+  <button type="button" aria-pressed={!!e.ritual} onClick={()=>entry(d,{ritual:!e.ritual})}><Check size={18}/>{e.ritual?say('Promesse tenue · Annuler','Promise kept · Undo'):say('J’ai tenu parole','I kept my word')}</button>
+ </section>
  <details className="moreToday">
  <summary>{tr("Outils du jour")} <Plus size={19}/></summary>
  <div>
