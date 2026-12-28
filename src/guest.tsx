@@ -1,3 +1,4 @@
+import {SubscriptionLink} from './subscription'
 import {Contact,HelpPage,supportActions} from './support'
 import {tr,locale} from './locale.js'
 import {Language} from './language'
@@ -28,7 +29,8 @@ export function GuestSettings({daily=false}){
  <Button style="secondary" onClick={()=>open('wizard')}><Settings2 size={18}/>{tr("Modifier mon parcours")}</Button>
  <button className="line" onClick={()=>open('reminders')}><CalendarDays size={20}/>{tr("Programmer un rappel")}</button>
  <button className="line" onClick={()=>open('install')}><Download size={20}/>{tr("Installer l’application")}</button>
- <small>{tr("Découverte jusqu’au")} {new Date(app.profile.trialUntil).toLocaleString(locale(),{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}{tr(". Ensuite, une mission gratuite par jour. Aucun paiement.")}</small></div></>}
+ <small>{tr("Découverte jusqu’au")} {new Date(app.profile.trialUntil).toLocaleString(locale(),{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}{tr(". Ensuite, l’accès complet nécessite un abonnement. Aucun débit automatique.")}</small>
+ <SubscriptionLink/></div></>}
  {!daily&&<div className="box stack"><button className="line" onClick={()=>open('legal','Support')}>{tr('Contacter le support')}</button><button className="line" onClick={()=>open('legal','Résilier votre contrat')}>{tr('Résilier votre contrat')}</button><button className="line" onClick={()=>open('legal','Renoncer au contrat ici')}>{tr('Renoncer au contrat ici')}</button></div>}
  <details className="box fold" open={daily||app.temporary}><summary>{app.temporary?tr('Session temporaire'):tr('Mes données sur cet appareil')} <Plus size={18}/></summary><div className="stack">
  <p>{app.temporary?tr('Stockage indisponible. Ta progression sera perdue si tu fermes ou recharges cet onglet.'):tr('Tes missions et ton journal restent dans ce navigateur. Si tu effaces les données du site, tu perds ta progression.')}</p>
@@ -44,7 +46,8 @@ export function GuestDaily(){
   try{await save({...s,log:{...s.log,[d]:{...s.log[d],free:true}}})}finally{loading(false)}}
  return <div className="wrap focusWidth stack"><header><Logo/><Language compact/></header><Label>{tr("Ta mission gratuite")}</Label>
  <h2>{s.p.name}, <em>{tr("on continue.")}</em></h2>
- <p>{tr("Tes 3 jours de découverte sont terminés. Tu gardes une mission gratuite chaque jour, sans abonnement.")}</p>
+ <p>{tr("Tes 3 jours sont terminés. Il faut un abonnement pour reprendre ton parcours personnalisé. Tu gardes une mission de découverte par jour.")}</p>
+ <SubscriptionLink/>
  <div className="box stack"><h3>{tr(title)}</h3><p>{tr(body)}</p>
  {done?<div className="hint" role="status"><Check/>{tr("Mission terminée. À demain !")}</div>:<Button disabled={busy} onClick={submit}>{tr("J’ai terminé")}</Button>}</div>
  <GuestSettings daily/><Footer/></div>
@@ -74,7 +77,7 @@ export function GuestInfo({name}:any){
  <p>{tr("Dans Profil, tu peux exporter ta progression ou l’effacer. La suppression des données du site la supprime aussi. Si tu utilises un autre navigateur ou installes l’application, le stockage peut être distinct.")}</p>
  <p>{tr("L’hébergement par Cloudflare implique le traitement des informations techniques de connexion, dont l’adresse IP. COMEBACK n’ajoute aucun traceur publicitaire. Un rappel exporté reste sous le contrôle de ton agenda.")}</p>
  <p>{tr('La langue sélectionnée reste enregistrée dans le navigateur. Les messages envoyés au support servent à traiter ta demande. Pour tes droits sur les données, écris au contact ci-dessous. Tu peux aussi saisir la')} <a className="link" href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noreferrer">CNIL</a>.</p></>:<>
- <p>{tr("COMEBACK propose des missions de sport et de business. La découverte de trois jours commence quand tu enregistres ton parcours. Tu peux ensuite faire une mission gratuite chaque jour. Aucun achat ni abonnement automatique.")}</p>
+ <p>{tr("La découverte de 3 jours commence quand tu enregistres ton parcours, sans carte ni prélèvement. Ensuite, seule une mission de découverte par jour reste gratuite. Pour continuer tes missions personnalisées, un abonnement est nécessaire. Seule la confirmation sur Whop t’engage.")}</p>
  <p>{tr("Choisis des exercices adaptés à tes capacités. Arrête-toi en cas de douleur ou de malaise. Les activités proposées ne remplacent pas un accompagnement médical et ne garantissent aucun résultat financier.")}</p>
  <p>{tr("Utilise un pseudo et évite les informations sensibles ou les coordonnées d’autres personnes. Hébergement du site par Cloudflare, Inc.")}</p>
  <p>{tr('La découverte est personnelle. L’abus du service et l’accès sans autorisation au compte d’un tiers sont interdits. Pense à exporter tes données avant de changer de navigateur. Les abonnements éventuellement souscrits sur Whop se gèrent séparément.')}</p></>}<Contact/></div>

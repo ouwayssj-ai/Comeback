@@ -1,3 +1,4 @@
+import {readBudget,forCheckout} from './budget.js'
 import {discovery,guest} from './discovery.js'
 import {tr,supported} from '../src/locale.js'
 import {initSync,syncAccess,messageFor,welcomeEnglish} from './sync.js'
@@ -148,7 +149,8 @@ export class Comeback extends DurableObject{
    if(!e.WHOP_PRODUCTS_API_KEY)fail(503,'La clé de lecture Whop est absente.')
    const offer=await whop(e,'variants/'+encodeURIComponent(e.WHOP_VARIANT))
    const available=verifyOffer(offer,e.WHOP_VARIANT,e.WHOP_ACCOUNT,e.WHOP_PRODUCT,trialDays(e))
-   return J({available,trial:trialDays(e),limit:this.capacity.status(null,t).limit,hidden:offer.visibility==='hidden'})
+   const budget=forCheckout(this,await readBudget(e),'',Date.now())
+   return J({available,trial:trialDays(e),limit:this.capacity.status(null,t).limit,hidden:offer.visibility==='hidden',budget})
   }
   if(op==='push-diagnostic'&&admin&&!post){
    this.rate('push-diagnostic:'+ip,6,60000)
@@ -300,6 +302,8 @@ export class Comeback extends DurableObject{
      this.capacity.release(a.uid,hold.expires)
      return J({capacity:this.capacity.status(a.uid,Date.now())})
     }
+    const budget=forCheckout(this,await readBudget(e),a.uid,Date.now())
+    if(!budget.canIssue)fail(409,'Les nouvelles souscriptions sont suspendues. Aucun paiement lancé.')
     const current=this.first('SELECT active FROM accounts WHERE uid=?',a.uid)
     if(!current||current.active||!this.capacity.hasHold(a.uid,Date.now(),hold.expires))fail(409,'Actualise ton accès.')
     if(hold.url){if(!whopUrl(hold.url))fail(503,'Lien de paiement indisponible.');return J({url:hold.url})}

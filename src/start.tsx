@@ -1,3 +1,5 @@
+import {PlanTerms,PlanAction,SubscriptionLink} from './subscription'
+import {loadLocal} from './discovery.js'
 import {tr} from './locale.js'
 import {Language} from './language'
 import {AvailabilityNotice} from './availability'
@@ -26,14 +28,16 @@ const subscriptionFaq=[
  ...faq.slice(2)
 ]
 const discoveryFaq=[
- ['Combien ça coûte ?', 'Tu profites de trois jours gratuits à partir du moment où tu enregistres ton parcours. Ensuite, tu gardes une mission gratuite par jour. Aucun paiement, aucune carte.'],
+ ['Combien ça coûte ?', 'Dès que tu enregistres ton parcours, tu as 3 jours gratuits sans carte. Pour continuer tes missions personnalisées, il faut ensuite un abonnement à 3,99 € TTC tous les 30 jours. Seule la mission de découverte du jour reste gratuite.'],
  ['Où retrouver ma progression ?', 'Rouvre COMEBACK sur le même appareil, dans le même navigateur. Tes données restent ici. Si tu as ouvert le lien depuis une messagerie, passe dans Chrome ou Safari avant de démarrer.'],
+ ['Est-ce que je serai débité après la découverte ?', 'Non. La découverte sans carte se termine sans débit. Seule la confirmation sur Whop crée un abonnement avec renouvellement automatique.'],
  faq[2],faq[3],
  ['Comment recevoir un rappel ?', 'Ouvre Profil, puis Programmer un rappel. Choisis l’heure et ajoute le fichier téléchargé à ton agenda.'],
  faq[5]
 ]
 export function Landing(){
- const {open,app,setMode,visitor,showPreview,startLocal}=ui(),[menu,toggle]=useState(false)
+ const {open,app,setMode,visitor,showPreview,startLocal,startDiscovery}=ui(),[menu,toggle]=useState(false)
+ const [saved]=useState(()=>{try{return !!loadLocal(window.localStorage)}catch{return false}})
  const start=(m='')=>{
   if(!m){
    toggle(false)
@@ -47,21 +51,23 @@ export function Landing(){
   setMode(m);open('signup')
  }
  return <div className="landing"><div className="hero">
- <header className="wrap"><Logo/><nav className={menu?'open':''}>{[[tr('Parcours'),'parcours'],[tr('Démo'),'methode'],[app.local?tr('Accès gratuit'):tr('Tarif'),'tarif'],[tr('Questions'),'faq']].map(([t,id])=><a key={id} href={'#'+id} onClick={()=>toggle(false)}>{tr(t)}</a>)}</nav>
+ <header className="wrap"><Logo/><nav className={menu?'open':''}>{[[tr('Parcours'),'parcours'],[tr('Démo'),'methode'],[tr('Tarif'),'tarif'],[tr('Questions'),'faq']].map(([t,id])=><a key={id} href={'#'+id} onClick={()=>toggle(false)}>{tr(t)}</a>)}</nav>
  <div className="actions"><Language compact/>{app.local?null:visitor?<button onClick={()=>showPreview(false)}>{tr("Retour")}</button>:<button onClick={()=>open('login')}>{tr("Connexion")}</button>}<button className="outline" aria-label={tr("Installer COMEBACK")} onClick={()=>open('install')}><Download size={17}/><span>{tr("Installer")}</span></button><button className="hamb" aria-label="Menu" aria-expanded={menu} onClick={()=>toggle(!menu)}>{menu?<X/>:<Menu/>}</button></div></header>
  <div className="heroin wrap">
  <Label>Sport <b>·</b> Business <b>·</b> {tr("Les deux")}</Label>
  <h1>{tr("Ton comeback")}<br/><em>{tr("commence ici.")}</em></h1>
  <p>{tr("Choisis ton objectif. Chaque jour, ouvre ta mission, passe à l’action et vois ta progression.")}</p>
  <div className="offerHero">
- {app.local?<><Button onClick={()=>start()}>{tr("Choisir mon parcours")}</Button>
- <small>{tr("3 jours gratuits · Sans compte ni carte")}</small>
- {app.temporary&&<small role="alert">{tr("Stockage indisponible. Ta progression sera temporaire.")}</small>}</>:<>
+ {app.local?<><small className="trialLabel"><Check size={17} aria-hidden="true"/>{tr("3 jours gratuits · Sans compte ni carte")}</small>
+ <Button onClick={()=>start()}>{tr("Choisir mon parcours")}</Button>
+ <SubscriptionLink/>
+  {app.temporary&&<small role="alert">{tr("Stockage indisponible. Ta progression sera temporaire.")}</small>}</>:<>
  <div className="trialHead"><div><strong>{tr("3 jours gratuits")}</strong><small>{app.whopTrial?tr('À l’activation sur Whop'):tr('Sans carte bancaire')}</small></div><div><strong>{tr("3,99 €")} <i>{tr("/ 30 j")}</i></strong><small>{app.whopTrial?tr('TTC après l’essai'):tr('Si tu t’abonnes')}</small></div></div>
  <AvailabilityNotice/>
- <Button onClick={()=>start()}>{!app.private&&!app.sales?tr('Découvrir une mission'):app.whopTrial?app.capacity.full?tr('Voir mes options'):tr('Choisir mon parcours'):app.capacity.full?tr('Garder mes 3 jours gratuits'):tr('Essayer gratuitement')}</Button>
- <small>{app.whopTrial?tr('Renouvellement automatique sauf résiliation avant la fin de l’essai.'):app.sales?tr('Fin de l’essai sans débit. Prix TTC avant confirmation.'):tr('Tarif cible : ouverture des ventes après vérification du total.')}</small></>}
-
+ {app.sales&&!app.private&&!visitor&&app.whopTrial?<PlanAction/>:
+ <Button onClick={()=>start()}>{!app.private&&!app.sales?tr('Découvrir une mission'):app.capacity.full?tr('Voir mes options'):tr('Essayer gratuitement')}</Button>}
+ <small>{app.whopTrial?tr('Un moyen de paiement est demandé sur Whop. Résilie avant la fin de l’essai pour éviter tout prélèvement.'):app.sales?tr('Fin de l’essai sans débit. Prix TTC avant confirmation.'):tr('Aucun paiement depuis cette page.')}</small>
+ {app.sales&&app.whopTrial&&!visitor&&<button type="button" className="link" onClick={startDiscovery}>{saved?tr('Reprendre ma découverte'):tr('Essayer 3 jours sans carte')} <ChevronRight size={17}/></button>}</>}
  </div>
  </div>
 
@@ -72,12 +78,17 @@ export function Landing(){
  <section className="wrap method section" id="methode"><div><Label>{tr("Démonstration")}</Label><h2>{tr("Essaie une")}<br/><em>mission.</em></h2>
  <p>{tr("Teste le chrono de sport ou écris ta première offre. La démo ne démarre pas tes trois jours gratuits.")}</p>
  </div><Preview/></section>
- <section id="tarif" className="wrap section"><div className="pricing">{app.local?<><div><Label>Sport + Business + Total</Label><h2>{tr("3 jours")}<br/><em>{tr("gratuits.")}</em></h2>
- <p>{tr("Choisis ton rythme, teste tes séances et avance sur ton projet. Après les trois jours, une mission gratuite t’attend chaque jour.")}</p></div>
- <div><Label>{tr("Abonnement facultatif")}</Label><h3>{tr("3,99 €")} <span>{tr("TTC / 30 jours")}</span></h3>
- <p>{tr("Les abonnements ne sont pas encore ouverts. Commence gratuitement, sans carte ni engagement.")}</p>
- <Button onClick={()=>start()}>{tr("Choisir mon parcours")}</Button>
- <small>{tr("Découverte sans compte. Aucune réservation ni souscription automatique.")}</small></div></>:<><div><Label>Sport + Business + Total</Label><h2>{tr("Essaye pendant")}<br/><em>{tr("3 jours.")}</em></h2><p>{app.whopTrial?tr('Un moyen de paiement est demandé sur Whop. Résilie avant la fin de l’essai pour éviter tout prélèvement.'):tr('Sans carte. L’essai se termine sans prélèvement.')}</p></div><div><h3>{tr("3,99 €")} <span>{tr("/ 30 jours")}</span></h3><AvailabilityNotice/><Button onClick={()=>start()}>{!app.private&&!app.sales?tr('Découvrir une mission'):app.whopTrial?tr('Choisir mon parcours'):tr('Commencer gratuitement')}</Button><small>{app.sales?tr('Abonnement facultatif, prix TTC. Si tu le choisis, il se renouvelle tous les 30 jours. Résiliable à tout moment.'):tr('Tarif cible, ventes fermées jusqu’à validation.')}</small></div></>}</div></section>
+ <section id="tarif" className="wrap section"><div className="pricing">
+  <div><Label>Sport + Business + Total</Label><h2>{tr("3 jours")}<br/><em>{tr("gratuits.")}</em></h2>
+   <p>{app.whopTrial?tr('À la confirmation sur Whop, tu paies 0 € pendant 3 jours. Un moyen de paiement est demandé. Résilie avant la fin de l’essai pour éviter le premier débit.'):tr('Teste ton parcours sans carte. Après les 3 jours, un abonnement est nécessaire pour garder tes missions personnalisées, ton planning et ton suivi.')}</p>
+  </div>
+  <div className="planColumn">
+   <Label>{tr('Abonnement COMEBACK')}</Label>
+   <PlanTerms/>
+   {app.local||app.whopTrial?<PlanAction/>:<Button onClick={()=>start()}>{app.private||app.sales?tr('Commencer gratuitement'):tr('Découvrir une mission')}</Button>}
+   {app.local&&<button className="link" onClick={()=>start()}>{tr('Essayer 3 jours sans carte')} <ChevronRight size={17}/></button>}
+  </div>
+ </div></section>
  <section className="wrap faq section" id="faq"><div><Label>FAQ</Label><h2>{tr("Des questions")}<em>?</em></h2></div><div>{(app.local?discoveryFaq:app.whopTrial?subscriptionFaq:faq).map(([q,a])=><details key={q}><summary>{tr(q)}<Plus/></summary><p>{tr(a)}</p></details>)}</div></section>
  <div className="wrap"><Footer/></div></div>
 }
@@ -132,6 +143,24 @@ function BusinessOptions({p,patch}:any){
 }
 export function Wizard({edit=false}){
  const {mode,save,s,close,app,open,notify,backToTracks,nav}=ui()
+ // Never upload an anonymous browser profile until its owner chooses to import it.
+ const [discovery]=useState(()=>{
+  if(edit||app.local||app.private||!app.profile?.access||app.profile.revision!==0||s)return null
+  try{return loadLocal(window.localStorage)}catch{return null}
+ })
+ const resume=async()=>{
+  if(saving||!discovery)return
+  busy(true)
+  try{
+   const current=loadLocal(window.localStorage)
+   if(current?.began!==discovery.began||current.revision!==discovery.revision){
+    notify(tr('Ta progression a changé dans un autre onglet. Recharge la page avant de continuer.'))
+    return
+   }
+   await save(current.state)
+   nav('Aujourd’hui')
+  }catch{notify(tr('Import impossible. La copie de cet appareil reste disponible.'))}finally{busy(false)}
+ }
  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Paris'
  const [p,set]=useState<any>(()=>edit?s.p:newProfile(day(new Date(),tz),tz,mode))
  const [saving,busy]=useState(false)
@@ -184,6 +213,11 @@ export function Wizard({edit=false}){
  return <div className={edit?'':'fullpage setupPage'}><div className={edit?'wizard editor':'wizard box setupCard'}>
  {!edit&&<div className="row"><Logo/><Language compact/><button onClick={()=>app.local?backToTracks():choose(!choosing)} className="backTrack"><ArrowLeft size={16}/>{tr("Parcours")}</button></div>}
  <div><Label>{edit?tr('Mon profil'):heading}</Label><h2>{edit?tr('Mon parcours'):tr('À ton rythme')}</h2></div>
+ {discovery&&<div className="box group importDiscovery">
+  <b>{tr('Ton parcours sur cet appareil')} · {discovery.state.p.name}</b>
+  <small>{tr('Si ce parcours est le tien, tu peux copier tes missions, tes notes et tes projets dans ce compte. La copie locale sera conservée. Sinon, crée un nouveau parcours ci-dessous.')}</small>
+  <Button style="secondary" disabled={saving} onClick={resume}>{tr('Importer mon parcours')}</Button>
+ </div>}
  <form onSubmit={next} className="stack" onInvalid={ev=>{
   let parent=(ev.target as HTMLElement).parentElement
   while(parent){if(parent instanceof HTMLDetailsElement)parent.open=true;parent=parent.parentElement}
