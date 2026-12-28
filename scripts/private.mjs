@@ -57,6 +57,10 @@ const publicCheck=async()=>{
  console.log('Formulaires de connexion et de verrouillage vérifiés sur le domaine public.')
  console.log('Accès propriétaire vérifié. Ventes sur le site : '+(v.sales?'ouvertes':v.offerVersion?'suspendues':'informations du vendeur non publiées'))
  if(v.sales){
+  const checkout=await fetch(site+'/abonnement',{method:'HEAD',redirect:'manual',signal:AbortSignal.timeout(15000)})
+  const location=checkout.headers.get('location')
+  if(checkout.status!==303||!(location==='/#achat-indisponible'||location==='https://whop.com/checkout/'+cfg.vars.WHOP_VARIANT))throw Error('Destination de vente incorrecte')
+  console.log(location.startsWith('https:')?'Redirection directe vers la commande Whop vérifiée.':'Commande Whop indisponible, contrôle de disponibilité actif.')
   // Exercise the real order endpoint without agreeing, reserving stock or beginning a purchase.
   const refused=await fetch(site+'/api/buy',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(9000),
    headers:{Origin:site,'Content-Type':'application/json'},body:JSON.stringify({version:v.offerVersion,agree:false})})

@@ -1,0 +1,105 @@
+.club{background:#0b0c0b;--panel:#161815}
+.club>header.wrap{position:sticky;top:0;min-height:70px;width:100%;padding:0 max(5.5%,calc((100% - 1220px)/2));background:#0b0c0bf5;border-bottom:1px solid #ffffff14;backdrop-filter:blur(16px);z-index:9}
+.club .actions{gap:16px}
+.club .wrap{max-width:1220px}
+body a.buyDirect,body a.buyDirect.planEntry{
+ display:flex;align-items:center;justify-content:center;gap:12px;padding:15px 20px;min-height:58px;
+ color:#0a1005;background:var(--a);border:0;border-radius:12px;font:800 17px/1.3 Manrope;letter-spacing:-.03em;
+ box-shadow:inset 0 1px #fff6;text-align:center
+}
+body a.buyDirect svg{color:inherit;flex:none;stroke-width:2.5}
+body a.buyDirect.mini{min-height:42px;font-size:14px;gap:5px;padding:10px 15px;border-radius:50px}
+body a.buyDirect:hover{background:#d6ff72;color:#080b04;transform:translateY(-1px)}
+body a.buyDirect:active{transform:scale(.985)}
+body :is(button,a,summary,input,select):focus-visible{outline:3px solid #cef975;outline-offset:3px}
+.club .cover{background:linear-gradient(90deg,#090a09 0%,#090a09ed 26%,transparent 65%),linear-gradient(0deg,#0b0c0b,transparent 28%),url(/hero.webp) calc(50% + 17vw) 24%/auto 115% no-repeat,#070707}
+.coverText{padding:clamp(50px,6.6vw,112px) 0 70px;max-width:530px}
+.club h1,.club h2{transform:none;font:400 clamp(66px,7vw,110px)/1.01 Anton;letter-spacing:-.015em;margin:19px 0;text-wrap:initial}
+.club h1 em{color:var(--a)}
+.club .coverText>p,.club .rhythm p{font-size:clamp(16px,1.32vw,20px);line-height:1.55;color:#d0d5cd;max-width:390px}
+.club .offerHero{display:flex;flex-direction:column;gap:13px;width:min(100%,435px);margin-top:24px;padding-top:18px;border-top:1px solid #ffffff27}
+.offerLine{display:flex;gap:6px;align-items:baseline;justify-content:space-between;font-size:15px;flex-wrap:wrap}
+.offerLine b{font-size:18px;color:white;letter-spacing:-.03em}
+.offerLine span{color:#d8dbd5;font-weight:600}
+.club .offerHero>small{font-size:12px;color:#b9bfb7;text-align:left;line-height:1.5}
+.memberLogin{align-self:center;display:flex;gap:6px;align-items:center;font-size:14px;min-height:44px;color:#c0c6bd;font-weight:500}
+.memberLogin u{color:white;text-underline-offset:4px;font-weight:800}
+.club .rhythm{display:grid;grid-template-columns:1fr 1fr;gap:7%;align-items:center;padding:68px 0;border-block:1px solid #ffffff21}
+.club h2{font-size:clamp(38px,4.7vw,72px);line-height:1.06}
+.sampleWeek{padding:24px;background:linear-gradient(140deg,#20231e,#121412);border:1px solid #383d35;border-radius:22px}
+.sampleTop,.sampleRow,.clubLinks{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sampleTop{font-size:16px;font-weight:800}
+.sampleTop svg,.sampleRow svg{color:var(--a)}
+.sampleDays{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:20px 0}
+.sampleDays span{display:grid;justify-items:center;gap:8px;padding:10px 0;background:#ffffff0b;font-size:12px;font-weight:800;border-radius:9px;color:#b9beb7}
+.sampleDays i{height:5px;width:5px;border-radius:50%;background:currentColor}
+.sampleDays .on{background:var(--a);color:#152000}
+.sampleRow{padding:14px 0;border-top:1px solid #ffffff19;font-size:15px}
+.sampleRow small{margin-left:auto}
+.sampleRow:last-child{padding-bottom:0}
+.club .questions{padding-top:48px}
+.club .questions h2{font-size:clamp(30px,3vw,48px)}
+.club .questions summary{min-height:58px;font-weight:700}
+.clubLinks{flex-wrap:wrap;margin-top:24px;font-size:14px}
+.clubLinks .outline{display:flex;gap:10px;padding:12px}
+.testExit{display:grid;gap:8px}
+.testExit form button{min-height:44px;font-size:13px;text-decoration:underline}
+.jBar{position:sticky;top:0;z-index:3;background:#10110ff7;padding-block:14px}
+.jPanel .tiles button{min-height:106px;justify-content:space-between}
+.jPanel label :is(input,select),.jPanel .jChips button{border-radius:11px}
+.jPanel .jChips button{min-height:48px}
+.jPanel .jChips button[aria-pressed=true]{color:var(--a)}
+.journey .jBottom .btn{border-radius:12px;min-height:56px}
+.dash .dayPlan .nextAction .btn{font-size:16px;justify-content:center;border-radius:12px}
+.dash .inner .todayPage{gap:14px}
+.dash .inner .todayPage .ledger{background:#181b17;border:1px solid #ffffff12;border-radius:14px;padding-block:12px;gap:0}
+.dash .inner .ledger div{border-radius:0;padding:0 12px;background:none}
+.dash .inner .ledger div+div{border-left:1px solid #ffffff24}
+.dash .inner .ledger svg{margin-top:4px}
+.dash .trainingDays button{min-height:52px}
+.dash .trainingDays button[aria-current=date]{background:var(--a);color:#11160e}
+.dash .trainingDays button.nailed:not([aria-current]){color:var(--a);background:#26331a}
+.dash .movesStrip span{padding:11px;border:1px solid #ffffff0f}
+.dash .inner .express{min-height:50px}
+.dash .inner .dayPlan .nextAction p{color:#c3c9c1}
+@media(min-width:1000px){
+ .dash .inner .todayPage{max-width:960px;display:grid;grid-template-columns:1fr 1.15fr;align-items:start;gap:20px 32px}
+ .todayPage>*{grid-column:1}
+ .todayPage>.dayPlan{grid-column:2;grid-row:1/span 9}
+ .dash .inner .todayPage .raceShot{min-height:240px}
+}
+@media(max-width:850px){
+ .club .cover{background:linear-gradient(0deg,#0b0c0b 2%,transparent 58%),url(/hero.webp) 50% 20%/cover no-repeat,#0b0c0b;background-size:100% clamp(240px,72vw,410px),100% auto,auto;background-position:top center,center top,center}
+ .club .coverText{padding:clamp(146px,43vw,265px) 0 28px}
+ .club .cover .pace{text-shadow:0 1px 5px #000}
+ .club h1{font-size:clamp(45px,12.9vw,78px);margin:12px 0}
+ .club .coverText>p{font-size:15px}
+ .club .offerHero{margin-top:16px;padding-top:14px;gap:10px}
+ .club .rhythm{grid-template-columns:1fr;gap:22px;padding:36px 0}
+ .club>header.wrap{min-height:64px}
+ .club .actions{gap:9px}
+ .club .offerLine{font-size:13px}
+ .club .offerLine b{font-size:16px}
+ .sampleWeek{padding:16px}
+ .sampleRow{font-size:13px;gap:9px}
+ .sampleRow small{font-size:12px}
+ .club .questions{padding-top:16px}
+}
+@media(max-width:450px){
+ .club>header.wrap{padding:0 4%}
+ .club header .logo{font-size:23px;gap:4px}
+ .club header .logo img{width:29px;height:29px}
+ .club header .actions{gap:6px}
+ .club header .languagePicker.compact{width:38px;justify-content:center;min-height:42px}
+ .club header .languagePicker.compact svg{display:none}
+ body a.buyDirect.mini{padding:10px 12px;font-size:13px}
+ .club .offerHero>small{font-size:12px}
+}
+@media(max-width:360px){
+ .club .offerLine{font-size:12px}
+ .club .offerLine b{font-size:14px}
+ .club header .logo{font-size:20px}
+ body a.buyDirect.mini{font-size:12px;padding:10px}
+ .dash .inner .ledger div{padding:0 8px}
+}
+@media(prefers-reduced-motion:reduce){body a.buyDirect{transition:none;transform:none}}

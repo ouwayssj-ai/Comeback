@@ -22,8 +22,7 @@ async function inventory(db,uid=''){
  const [offer,totals]=await Promise.all([whop(e,'variants/'+encodeURIComponent(e.WHOP_VARIANT)),readBudget(e)])
  const stock=verifyOffer(offer,e.WHOP_VARIANT,e.WHOP_ACCOUNT,e.WHOP_PRODUCT,3)
  const now=Date.now(),state=db.capacity.status(uid,now)
- // Use only the canonical hosted link of the verified variant. No link is
- // created or exposed by the app before the buyer signs into Whop.
+ // Accept only the canonical hosted link of the verified variant.
  const target='https://whop.com/checkout/'+encodeURIComponent(e.WHOP_VARIANT)
  const correct=offer.visibility==='visible'&&[target,target+'/'].includes(offer.purchase_url)
  const budget=forCheckout(db,totals,uid,now)
@@ -94,4 +93,30 @@ export async function buyRequest(db,req,ip,start,read){
  try{b=JSON.parse(await read(req,2048))}catch{fail(400,'Requête incorrecte.')}
  if(b?.agree!==true||!acceptsOrders(db,b?.version))fail(409,'Actualise la page pour consulter les conditions en vigueur.')
  return start(db,ip,b.version)
+}
+
+// A visit opens only the verified hosted offer. Whop collects the order and
+// payment details. An anonymous hold never creates an account or entitlement.
+export async function hostedOrder(db,req,ip){
+ const bounce=path=>new Response(null,{status:303,headers:{Location:path,'Cache-Control':'no-store'}})
+ const unavailable=()=>bounce('/#achat-indisponible')
+ const shop=published(db)
+ if(!shop?.sales)return unavailable()
+ const cookies=req.headers.get('Cookie')||''
+ const member=cookies.match(/(?:^|;\s*)__Host-cbw=([\w-]{32})(?:;|$)/)?.[1]
+ if(member&&db.first('SELECT 1 FROM sessions s JOIN accounts a ON a.uid=s.uid WHERE s.key=? AND s.until>? AND a.active=1',sha(member),Date.now()))return bounce('/#abonnement')
+ const prior=cookies.match(/(?:^|;\s*)__Host-cbvisit=([\w-]{32})(?:;|$)/)?.[1]
+ const visitor=prior||id(),uid=sha('order:'+visitor)
+ try{
+  db.rate('offer:'+ip,30,60000)
+  const status=await inventory(db,uid)
+  if(!status.ready||!acceptsOrders(db,shop.version))return unavailable()
+  const url='https://whop.com/checkout/'+encodeURIComponent(db.env.WHOP_VARIANT)
+  const response=bounce(url)
+  if(req.method==='HEAD')return response
+  const now=Date.now()
+  if(!db.capacity.hasHold(uid,now)&&!db.capacity.reserve(uid,now).ok)return unavailable()
+  response.headers.append('Set-Cookie','__Host-cbvisit='+visitor+'; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax')
+  return response
+ }catch{return unavailable()}
 }

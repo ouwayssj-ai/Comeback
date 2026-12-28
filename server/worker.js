@@ -1,5 +1,5 @@
 import {prepareDraft} from './draft.js'
-import {managed,published,inspect,publish,buyRequest} from './store.js'
+import {managed,published,inspect,publish,buyRequest,hostedOrder} from './store.js'
 import {collectNotice} from './requests.js'
 import {publicAccount,isLogin,initLogin,loginEnabled,beginLogin,completeLogin,whopAccount,signOut} from './whop-login.js'
 import {contact} from '../src/contact.js'
@@ -64,6 +64,9 @@ export default {async fetch(req,e){
     if(shop)return J({...base,info:shop.info,sales:shop.sales,offerVersion:shop.version,whopTrial:shop.sales})
    }
    return J(base)
+  }
+  if(managed(e)&&loginEnabled(e)&&url.origin===e.APP_ORIGIN&&url.pathname==='/abonnement'&&['GET','HEAD'].includes(req.method)){
+   return harden(await e.CORE.getByName('live').fetch(req))
   }
   if(managed(e)&&loginEnabled(e)&&url.origin===e.APP_ORIGIN&&url.pathname==='/api/buy'&&req.method==='POST'){
    if(/(?:^|;\s*)__Host-cb[gw]=/.test(req.headers.get('Cookie')||''))return harden(Response.json({error:'Vérifie ton accès'},{status:409}))
@@ -162,6 +165,7 @@ export class Comeback extends DurableObject{
   if(this.members&&url.origin===e.APP_ORIGIN&&req.method==='GET'&&isLogin(path)){
    return path==='/connexion'?beginLogin(this,ip):completeLogin(this,req,url,ip)
   }
+  if(this.members&&url.origin===e.APP_ORIGIN&&path==='/abonnement'&&['GET','HEAD'].includes(req.method))return hostedOrder(this,req,ip)
   if(this.members&&url.origin===e.APP_ORIGIN&&path==='/api/buy'&&post)return buyRequest(this,req,ip,beginLogin,boundedText)
   if(this.members&&url.origin===e.APP_ORIGIN&&path==='/api/notice'&&post)return collectNotice(this,req,ip)
   const byWhop=this.members&&publicAccount(req,e,url)

@@ -1,73 +1,64 @@
 import {moveOptions} from './personal.js'
 import {Journey,Moves,say} from './journey'
-import {ExitTest,PlanTerms,PlanAction,SubscriptionLink} from './subscription'
-import {loadLocal,setupKey,readSetup,storefront} from './discovery.js'
+import {Checkout,ExitTest,PlanTerms,PlanAction,SubscriptionLink} from './subscription'
+import {loadLocal,setupKey,readSetup,storageKey} from './discovery.js'
 import {tr} from './locale.js'
 import {Language} from './language'
 import React,{useState} from 'react'
-import {Check,Download,Plus} from 'lucide-react'
-import {Button,Label,Logo,ui,Footer,Field,Choices,Progress} from './ui'
+import {Check,CalendarDays,Timer,Dumbbell,Activity,Download,Plus} from 'lucide-react'
+import {Button,Label,Logo,ui,Footer,Field,Choices,saveFile} from './ui'
 import {newProfile,day,fresh,days,wd,sports,plan,zones,gear,styles} from './plan'
 export function Landing(){
- const {app,open,startLocal,setMode,visitor}=ui()
- const start=()=>{
-  if(app.local)return startLocal('sport')
-  if(visitor||(!app.private&&!app.sales))return open('preview')
-  setMode('sport');open('signup')
- }
- const shop=storefront(app)
- return <div className="landing athletics">
+ const {app,open,visitor,showPreview}=ui()
+ const active=!!(app.local&&app.sales&&app.whopLogin&&app.offerVersion)
+ const [legacy,setLegacy]=useState(()=>{try{return app.local&&!!loadLocal(localStorage)}catch{return false}})
+ const actions=app.private?<ExitTest/>:<SubscriptionLink/>
+ const login=app.local&&app.whopLogin?<a href="/connexion" className="memberLogin">{say('Déjà abonné ?','Already a member?')} <u>{say('Me connecter','Sign in')}</u></a>:null
+ return <div className="landing club">
   <header className="wrap"><Logo/><div className="actions"><Language compact/>
-   {!app.local&&!visitor&&<button onClick={()=>open('login')}>{tr('Connexion')}</button>}
-   <button className="outline" aria-label={tr('Installer COMEBACK')} onClick={()=>open('install')}><Download size={18}/></button>
+   {active&&<Checkout small/>}
+   {app.private&&(visitor?<button onClick={()=>showPreview(false)}>{tr('Retour')}</button>:<button onClick={()=>open('login')}>{tr('Connexion')}</button>)}
   </div></header>
   <main>
-   <div className="race" id="parcours" tabIndex={-1}>
-    <div className="wrap"><div className="raceCopy">
-     <div className="pace"><i/>{say('Entraînement personnalisé','Personal training')}</div>
-     <h1>{say('Construis ta','Build your')}<br/><em>{say('discipline.','discipline.')}</em></h1>
-     <p>{say('Choisis tes exercices. Lance le chrono. Regarde ta série de séances grandir chaque semaine.','Pick your exercises. Start the timer. Build your streak week after week.')}</p>
-     <div className="offerHero">
-      <Button onClick={start}>{say('Créer mon programme','Build my program')}</Button>
-      {app.private?<ExitTest/>:<SubscriptionLink/>}
-      {shop&&app.sales&&<small>{say('Aperçu gratuit. Sur Whop, 3 jours d’essai avec moyen de paiement, puis renouvellement automatique.','Free preview. Whop requires a payment method for the 3-day trial, then renews automatically.')}</small>}
-      {app.local&&app.whopLogin&&<a href="/connexion" className="jLogin">{say('Déjà abonné ? Connexion Whop','Already subscribed? Sign in with Whop')}</a>}
+   <section className="cover"><div className="wrap">
+    <div className="coverText">
+     <div className="pace"><i/>{say('Sport & discipline','Fitness & discipline')}</div>
+     <h1>{say('Un plan.','One plan.')}<br/><em>{say('Ton rythme.','Your pace.')}</em></h1>
+     <p>{say('Des séances adaptées à ton niveau, un chrono qui te guide et une série à faire grandir.','Workouts at your level, a guided timer and a streak to build.')}</p>
+     <div className="offerHero" id="tarif">
+      {active?<><div className="offerLine"><b>{say('3 jours gratuits','3 days free')}</b><span>{say('puis 3,99 € TTC / 30 j','then €3.99 incl. tax / 30 days')}</span></div>
+      {actions}
+      <small>{say('Moyen de paiement requis. Renouvellement automatique. Annule avant la fin de l’essai pour éviter le premier débit.','Payment method required. Auto-renews. Cancel before the trial ends to avoid the first charge.')}</small></>:app.private?actions:<><PlanTerms/><PlanAction/></>}
+      {active&&login}
      </div>
-    </div></div>
-   </div>
-   <section className="wrap demonstration">
-    <div><div className="pace"><i/>{say('Teste le chrono','Try the timer')}</div>
-     <h2>{say('Commence par','Start with')} <em>30 s.</em></h2>
-     <p>{say('Une consigne, un mouvement. Pendant ta séance, le chrono passe tout seul à l’exercice suivant.','One instruction, one move. During a workout, the timer takes you to the next exercise automatically.')}</p>
-    </div><Preview/>
+    </div>
+   </div></section>
+   <section className="wrap rhythm">
+    <div><div className="pace"><i/>{say('Dans ton abonnement','Inside your membership')}</div>
+     <h2>{say('Ta semaine,','Your week,')}<br/>{say('à ta façon.','your way.')}</h2>
+     <p>{say('Après ton inscription, choisis tes jours, ton matériel et tes mouvements préférés. Ton programme s’ajuste selon ton ressenti.','After subscribing, pick your days, gear and favorite moves. Your feedback shapes future workouts.')}</p>
+    </div>
+    <div className="sampleWeek">
+     <div className="sampleTop"><span>{say('Exemple de planning','Sample schedule')}</span><CalendarDays size={20}/></div>
+     <div className="sampleDays">{days.map((k,i)=><span key={k} className={[0,2,5].includes(i)?'on':''}>{tr(k)}<i/></span>)}</div>
+     {[[Dumbbell,say('Renforcement','Strength'),say('Lundi','Monday')],[Timer,say('Format express · 5 min','Express · 5 min'),say('Mercredi','Wednesday')],[Activity,say('Mobilité','Mobility'),say('Samedi','Saturday')]].map(([Icon,title,when]:any)=><div className="sampleRow" key={title}><Icon size={20}/><b>{title}</b><small>{when}</small></div>)}
+    </div>
    </section>
-   <section className="wrap pitch" id="tarif">
-    <div><div className="pace"><i/>COMEBACK</div><h2>{say('Ton plan.','Your plan.')}<br/>{say('Ton rythme.','Your pace.')}</h2>
-    {[say('Séances selon ton niveau et ton matériel','Sessions based on your level and equipment'),say('Version 5 minutes pour les jours chargés','5-minute version for busy days'),say('Série, calendrier et journal personnel','Streak, calendar and training log')].map(t=><p key={t}><Check size={18}/>{t}</p>)}</div>
-    <div className="stack"><PlanTerms/>{app.private?<ExitTest/>:<PlanAction/>}<button className="link" onClick={()=>open('legal','CGV')}>{tr('Conditions de vente et remboursement')}</button></div>
+   <section className="wrap questions">
+    <h2>{say('Avant de te lancer','Before you start')}</h2>
+    {[
+     [say('Comment démarrer ?','How do I start?'),say('Choisis « S’abonner avec Whop ». Une fois la commande confirmée, reviens ici et connecte-toi avec le même compte Whop pour créer ton programme.','Select Subscribe with Whop. Once confirmed, come back and sign in with the same Whop account to create your plan.')],
+     [say('Quand serai-je débité ?','When will I be charged?'),say('Tu paies 0 € à la confirmation sur Whop, puis 3,99 € TTC tous les 30 jours à la fin des trois jours d’essai, sauf résiliation.','You pay €0 at confirmation. After your 3-day trial, you pay €3.99 including tax every 30 days until canceled.')],
+     [say('Comment résilier ?','How do I cancel?'),say('Ouvre Profil pour gérer ton abonnement sur Whop ou utilise le lien de résiliation en bas de page.','Open Profile to manage your subscription on Whop, or use the cancellation link below.')]
+    ].map(([q,a])=><details key={q}><summary>{q}<Plus size={19}/></summary><p>{a}</p></details>)}
+    {legacy&&<details><summary>{say('Mon ancienne découverte','My previous preview')}<Plus size={19}/></summary><div className="stack">
+     <button className="link" onClick={()=>{const v=loadLocal(localStorage);if(v)saveFile(new Blob([JSON.stringify(v.state)],{type:'application/json'}),'COMEBACK.json')}}>{tr('Exporter ma progression')}</button>
+     <button className="danger" onClick={()=>{if(confirm(say('Effacer la progression de ce navigateur ?','Delete progress from this browser?'))){localStorage.removeItem(storageKey);setLegacy(false)}}}>{say('Effacer ma copie locale','Delete my local copy')}</button></div></details>}
+    <div className="clubLinks"><button onClick={()=>open('legal','CGV')}>{tr('Conditions de vente et remboursement')}</button>
+     <button className="outline" aria-label={tr('Installer COMEBACK')} onClick={()=>open('install')}><Download size={17}/>{tr('Installer')}</button></div>
    </section>
-   <section className="wrap questions">{[
-    [say('Comment est créé mon programme ?','How is my program built?'),say('Ton niveau, tes zones, ton matériel et tes jours disponibles déterminent ta semaine. Après chaque séance, ton ressenti aide à ajuster la suivante.','Your level, target areas, gear and available days shape your week. Your feedback helps adjust the next workout.')],
-    [say('Quand commence l’essai Whop ?','When does the Whop trial start?'),tr('À la confirmation sur Whop, tu paies 0 € pendant 3 jours. Un moyen de paiement est demandé. Résilie avant la fin de l’essai pour éviter le premier débit.')],
-    [say('Comment résilier ?','How do I cancel?'),say('Ouvre Profil pour gérer ton abonnement sur Whop ou utilise le lien de résiliation en bas de page.','Open Profile to manage your subscription on Whop, or use the cancellation link below.')]
-   ].map(([q,a])=><details key={q}><summary>{q}<Plus size={19}/></summary><p>{a}</p></details>)}</section>
   </main>
   <div className="wrap"><Footer/></div>
- </div>
-}
-export function Preview(){
- const [end,setEnd]=useState(0),[left,tick]=useState(30)
- React.useEffect(()=>{
-  if(!end)return
-  const i=setInterval(()=>{const n=Math.max(0,Math.ceil((end-Date.now())/1000));tick(n);if(!n)setEnd(0)},160)
-  return ()=>clearInterval(i)
- },[end])
- return <div className="testClock">
-  <b>{left?tr('30 secondes de marche'):say('Premier pas réussi !','First step done!')}</b>
-  <p>{tr('Marche tranquillement sur place, à ton rythme. Tu peux faire une pause à tout moment.')}</p>
-  <div className="dial" role="timer">00:{String(left).padStart(2,'0')}</div>
-  <Progress v={(30-left)*100/30}/>
-  <Button onClick={()=>left?setEnd(end?0:Date.now()+1000*left):tick(30)}>{end?'Pause':!left?say('Recommencer','Restart'):left===30?tr('Lancer le chrono'):tr('Reprendre')}</Button>
  </div>
 }
 function Picker({label,value,options,change}:any){
@@ -135,12 +126,6 @@ export function Wizard({edit=false}){
   busy(true)
   try{
    const profile={...p,favorites:p.favorites?.filter(v=>moveOptions(p).some(m=>m[0]===v)),name:p.name.trim(),project:p.project.trim(),sportDetail:p.sport===sports.at(-1)?p.sportDetail?.trim()||'':''}
-   if(!edit&&storefront(app)){
-    try{sessionStorage.setItem(setupKey,JSON.stringify({at:Date.now(),state:fresh(profile)}))}
-    catch{open('subscription',{lost:true});return}
-    open('subscription')
-    return
-   }
    const updatedState=edit?{...s,p:profile}:fresh(profile)
    if(edit){
     const d=day(new Date(),p.tz),entry=s.log[d]

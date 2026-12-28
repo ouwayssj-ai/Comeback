@@ -880,3 +880,28 @@ test('Les formulaires de vente et de verrouillage conservent leur origine sans o
   assert.equal(network.calls.length,0)
  }finally{await m.dispose()}
 })
+test('La page d’abonnement redirige directement vers le bon tarif sans authentifier ni ouvrir une séance',async()=>{
+ const {m,network}=make('private',origin,shopConfig)
+ try{
+  const {me,write,admin}=await setShop(m,network)
+  const go=(cookies='')=>call(m,'/abonnement',{cookies})
+  assert.equal((await go()).headers.get('location'),'/#achat-indisponible')
+  const {version}=await json(await write())
+  const r=await go()
+  assert.equal(r.status,303)
+  assert.equal(r.headers.get('location'),hosted.purchase_url)
+  assert(!authCookie(r))
+  assert.equal((await go(cookie(r))).headers.get('location'),hosted.purchase_url)
+  assert.equal((await go(admin)).headers.get('location'),hosted.purchase_url)
+  assert.equal((await me()).profile,null)
+  for(const diff of [{stock:0},{renewal_price:50},{trial_period_days:0},{visibility:'hidden'},{purchase_url:'https://other.invalid/'}]){
+   network.offer={...hosted,...diff}
+   assert.equal((await go()).headers.get('location'),'/#achat-indisponible')
+  }
+  network.offer={...hosted}
+  network.gross=Array.from({length:25},(_,i)=>({...mockPayment(),id:'pay_'+i}))
+  assert.equal((await go()).headers.get('location'),'/#achat-indisponible')
+  assert(!network.calls.some(c=>c[2].includes('oauth')||c[2].includes('checkout_configurations')))
+  assert.equal((await write({open:false,revision:version})).status,200)
+ }finally{await m.dispose()}
+})
