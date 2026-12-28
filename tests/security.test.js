@@ -1,4 +1,6 @@
 import test,{before,after} from 'node:test'
+import {generateKeyPair,SignJWT,exportJWK} from 'jose'
+const testKey=await generateKeyPair('ES256')
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {mkdtemp,rm} from 'node:fs/promises'
@@ -44,6 +46,17 @@ const make=(mode='private',publicOrigin='',overrides={})=>{
    return new Response(null,{status:network.pushCode||201})
   }
   if(u.hostname==='api.whop.com'){
+   if(u.pathname==='/oauth/token'){
+    const body=await req.json()
+    assert.equal(body.client_id,'app_local')
+    assert.equal(body.redirect_uri,origin+'/auth/whop/callback')
+    assert.equal(createHash('sha256').update(body.code_verifier).digest('base64url'),network.challenge)
+    const now=Math.floor(Date.now()/1000)
+    const jwt=await new SignJWT({iat:now,exp:now+120,nonce:network.nonce,aud:'app_local',iss:u.origin,sub:'user_1',...network.claim})
+     .setProtectedHeader({alg:'ES256',kid:'local'}).sign(testKey.privateKey)
+    return respond({id_token:jwt})
+   }
+   if(u.pathname==='/.well-known/jwks.json')return respond({keys:[{...await exportJWK(testKey.publicKey),alg:'ES256',kid:'local'}]})
    if(['/api/v1/memberships','/api/v1/members','/api/v1/payments'].includes(u.pathname)){
     assert.equal(req.method,'GET');assert.equal(u.searchParams.get('account_id'),env.WHOP_ACCOUNT)
     if(u.pathname.endsWith('/members'))return respond({data:network.customers||[]})
@@ -551,5 +564,125 @@ test('Le budget tient compte des renouvellements, essais et liens en attente ava
   assert.deepEqual(result.budget,{ceiling:10000,collected:9975,next:0,reserved:399,canIssue:false})
   assert(!JSON.stringify(result).includes('pay_'))
   assert.notEqual((await call(m,'/api/admin-stock',{cookies:other})).status,200)
+ }finally{await m.dispose()}
+})
+
+
+const loginConfig={...automatic,WHOP_CLIENT_ID:'app_local',MAIL_FROM:'',RESEND_API_KEY:''}
+async function startSession(m,network){
+ const launch=await call(m,'/connexion')
+ assert.equal(launch.status,303)
+ assert.match(launch.headers.get('Set-Cookie'),/HttpOnly.*SameSite=Lax/)
+ const u=new URL(launch.headers.get('Location')),params=u.searchParams
+ assert.equal(u.origin+u.pathname,'https://api.whop.com/oauth/authorize')
+ assert.equal(params.get('scope'),'openid')
+ assert.equal(params.get('code_challenge_method'),'S256')
+ assert.equal(params.get('redirect_uri'),origin+'/auth/whop/callback')
+ network.challenge=params.get('code_challenge')
+ network.nonce=params.get('nonce')
+ const back='/auth/whop/callback?state='+params.get('state')
+ return {back,cookies:cookie(launch),callback:(code='local')=>call(m,back+'&code='+code,{cookies:cookie(launch)})}
+}
+const authCookie=response=>response.headers.getSetCookie().find(s=>s.startsWith('__Host-cbw='))?.split(';')[0]
+test('Connexion Whop sans achat : domaine public, retour unique et aucun droit sur simple connexion',async()=>{
+ const {m,network}=make('private',origin,loginConfig)
+ try{
+  assert((await json(await call(m,'/api/me'))).whopLogin)
+  assert.equal((await call(m,'/connexion',{url:'https://other.invalid'})).status,401)
+  const flow=await startSession(m,network)
+  assert.equal((await call(m,flow.back+'&code=other')).headers.get('location'),'/#connexion-erreur')
+  assert.equal((await call(m,flow.back+'&state=another&code=other',{cookies:flow.cookies})).headers.get('location'),'/#connexion-erreur')
+  assert.equal(network.calls.length,0)
+  const back=await flow.callback()
+  assert.equal(back.headers.get('location'),'/#sans-abonnement')
+  assert(!authCookie(back))
+  assert.equal((await flow.callback()).headers.get('location'),'/#connexion-erreur')
+  assert.equal(network.calls.filter(c=>c[2]==='/oauth/token').length,1)
+  assert.equal(network.calls.filter(c=>c[2].includes('checkout')).length,0)
+  assert.equal(network.mail.length,0)
+  const cancelled=await startSession(m,network)
+  assert.equal((await call(m,cancelled.back+'&error=access_denied',{cookies:cancelled.cookies})).headers.get('location'),'/#connexion-annulee')
+ }finally{await m.dispose()}
+})
+test('Connexion Whop : validation de l’identité, accès à l’essai existant, résiliation, déconnexion et séparation des données',async()=>{
+ const {m,network}=make('private',origin,loginConfig)
+ try{
+  network.member=mockMember()
+  for(const claim of [{nonce:'invalid'},{iss:'https://invalid.test'},{aud:'app_other'},{exp:10}]){
+   network.claim=claim
+   const response=await (await startSession(m,network)).callback()
+   assert(!authCookie(response))
+   assert.equal(response.headers.get('location'),'/#connexion-erreur')
+  }
+  network.claim={sub:'user_other'}
+  assert.equal((await (await startSession(m,network)).callback()).headers.get('location'),'/#sans-abonnement')
+  network.claim={}
+  const result=await (await startSession(m,network)).callback()
+  assert.equal(result.headers.get('location'),'/#compte-whop')
+  const cookies=authCookie(result)
+  assert.ok(cookies)
+  const me=async()=>json(await call(m,'/api/me',{cookies}))
+  const account=await me()
+  assert(!account.admin&&!account.private&&!account.sales)
+  assert(account.profile.access&&account.profile.viaWhop)
+  assert.equal(account.profile.phase,'trial')
+  assert.equal(account.profile.email,null)
+  for(const path of ['/api/checkout','/api/signup','/api/admin','/api/reset'])
+   assert.equal((await post(m,path,{agree:true},cookies)).status,401)
+  const settings=fresh({...newProfile('2026-12-28','Europe/Paris','sport'),name:'Demo'})
+  assert.equal((await post(m,'/api/state',{revision:0,state:settings},cookies)).status,200)
+  network.member.cancel_at_period_end=true
+  assert((await json(await post(m,'/api/restore',{},cookies))).linked)
+  assert((await me()).profile.cancelAtEnd)
+  assert.equal((await post(m,'/api/delete',{confirm:true},cookies)).status,409)
+  network.member.status='canceled'
+  assert(!(await json(await post(m,'/api/restore',{},cookies))).linked)
+  assert(!(await me()).profile.access)
+  assert.equal((await post(m,'/api/logout',{},cookies)).status,200)
+  assert.equal((await me()).profile,null)
+  assert.equal(network.mail.length,0)
+ }finally{await m.dispose()}
+})
+test('Connexion Whop : une facture incomplète ne débloque rien, seul le reçu de 3,99 € active le parcours',async()=>{
+ const {m,network}=make('private',origin,loginConfig)
+ try{
+  network.member={...mockMember(),status:'active'}
+  network.payment={...mockPayment(),status:'open',substatus:'incomplete'}
+  const result=await (await startSession(m,network)).callback()
+  const cookies=authCookie(result)
+  assert.ok(cookies)
+  const me=async()=>(await json(await call(m,'/api/me',{cookies}))).profile
+  assert.equal((await me()).access,false)
+  network.payment=mockPayment()
+  assert((await json(await post(m,'/api/restore',{},cookies))).linked)
+  assert.equal((await me()).phase,'paid')
+  assert.equal(network.calls.filter(c=>c[2].includes('checkout')).length,0)
+ }finally{await m.dispose()}
+})
+
+test('Rétractation publique : confirmation, accusé daté, une seule notification, suivi par le propriétaire et aucun débit',async()=>{
+ const {m,network}=make('private',origin,loginConfig)
+ try{
+  const path='/api/notice'
+  const form={kind:'Rétractation',confirm:true,name:'Exemple',email:'case@example.invalid',reference:'test-123'}
+  assert.equal((await post(m,path,{...form,confirm:false})).status,400)
+  assert.equal((await post(m,path,{...form,reference:''})).status,400)
+  assert.equal((await call(m,path,{method:'POST',headers:{Origin:'https://other.invalid'},body:form})).status,403)
+  const result=await json(await post(m,path,form))
+  assert.match(result.receipt,/Je me rétracte/)
+  assert.match(result.receipt,/T\d\d:\d\d:\d\d/)
+  assert.equal((await json(await post(m,path,form))).receipt,result.receipt)
+  assert.equal((await call(m,path)).status,401)
+  const tester=cookie(await unlock(m,fakeTester))
+  assert.equal((await call(m,'/api/admin',{cookies:tester})).status,405)
+  const owner=cookie(await unlock(m,fakeOwner))
+  const list=async()=> (await json(await call(m,'/api/admin',{cookies:owner}))).tickets
+  const tickets=await list()
+  assert.equal(tickets.length,1)
+  assert.equal(tickets[0].public,true)
+  assert.match(tickets[0].body,/test-123/)
+  assert.equal((await post(m,'/api/ticket-close',{key:tickets[0].key,public:true},owner)).status,200)
+  assert.equal((await list())[0].status,'Traité')
+  assert.equal(network.calls.length,0)
  }finally{await m.dispose()}
 })

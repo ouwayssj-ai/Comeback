@@ -28,6 +28,7 @@
     "@types/react-dom": "19.3.0",
     "@whop/sdk": "2.8.1",
     "esbuild": "0.28.2",
+    "jose": "6.3.1",
     "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

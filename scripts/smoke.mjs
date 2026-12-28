@@ -81,10 +81,10 @@ async function exercise(supportEmail){
    const text=one('.landing').innerText
    if(!text.includes(lang==='en'?'€3.99':'3,99 €'))throw Error('Prix absent')
    if(/abonnement facultatif|optional subscription/i.test(text))throw Error('Ancien tarif encore affiché')
-   if(!one('#tarif .planClosed button:disabled'))throw Error('Paiement actif pendant la découverte')
+   if(!one('#tarif .planClosed a[href="/connexion"]')||one('#tarif a[href*="/checkout/"]'))throw Error('Paiement actif pendant la découverte')
    const checkPlan=async()=>{
     const sheet=await wait('dialog .planSheet')
-    if(!sheet.querySelector('.planClosed button:disabled')||sheet.querySelector('a[href*="/checkout/"]'))throw Error('Paiement sans compte')
+    if(!sheet.querySelector('.planClosed a[href="/connexion"]')||sheet.querySelector('a[href*="/checkout/"]'))throw Error('Paiement sans compte')
     if(!sheet.innerText.includes(lang==='en'?'€3.99':'3,99 €')||!sheet.innerText.includes(lang==='en'?'30 days':'30 jours'))throw Error('Offre incomplète')
     fit()
     one('dialog .iconbtn').click()
@@ -92,9 +92,17 @@ async function exercise(supportEmail){
    }
    one('.offerHero .planEntry').click()
    await checkPlan()
-   if(track===0){location.hash='abonnement';await checkPlan()}
+   if(track===0){
+    location.hash='abonnement';await checkPlan()
+    location.hash='cgv'
+    const terms=await wait('.publicHelp')
+    if(!terms.innerText.includes(lang==='en'?'14 days':'14 jours')||!terms.innerText.includes(lang==='en'?'three days of the charge':'trois jours suivant le débit'))throw Error('Conditions incomplètes')
+    fit()
+    one('dialog .iconbtn').click()
+    await pause(80)
+   }
    if(!one('.offerHero .btn').textContent.includes(lang==='en'?'Choose my path':'Choisir mon parcours'))throw Error('Langue incorrecte')
-   if(/Connexion|Sign in/.test(text))throw Error('Connexion privée affichée')
+   if(one('.actions>button:not(.outline):not(.hamb)')||one('a[href*="/owner"]'))throw Error('Connexion privée affichée')
    fit()
    one('.offerHero .btn').click()
    one('.route.r'+track).click()
@@ -171,7 +179,7 @@ const server=createServer(async(req,res)=>{
  }
  if(path.startsWith('/api/')){
   if(path!=='/api/me'||req.method!=='GET')finish('Unexpected server operation')
-  res.setHeader('content-type','application/json');return res.end(JSON.stringify(guest()))
+  res.setHeader('content-type','application/json');return res.end(JSON.stringify({...guest(),whopLogin:true}))
  }
  if(path!=='/'&&!/^\/[a-zA-Z0-9._-]+$/.test(path)){res.writeHead(404);res.end();return}
  try{

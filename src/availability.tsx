@@ -75,7 +75,7 @@ export function PaymentOptions(){
   try{
    const r=await api('restore',{})
    await refresh()
-   if(!r.linked)err(tr('Aucun accès actif confirmé pour cette adresse. Si tu as déjà souscrit, vérifie l’adresse de ton compte Whop avant de réessayer.'))
+   if(!r.linked)err(app.profile.viaWhop?tr("Aucun accès actif confirmé sur ce compte Whop. Vérifie ta commande avant de réessayer."):tr('Aucun accès actif confirmé pour cette adresse. Si tu as déjà souscrit, vérifie l’adresse de ton compte Whop avant de réessayer.'))
   }catch(e){err(e.message)}finally{wait(false)}
  }
  const restoreButton=app.whopTrial&&<button type="button" className="link" onClick={restore} disabled={pending}>{pending?tr('Vérification…'):tr('Retrouver mon abonnement Whop')}</button>
@@ -86,7 +86,7 @@ export function PaymentOptions(){
   window.addEventListener('focus',verify)
   return ()=>{clearInterval(tick);window.removeEventListener('focus',verify)}
  },[cap.temporary,cap.full])
- if(app.whopTrial&&(returning||app.profile.syncError||app.profile.phase))return <>
+ if(app.whopTrial&&(returning||app.profile.syncError||app.profile.phase||app.profile.viaWhop))return <>
  <Label>{tr("Ton abonnement")}</Label><h2>{checking?tr('Vérification en cours'):app.profile.phase==='closed'?tr('Abonnement terminé'):app.profile.phase==='refunded'?tr('Paiement remboursé'):tr('Vérifie ton accès')}</h2>
  <p>{checking?tr('On attend la confirmation de Whop. Ton accès s’ouvrira automatiquement.'):tr('Aucun nouvel achat n’est nécessaire pour vérifier ton abonnement. Si tu as déjà payé, ne règle pas une seconde fois.')}</p>
  {app.profile.manage&&<a className="link" href={manageLink(app.profile.manage)} target="_blank" rel="noopener noreferrer">{tr("Gérer sur Whop")}</a>}

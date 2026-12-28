@@ -13,7 +13,7 @@ export function Settings(){
  if(app.local)return <GuestSettings/>
  const exportData=async()=>saveFile(new Blob([JSON.stringify(await api('export',{}),null,2)],{type:'application/json'}),'COMEBACK-donnees.json')
  const list=(items:any[])=>items.map(([t,Icon,op])=><button key={t} className="line textleft" onClick={()=>typeof op==='function'?op():open(op)}><Icon size={20}/><span className="grow">{t}</span><ChevronRight size={17}/></button>)
- return <><div className="top"><Label>{tr("Mon profil")}</Label><h2>{s.p.name}</h2><p>{a.email}</p><Language/></div><div className="grid2"><div className="stack">
+ return <><div className="top"><Label>{tr("Mon profil")}</Label><h2>{s.p.name}</h2><p>{a.viaWhop?tr("Compte Whop"):a.email}</p><Language/></div><div className="grid2"><div className="stack">
  <div className="box stack"><h4>{s.p.mode==='total'?'Sport + Business':modes[s.p.mode]}</h4><p>{s.p.days.length} {tr("jour")}{s.p.days.length>1?'s':''} {tr("par semaine ·")} {s.p.minutes} {tr("min par jour")}</p>{list([[tr('Modifier mon parcours'),Settings2,'wizard'],[tr('Mes notifications'),Bell,'reminders'],[tr('Installer l’application'),Download,'install'],[tr('Contacter le support'),LifeBuoy,()=>open('legal','Support')]])}</div>
  <details className="box fold" open={!app.private}><summary>{tr("Abonnement")} <Plus size={18}/></summary><div className="stack"><p>{app.private?tr('Accès privé · Aucun paiement'):app.whopTrial&&a.cancelAtEnd?tr('Renouvellement arrêté. Accès jusqu’au ')+new Date(a.endsAt).toLocaleString(locale())+'.':app.whopTrial&&a.phase==='trial'?tr('Essai Whop jusqu’au ')+new Date(a.endsAt).toLocaleString(locale())+tr('. Ensuite, 3,99 € TTC tous les 30 jours sauf résiliation avant cette date.'):a.trialUntil?tr('Essai gratuit jusqu’au ')+new Date(a.trialUntil).toLocaleString(locale())+tr('. Aucun prélèvement. Ensuite, sur demande uniquement, 3,99 € TTC tous les 30 jours.'):tr('3,99 € TTC tous les 30 jours · Renouvellement automatique')}</p>
  {app.admin&&<><Button style="secondary" onClick={()=>showPreview()}>{tr("Voir la page visiteur")}</Button>
@@ -23,20 +23,23 @@ export function Settings(){
  {['Résilier votre contrat','Renoncer au contrat ici','Remboursement'].map(k=><button className="link" key={k} onClick={()=>open('legal',k)}>{tr(k)}</button>)}
  {a.tickets.map(t=><small key={t.key}>{tr(t.kind)} · {new Date(t.created).toLocaleDateString(locale())} · {tr(t.status)}</small>)}</div></details>
  </div><div className="stack"><details className="box fold"><summary>{tr("Compte et confidentialité")} <Plus size={18}/></summary><div className="stack">
- {list([[tr('Nouveau code de secours'),KeyRound,'renew'],[tr('Exporter mes données'),Download,exportData],[tr('Confidentialité'),FileText,()=>open('legal','Confidentialité')],])}
+ {list([...(a.viaWhop?[]:[[tr('Nouveau code de secours'),KeyRound,'renew']]),[tr('Exporter mes données'),Download,exportData],[tr('Confidentialité'),FileText,()=>open('legal','Confidentialité')],])}
  <button className="danger" onClick={()=>open('delete')}>{tr("Supprimer mon compte")}</button></div></details>
  {list([[tr('Me déconnecter'),LogOut,'logout']])}
  {app.admin&&<div className="box stack"><h4>{tr("Administration")}</h4><p>{tr("Renseigne les informations de ton entreprise, le support et les mentions légales.")}</p><Button style="secondary" onClick={()=>open('admin')}>{tr("Gérer COMEBACK")}</Button></div>}</div></div></>
 }
 export function Account({type}:any){
- const {replace,refresh,close,notify}=ui(),del=type==='delete',out=type==='logout'
+ const {app,replace,refresh,close,notify}=ui(),del=type==='delete',out=type==='logout'
  return <form className="stack" onSubmit={async e=>{e.preventDefault()
   const data=await api(out?'logout':del?'delete':'backup',Object.fromEntries(new FormData(e.currentTarget)))
   if(data.backup){replace('backup',data.backup);return}
   location.replace('/')
  }}><Label>{tr("Mon compte")}</Label><h2>{out?tr('Se déconnecter ?'):del?tr('Supprimer mon compte ?'):tr('Code de secours')}</h2>
  <p>{out?tr('Tes données enregistrées restent disponibles. Les rappels seront désactivés.'):del?tr('Tes missions, notes, dossiers et données de compte seront supprimés définitivement. Exporte-les si tu veux en garder une copie. Les pièces de paiement soumises à des obligations de conservation restent gérées par Whop.'):tr('Générer un nouveau code invalide immédiatement l’ancien.')}</p>
- {!out&&<Field type="password" autoComplete="current-password" name="password" label={tr("Ton mot de passe")} required/>}<Button>{out?tr('Me déconnecter'):del?tr('Supprimer définitivement'):tr('Générer mon code')}</Button></form>
+ {del&&app.profile.viaWhop&&<><label className="check"><input type="checkbox" required name="confirm"/>{tr("Je confirme la suppression définitive de mon compte COMEBACK.")}</label>
+ <small>{tr("Pour supprimer ton compte, ta connexion doit dater de moins de cinq minutes.")}</small>
+ <a className="link" href="/connexion">{tr("Se reconnecter avec Whop")}</a></>}
+ {!out&&!app.profile.viaWhop&&<Field type="password"  autoComplete="current-password" name="password" label={tr("Ton mot de passe")} required/>}<Button>{out?tr('Me déconnecter'):del?tr('Supprimer définitivement'):tr('Générer mon code')}</Button></form>
 }
 export function Reminders(){
  const {app,s,save,refresh,notify,close,open}=ui(),[v,set]=useState(s.p.reminders),[pending,busy]=useState(''),[error,err]=useState(''),[success,done]=useState('')
@@ -169,7 +172,7 @@ export function Admin(){
  <details><summary>{tr("État des services")} <Plus/></summary>{[[tr('Informations légales'),a.legal],[tr('Clé Whop paiement'),a.checkout],[tr('Clé Whop produits'),a.products],[a.sync?tr('Vérification directe des abonnements Whop'):tr('Signature des événements Whop'),a.sync||a.hook],[tr('Vérification des reçus activée'),a.paymentReconciliation],[tr('Expéditeur e-mail'),a.mail]].map(([k,b])=><div className="row status" key={k}><span>{tr(k)}</span><b>{b?tr('Renseigné'):tr('À configurer')}</b></div>)}
  {a.mailError&&<p role="alert" className="warn">{tr("Dernier échec d’envoi le")} {new Date(a.mailError.at).toLocaleString(locale())}.</p>}<p>{tr("La présence d’une clé ne confirme pas une transaction. La récupération par code fonctionne indépendamment du service e-mail.")}</p>{a.devices.map((o,i)=><small key={i}>{o.result}</small>)}</details>
  <details><summary>{tr("Message de bienvenue COMEBACK")} <Plus/></summary><p className="pre">{(language()==='en'?a.welcomeEnglish:a.welcome)}</p><Button onClick={async()=>{await navigator.clipboard.writeText((language()==='en'?a.welcomeEnglish:a.welcome));notify(tr('Message copié'))}}>{tr("Copier le message")}</Button></details>
- <details><summary>{tr("Demandes reçues (")}{a.tickets.length}) <Plus/></summary>{a.tickets.map(t=><div key={t.key} className="stack"><b>{tr(t.kind)} · {tr(t.status)}</b><small>{new Date(t.created).toLocaleString(locale())} · {t.key}</small><p>{t.body}</p>{t.status!=='Traité'&&<button className="link" onClick={async()=>{await api('ticket-close',{key:t.key});load()}}>{tr("Marquer traité")}</button>}</div>)}</details></div>
+ <details><summary>{tr("Demandes reçues (")}{a.tickets.length}) <Plus/></summary>{a.tickets.map(t=><div key={t.key} className="stack"><b>{t.public?'COMEBACK · ':''}{tr(t.kind)} · {tr(t.status)}</b><small>{new Date(t.created).toLocaleString(locale())} · {t.key}</small><p>{t.body}</p>{t.status!=='Traité'&&<button className="link" onClick={async()=>{await api('ticket-close',{key:t.key,public:t.public});load()}}>{tr("Marquer traité")}</button>}</div>)}</details></div>
 }
 export function Pay(){
  const {app,open}=ui()

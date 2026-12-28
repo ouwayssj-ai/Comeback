@@ -1,7 +1,7 @@
-import React from 'react'
+import React,{useState} from 'react'
 import {tr} from './locale.js'
 import {contact,manageLink,draftLink} from './contact.js'
-import {ui,Label} from './ui'
+import {api,ui,Label,Button,Field,saveFile} from './ui'
 import {ArrowUpRight,Mail} from 'lucide-react'
 
 export const supportActions=['Résilier votre contrat','Renoncer au contrat ici','Remboursement','Support']
@@ -20,7 +20,9 @@ export function Policy({kind}:any){
  </>
  if(kind==='Remboursement')return <>
   <p>{tr('La résiliation seule ne rembourse pas automatiquement les périodes déjà facturées. Aucun remboursement commercial systématique n’est prévu en dehors de tes droits légaux et des protections applicables sur Whop.')}</p>
+  <p>{tr("Pour une demande de geste commercial, écris-nous dans les trois jours suivant le débit concerné. Chaque demande est examinée individuellement. Cette limite ne s’applique jamais à tes droits légaux ni aux protections de Whop.")}</p>
   <p>{tr('Tu conserves notamment tes droits en cas de rétractation, de défaut de conformité, d’absence de fourniture, de débit en double ou de paiement non autorisé. Une demande de remboursement ne désactive pas le renouvellement.')}</p>
+  <p>{tr("Le délai légal de rétractation est en principe de 14 jours à compter du contrat. Les trois jours pour solliciter un geste commercial ne le réduisent pas.")}</p>
   <p>{tr('Pour un problème de facturation, ouvre la commande dans Whop. Tu peux aussi saisir son centre de résolution. Pour l’accès à COMEBACK, contacte directement le support ci-dessous.')}</p>
  </>
  return <p>{tr('Précise ce qui bloque et l’appareil utilisé. Pour un achat, indique la date et la référence de commande. Ne communique ni mot de passe, ni code de secours, ni coordonnées bancaires.')}</p>
@@ -52,7 +54,72 @@ export function EmailRequest({kind,info}:any){
  </>
 }
 
+export function PublicNotice({kind}){
+ const [step,go]=useState(false),[busy,wait]=useState(false),[receipt,show]=useState(''),[error,alert]=useState('')
+ const [form,set]=useState({name:'',email:'',reference:'',note:''})
+ const field=k=>({value:form[k],onChange:e=>set({...form,[k]:e.target.value})})
+ const submit=async e=>{
+  e.preventDefault()
+  if(busy||receipt)return
+  if(!step){go(true);return}
+  wait(true);alert('')
+  try{
+   const result=await api('notice',{...form,kind,confirm:true})
+   if(!result.receipt)throw Error(tr('Réponse indisponible. Réessaie dans un instant.'))
+   show(result.receipt)
+  }catch(e){alert(e.message)}finally{wait(false)}
+ }
+ if(receipt)return <div className="box stack" role="status">
+  <h4>{tr('Demande enregistrée')}</h4>
+  <p className="pre">{receipt}</p>
+  <small>{tr("Ce reçu confirme la date et le contenu de ta demande. La date de fin ou la décision de remboursement sera confirmée séparément. Télécharge ce reçu avant de fermer la page.")}</small>
+  <Button onClick={()=>saveFile(new Blob([receipt],{type:'text/plain;charset=utf-8'}),'COMEBACK-demande.txt')}>{tr('Télécharger l’accusé')}</Button>
+ </div>
+ return <form className="stack box" onSubmit={submit}>
+  <h4>{step?tr('Vérifie ta demande'):tr("Envoyer ma demande en ligne")}</h4>
+  {step?<><p><b>{tr(kind)} · COMEBACK</b><br/>{form.name}<br/>{form.email}<br/>{form.reference}</p>
+   <p className="pre">{form.note}</p>
+   <button type="button" className="link" disabled={busy} onClick={()=>go(false)}>{tr('Modifier')}</button>
+  </>:<>
+   <Field required label={tr('Nom et prénom')} autoComplete="name" maxLength={100} {...field('name')}/>
+   <Field type="email" required label={tr('Adresse e-mail')} autoComplete="email" maxLength={254} {...field('email')}/>
+   <Field required label={tr("Référence Whop ou date de souscription")} maxLength={120} {...field('reference')}/>
+   <label>{tr("Précisions facultatives")}<textarea maxLength={800} {...field('note')}/></label>
+   <small>{tr("Ces informations servent au traitement de ta demande. N’indique aucune donnée bancaire. Un accusé sera disponible au téléchargement.")}</small>
+  </>}
+  {error&&<p role="alert" className="warn">{error}</p>}
+  <Button type="submit" disabled={busy}>{busy?tr('Un instant…'):!step?tr('Vérifier ma demande'):kind==='Rétractation'?tr('Confirmer la rétractation'):kind==='Résiliation'?tr('Confirmer ma résiliation'):tr('Envoyer ma demande')}</Button>
+ </form>
+}
+
+export function Terms(){
+ const {open}=ui()
+ return <div className="stack law publicHelp">
+  <Label>COMEBACK</Label><h2>{tr('Conditions générales de vente')}</h2>
+  <h4>{tr("Service et accès")}</h4>
+  <p>{tr("COMEBACK propose des programmes Sport, Business et Total, un planning et un suivi de progression dans un navigateur récent connecté à Internet. Les rappels dépendent des autorisations de l’appareil. Aucun résultat sportif ou financier n’est garanti.")}</p>
+  <p>{tr("La découverte sur cet appareil dure trois jours, sans carte. Elle prend fin sans débit. La connexion à Whop permet de retrouver un abonnement déjà souscrit.")}</p>
+  <h4>{tr('Offre et prix')}</h4>
+  <p>{tr("Pour l’offre avec essai sur Whop, vérifie le prix, le moyen de paiement et la date de renouvellement avant de confirmer. L’essai de trois jours coûte 0 €. Sans résiliation, Whop prélève ensuite 3,99 € TTC tous les 30 jours. L’accès commence dès confirmation de l’abonnement.")}</p>
+  <h4>{tr('Résiliation et remboursements')}</h4>
+  <Policy kind="Résiliation"/>
+  <button type="button" className="link" onClick={()=>open('legal','Résilier votre contrat')}>{tr('Résilier votre contrat')}</button>
+  <h4>{tr('Rétractation')}</h4><Policy kind="Rétractation"/>
+  <p>{tr("Si tu as expressément demandé que le service commence avant la fin du délai et que les conditions légales sont réunies, un montant proportionnel au service déjà fourni peut rester dû.")}</p>
+  <button type="button" className="link" onClick={()=>open('legal','Renoncer au contrat ici')}>{tr('Renoncer au contrat ici')}</button>
+  <h4>{tr('Modèle de rétractation')}</h4>
+  <p>{tr('À l’attention de')} {contact.director} · {contact.support}<br/>{tr('Je vous notifie ma rétractation du contrat d’abonnement COMEBACK.')} {tr("Indique ton nom, ton adresse, la date de souscription, la référence et la date de la demande. Signe si tu utilises un courrier papier.")}</p>
+  <h4>{tr('Remboursement')}</h4><Policy kind="Remboursement"/>
+  <button type="button" className="link" onClick={()=>open('legal','Remboursement')}>{tr('Remboursement')}</button>
+  <h4>{tr('Garantie légale de conformité')}</h4>
+  <p>{tr('Le vendeur répond des défauts de conformité du service pendant la fourniture continue. Le consommateur peut notamment obtenir la mise en conformité sans frais, puis dans les cas prévus par la loi une réduction du prix ou la résolution du contrat. Les mises à jour nécessaires au maintien de la conformité sont incluses.')}</p>
+  <h4>{tr('Support')}</h4><Contact/>
+  <button className="link" onClick={()=>window.print()}>{tr('Imprimer ou enregistrer en PDF')}</button>
+ </div>
+}
 export function HelpPage({name}:any){
+ const {app}=ui()
+ if(name==='CGV')return <Terms/>
  const kind=name==='Renoncer au contrat ici'?'Rétractation':name==='Résilier votre contrat'?'Résiliation':name
  return <div className="stack law publicHelp"><Label>COMEBACK</Label><h2>{tr(name)}</h2>
  {name==='Mentions légales'?<>
@@ -63,6 +130,7 @@ export function HelpPage({name}:any){
  </>:<>
   {kind==='Support'&&<p>{tr('La découverte sur ce site est gratuite. Elle ne crée aucun abonnement. Si tu as déjà souscrit sur Whop, tu peux gérer ta commande ici.')}</p>}
   <Policy kind={kind}/><Portal kind={kind}/>
+  {app.whopLogin&&kind!=='Support'&&<PublicNotice kind={kind}/> }
   <EmailRequest kind={kind}/><Contact/>
  </>}
  <SupportLinks omit={name}/>
