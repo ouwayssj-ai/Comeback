@@ -3,6 +3,7 @@
 import {createRemoteJWKSet,jwtVerify} from 'jose'
 import {randomBytes,createHash} from 'node:crypto'
 import {apiSync,id,memberOK,sha,whop} from './common.js'
+import {destination,attachConsent,managed} from './store.js'
 import {statusOf,syncAccess} from './sync.js'
 
 const issuer='https://api.whop.com'
@@ -28,20 +29,24 @@ export const publicAccount=(req,e,url)=>loginEnabled(e)&&url.origin===e.APP_ORIG
  (isLogin(url.pathname)&&req.method==='GET')||
  (url.pathname.startsWith('/api/')&&operations.has(url.pathname.slice(5))&&/^[\w-]{32}$/.test(valueOf(req,memberCookie)||'')&&!valueOf(req,'__Host-cbg')))
 export function initLogin(db){
- db.run('CREATE TABLE IF NOT EXISTS auth_flow(binding TEXT PRIMARY KEY, state TEXT NOT NULL, verifier TEXT NOT NULL, nonce TEXT NOT NULL, deadline INTEGER NOT NULL)')
+ db.run('CREATE TABLE IF NOT EXISTS offer_consent(buyer TEXT PRIMARY KEY, version TEXT NOT NULL, created INTEGER NOT NULL)')
+ db.run('CREATE TABLE IF NOT EXISTS auth_flow(binding TEXT PRIMARY KEY, state TEXT NOT NULL, verifier TEXT NOT NULL, nonce TEXT NOT NULL, deadline INTEGER NOT NULL, offer TEXT)')
+ if(!db.run('PRAGMA table_info(auth_flow)').some(c=>c.name==='offer'))db.run('ALTER TABLE auth_flow ADD COLUMN offer TEXT')
 }
 export const whopAccount=a=>!!a&&a.hash===null&&a.email===null&&!!a.wid
 export const signOut=()=>makeCookie(memberCookie,'',0)
-export async function beginLogin(db,ip){
+export async function beginLogin(db,ip,offer=null){
  db.rate('login-whop:'+ip,15,600000)
  const binding=id(),state=id(),nonce=id(),verifier=randomBytes(48).toString('base64url')
  db.run('DELETE FROM auth_flow WHERE deadline<=?',Date.now())
- db.run('INSERT INTO auth_flow VALUES(?,?,?,?,?)',sha(binding),sha(state),verifier,nonce,Date.now()+lifespan*1000)
+ db.run('INSERT INTO auth_flow(binding,state,verifier,nonce,deadline,offer) VALUES(?,?,?,?,?,?)',sha(binding),sha(state),verifier,nonce,Date.now()+lifespan*1000,offer)
  await db.schedule()
  const params=new URLSearchParams({response_type:'code',client_id:db.env.WHOP_CLIENT_ID,
   redirect_uri:db.env.APP_ORIGIN+callback,scope:'openid',state,nonce,
   code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'})
- return redirect(issuer+'/oauth/authorize?'+params,[makeCookie(proofCookie,binding,lifespan)])
+ const url=issuer+'/oauth/authorize?'+params,cookie=makeCookie(proofCookie,binding,lifespan)
+ if(offer)return Response.json({url},{headers:{'Set-Cookie':cookie}})
+ return redirect(url,[cookie])
 }
 async function identify(env,code,proof){
  const response=await fetch(issuer+'/oauth/token',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(9000),
@@ -56,7 +61,7 @@ async function identify(env,code,proof){
    (p.azp&&p.azp!==env.WHOP_CLIENT_ID))throw Error('Identity')
  return p.sub
 }
-async function lookup(db,wid){
+async function lookup(db,wid,ordering){
  const e=db.env
  const existing=db.first('SELECT * FROM accounts WHERE wid=?',wid)
  if(existing){
@@ -67,7 +72,10 @@ async function lookup(db,wid){
  if(!Array.isArray(list?.data)||list.page_info?.has_next_page)throw Error('Incomplete')
  const eligible=m=>memberOK(m,e)&&m.user_id===wid&&['active','trialing'].includes(m.status)
  const matches=list.data.filter(eligible)
- if(!matches.length)return null
+ if(!matches.length){
+  if(ordering&&list.data.some(m=>!memberOK(m,e)||m.user_id!==wid||!['expired','canceled','completed'].includes(m.status)))throw Error('Pending order')
+  return null
+ }
  if(matches.length!==1)throw Error('Ambiguous')
  const m=await whop(e,'memberships/'+encodeURIComponent(matches[0].id))
  if(!eligible(m)||m.id!==matches[0].id||m.metadata?.customer_id!=null||m.metadata?.checkout_token!=null||
@@ -92,10 +100,16 @@ export async function completeLogin(db,req,url,ip){
  if(!code||code.length>4096||query.getAll('code').length!==1)return finish('connexion-erreur')
  try{
   const wid=await identify(db.env,code,proof)
-  const account=await lookup(db,wid)
+  const account=await lookup(db,wid,!!proof.offer)
+  if(!account&&proof.offer){
+   const url=await destination(db,wid,proof.offer).catch(()=>null)
+   if(!url)return finish('achat-indisponible')
+   return redirect(url,[makeCookie(proofCookie,'',0)])
+  }
   if(!account)return finish('sans-abonnement')
   // Only the normal server-side subscription and receipt checks grant access.
-  await syncAccess(db,account,{force:true})
+  const access=await syncAccess(db,account,{force:true})
+  if(access&&managed(db.env))attachConsent(db,wid,account.uid)
   const raw=id(),now=Date.now()
   db.run('DELETE FROM sessions WHERE key=? OR until<=?',sha(valueOf(req,memberCookie)||''),now)
   db.run('INSERT INTO sessions VALUES(?,?,?)',sha(raw),account.uid,now+30*86400000)

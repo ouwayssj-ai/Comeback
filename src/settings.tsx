@@ -141,6 +141,7 @@ export function Reminders(){
 }
 const fields={company:'Nom légal ou raison sociale',form:'Forme juridique et capital si applicable',address:'Adresse du siège ou de domiciliation',register:'SIREN, immatriculation et ville du registre',vat:'N° TVA ou régime applicable',director:'Directeur de publication',phone:'Téléphone professionnel',support:'E-mail de support et de remboursement',mediator:'Médiateur de la consommation, adresse et site',host:'Hébergeur, raison sociale, adresse et téléphone',transfers:'Pays de traitement et garanties de transfert des données',data:'Durées de conservation, responsable et contact RGPD',guarantee:'Garantie légale des services numériques, encadré réglementaire et conditions applicables'}
 export function Admin(){
+ const [authority,authorize]=useState(false),[failure,warn]=useState('')
  const [stock,report]=useState(''),[reading,checking]=useState(false),[budget,setBudget]=useState<any>()
  const verify=async()=>{
   checking(true);setBudget(null);report('')
@@ -154,9 +155,39 @@ export function Admin(){
  const load=()=>api('admin').then(v=>{set(v);edit({...contact,...Object.fromEntries(Object.entries(v.info).filter(([,val])=>!!val))})})
  useEffect(()=>{load()},[])
  if(!a)return <p>{tr("Chargement…")}</p>
- const save=async e=>{e.preventDefault();wait(true);try{await api('admin',{info});await refresh();await load();notify(tr('Informations enregistrées.'))}finally{wait(false)}}
+ const missing=Object.keys(fields).filter(k=>!info[k]?.trim())
+ const save=async e=>{
+  e.preventDefault()
+  if(busy)return
+  const publish=e.nativeEvent.submitter?.name==='publish'
+  if(publish&&(!authority||missing.length))return
+  wait(true);warn('')
+  try{
+   if(publish)await api('admin-shop',{open:true,authorized:authority,info,revision:a.shop.version})
+   else await api('admin',{info})
+   await refresh();await load();authorize(false)
+   notify(publish?tr('Ventes ouvertes sur le site.'):tr('Informations enregistrées.'))
+  }catch(e){warn(e.message)}finally{wait(false)}
+ }
+ const stop=async()=>{
+  if(busy)return
+  wait(true);warn('')
+  try{
+   await api('admin-shop',{open:false,revision:a.shop.version})
+   await load();authorize(false);notify(tr('Souscriptions suspendues sur le site.'))
+  }catch(e){warn(e.message)}finally{wait(false)}
+ }
  return <div className="stack"><Label>{tr("Accès propriétaire")}</Label><h2>{tr("Administration")}</h2>
- <p>{app.private?tr('Le test privé'):tr('L’environnement public')} {tr("contient")} {a.users} {tr("compte(s) et")} {a.devices.length} {tr("appareil(s) inscrit(s).")} {app.private?tr('Les ventes et les e-mails sortants sont désactivés.'):app.sales?tr('Les ventes sont activées.'):tr('Les ventes sont fermées.')}</p>
+ {a.shop&&<div className="stack box shopAdmin">
+  <Label>COMEBACKAPPIO.COM</Label>
+  <h3>{a.shop.sales?tr('Ventes ouvertes sur le site.'):tr('Ouvrir les ventes')}</h3>
+  <p>{tr('0 € pendant 3 jours')} · {tr('3,99 € TTC tous les 30 jours')} · {tr('25 places maximum')}</p>
+  <p>{tr('Le bouton Acheter utilise la connexion Whop. Aucun expéditeur e-mail supplémentaire n’est nécessaire.')}</p>
+  <small>{tr('Le plafond de 100 € contrôle les départs vers Whop depuis le site. Les renouvellements et liens directs Whop restent indépendants.')}</small>
+  {a.shop.sales&&<button type="button" disabled={busy} className="link" onClick={stop}>{tr('Suspendre les ventes sur le site')}</button>}
+  {!!missing.length&&<div className="hint">{tr('Champs à compléter')} · {missing.length}<br/>{missing.map(k=>tr(fields[k])).join(' · ')}</div>}
+ </div>}
+ <p>{app.private?tr('Le test privé'):tr('L’environnement public')} {tr("contient")} {a.users} {tr("compte(s) et")} {a.devices.length} {tr("appareil(s) inscrit(s).")} {app.private?(a.shop?tr('Les comptes privés de test restent séparés de la boutique.'):tr('Les ventes et les e-mails sortants sont désactivés.')):app.sales?tr('Les ventes sont activées.'):tr('Les ventes sont fermées.')}</p>
  {a.billingWarning&&<p className="warn" role="alert">{tr("Une incohérence d’abonnement demande une vérification sur Whop. Ne relance aucun paiement.")}</p>}
  <button className="link" disabled={reading} onClick={verify}>{reading?tr('Lecture de Whop…'):tr('Vérifier les places et les paiements Whop')}</button>
  {stock&&<p role="status">{stock}</p>}
@@ -167,9 +198,17 @@ export function Admin(){
   {!budget.canIssue&&<b>{tr('Plafond atteint ou réservé. L’application bloque les nouvelles commandes.')}</b>}
   <p className="warn">{tr('Whop continue de gérer les renouvellements et les ventes directes. Cette vérification ne les arrête pas.')}</p>
  </div>}
+ {failure&&<p role="alert" className="warn">{failure}</p>}
  <div className="hint">{tr("Ces informations apparaîtront sur les pages légales. Ne renseigne aucun mot de passe ni aucune clé. Vérifie les textes avant leur utilisation commerciale.")}</div>
- <details open><summary>{tr("Entreprise et support")} <Plus/></summary><form onSubmit={save} className="stack">{Object.entries(fields).map(([k,l])=><label key={k}>{tr(l)}{['guarantee','transfers','data','mediator','host'].includes(k)?<textarea rows={3} value={info[k]||''} maxLength={2000} onChange={e=>edit({...info,[k]:e.target.value})}/>:<input type={k==='support'?'email':'text'} value={info[k]||''} maxLength={300} onChange={e=>edit({...info,[k]:e.target.value})}/>}</label>)}<Button disabled={busy}>{tr("Enregistrer les informations")}</Button></form></details>
- <details><summary>{tr("État des services")} <Plus/></summary>{[[tr('Informations légales'),a.legal],[tr('Clé Whop paiement'),a.checkout],[tr('Clé Whop produits'),a.products],[a.sync?tr('Vérification directe des abonnements Whop'):tr('Signature des événements Whop'),a.sync||a.hook],[tr('Vérification des reçus activée'),a.paymentReconciliation],[tr('Expéditeur e-mail'),a.mail]].map(([k,b])=><div className="row status" key={k}><span>{tr(k)}</span><b>{b?tr('Renseigné'):tr('À configurer')}</b></div>)}
+ <details open><summary>{tr("Entreprise et support")} <Plus/></summary><form onSubmit={save} className="stack" onChange={e=>{if(e.target.name!=='authority')authorize(false)}}>{Object.entries(fields).map(([k,l])=><label key={k}>{tr(l)}{['guarantee','transfers','data','mediator','host'].includes(k)?<textarea rows={3} name={k} value={info[k]||''} maxLength={2000} onChange={e=>edit({...info,[k]:e.target.value})}/>:<input type={k==='support'?'email':'text'} name={k} value={info[k]||''} maxLength={300} onChange={e=>edit({...info,[k]:e.target.value})}/>}</label>)}<Button type="submit" name="draft" style={a.shop?'secondary':''} disabled={busy}>{a.shop?tr("Enregistrer le brouillon"):tr("Enregistrer les informations")}</Button>
+ {a.shop&&<>
+  <label className="shopConsent"><input name="authority" type="checkbox" checked={authority} onChange={e=>authorize(e.target.checked)}/>
+   <span>{tr('Je confirme que les informations du vendeur sont exactes et peuvent être publiées, et que je dispose des autorisations nécessaires, notamment celle de mon représentant légal si je suis mineur.')}</span>
+  </label>
+  <Button name="publish" type="submit" disabled={busy||!authority||!!missing.length}>{a.shop.sales?tr('Publier les modifications'):tr('Publier et ouvrir les ventes')}</Button>
+  {failure&&<p role="alert" className="warn">{failure}</p>}
+ </>}</form></details>
+ <details><summary>{tr("État des services")} <Plus/></summary>{[[tr('Informations légales'),a.legal],...(a.shop?[]:[[tr('Clé Whop paiement'),a.checkout]]),[tr('Clé Whop produits'),a.products],[a.sync?tr('Vérification directe des abonnements Whop'):tr('Signature des événements Whop'),a.sync||a.hook],[tr('Vérification des reçus activée'),a.paymentReconciliation],a.shop?[tr('Connexion Whop'),true]:[tr('Expéditeur e-mail'),a.mail]].map(([k,b])=><div className="row status" key={k}><span>{tr(k)}</span><b>{b?tr('Renseigné'):tr('À configurer')}</b></div>)}
  {a.mailError&&<p role="alert" className="warn">{tr("Dernier échec d’envoi le")} {new Date(a.mailError.at).toLocaleString(locale())}.</p>}<p>{tr("La présence d’une clé ne confirme pas une transaction. La récupération par code fonctionne indépendamment du service e-mail.")}</p>{a.devices.map((o,i)=><small key={i}>{o.result}</small>)}</details>
  <details><summary>{tr("Message de bienvenue COMEBACK")} <Plus/></summary><p className="pre">{(language()==='en'?a.welcomeEnglish:a.welcome)}</p><Button onClick={async()=>{await navigator.clipboard.writeText((language()==='en'?a.welcomeEnglish:a.welcome));notify(tr('Message copié'))}}>{tr("Copier le message")}</Button></details>
  <details><summary>{tr("Demandes reçues (")}{a.tickets.length}) <Plus/></summary>{a.tickets.map(t=><div key={t.key} className="stack"><b>{t.public?'COMEBACK · ':''}{tr(t.kind)} · {tr(t.status)}</b><small>{new Date(t.created).toLocaleString(locale())} · {t.key}</small><p>{t.body}</p>{t.status!=='Traité'&&<button className="link" onClick={async()=>{await api('ticket-close',{key:t.key,public:t.public});load()}}>{tr("Marquer traité")}</button>}</div>)}</details></div>

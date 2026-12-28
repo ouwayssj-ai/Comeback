@@ -8,5 +8,5 @@
   "assets":{"directory":"dist","binding":"ASSETS","run_worker_first":true},
   "durable_objects":{"bindings":[{"name":"CORE","class_name":"Comeback"}]},
   "migrations":[{"tag":"v1","new_sqlite_classes":["Comeback"]}],
-  "vars":{"MODE":"private","SALES":"off","WHOP_TRIAL_DAYS":"3","WHOP_SYNC":"api","PAYMENT_RECONCILIATION":"on","APP_ORIGIN":"https://comebackappio.com","PUBLIC_ORIGIN":"https://comebackappio.com","WHOP_CLIENT_ID":"app_qsaZiAGgwpw96g","WHOP_ACCOUNT":"biz_qv7kuIQzGpCaXk","WHOP_PRODUCT":"prod_IsUEYOMNnpqjD","WHOP_VARIANT":"plan_SNCZuXgIiC8l6"}
+  "vars":{"MODE":"private","SALES":"managed","WHOP_TRIAL_DAYS":"3","WHOP_SYNC":"api","PAYMENT_RECONCILIATION":"on","APP_ORIGIN":"https://comebackappio.com","PUBLIC_ORIGIN":"https://comebackappio.com","WHOP_CLIENT_ID":"app_qsaZiAGgwpw96g","WHOP_ACCOUNT":"biz_qv7kuIQzGpCaXk","WHOP_PRODUCT":"prod_IsUEYOMNnpqjD","WHOP_VARIANT":"plan_SNCZuXgIiC8l6"}
 }

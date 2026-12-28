@@ -1,3 +1,4 @@
+import {managed,published,inspect,publish,buyRequest} from './store.js'
 import {collectNotice} from './requests.js'
 import {publicAccount,isLogin,initLogin,loginEnabled,beginLogin,completeLogin,whopAccount,signOut} from './whop-login.js'
 import {contact} from '../src/contact.js'
@@ -38,12 +39,24 @@ export default {async fetch(req,e){
    return harden(await e.ASSETS.fetch(new Request(url,req)))
   }
   if((req.method==='GET'||req.method==='HEAD')&&['/badge-v4.png','/icon-v4-192.png','/icon-v4-512.png','/maskable-v4-512.png'].includes(url.pathname))return harden(await e.ASSETS.fetch(req))
-  const publicGuest=()=>J({...guest(),whopLogin:loginEnabled(e)})
+  const publicGuest=async()=>{
+   const base={...guest(),whopLogin:loginEnabled(e)}
+   if(base.whopLogin&&managed(e)){
+    // Even when the shop is closed the three-day local preview stays available.
+    const shop=await e.CORE.getByName('live').publicShop().catch(()=>null)
+    if(shop)return J({...base,info:shop.info,sales:shop.sales,offerVersion:shop.version,whopTrial:shop.sales})
+   }
+   return J(base)
+  }
+  if(managed(e)&&loginEnabled(e)&&url.origin===e.APP_ORIGIN&&url.pathname==='/api/buy'&&req.method==='POST'){
+   if(/(?:^|;\s*)__Host-cb[gw]=/.test(req.headers.get('Cookie')||''))return harden(Response.json({error:'Vérifie ton accès'},{status:409}))
+   return harden(await e.CORE.getByName('live').fetch(req))
+  }
   if(loginEnabled(e)&&url.origin===e.APP_ORIGIN&&url.pathname==='/api/notice'&&req.method==='POST')return harden(await e.CORE.getByName('live').fetch(req))
   if(publicAccount(req,e,url)){
    const result=await e.CORE.getByName('live').fetch(req)
    if(result.status===401&&url.pathname==='/api/me'&&req.method==='GET'){
-    const visitor=publicGuest()
+    const visitor=await publicGuest()
     visitor.headers.append('Set-Cookie',signOut())
     return harden(visitor)
    }
@@ -56,9 +69,9 @@ export default {async fetch(req,e){
    return res
   }
   // Visitors without a gate never need the private database to start.
-  if(route==='guest'&&!/(^|;\s*)__Host-cbg=/.test(req.headers.get('Cookie')||''))return harden(publicGuest())
+  if(route==='guest'&&!/(^|;\s*)__Host-cbg=/.test(req.headers.get('Cookie')||''))return harden(await publicGuest())
   const result=await e.CORE.getByName(e.MODE==='production'?'live':'private').fetch(req)
-  if(route==='guest'&&result.status===401)return harden(publicGuest())
+  if(route==='guest'&&result.status===401)return harden(await publicGuest())
   if(result.headers.get('x-cb-asset')==='1')return harden(await e.ASSETS.fetch(req))
   return harden(result)
  }catch{return harden(Response.json({error:'Serveur momentanément indisponible.'},{status:503}))}
@@ -113,6 +126,10 @@ export class Comeback extends DurableObject{
   if(!supported(lang))fail(400,'Langue incorrecte.')
   this.run('INSERT OR REPLACE INTO preferences(uid,lang) VALUES(?,?)',uid,lang)
  }
+ // These are Durable Object RPCs. No request path maps to arbitrary RPCs.
+ async publicShop(){return published(this)}
+ async stockForOwner(){return inspect(this)}
+ async publishForOwner(request){return publish(this,request)}
  // Only the owner-authorized admin routes below invoke these internal RPCs.
  async memberTickets(){
   if(!this.members)return []
@@ -128,6 +145,7 @@ export class Comeback extends DurableObject{
   if(this.members&&url.origin===e.APP_ORIGIN&&req.method==='GET'&&isLogin(path)){
    return path==='/connexion'?beginLogin(this,ip):completeLogin(this,req,url,ip)
   }
+  if(this.members&&url.origin===e.APP_ORIGIN&&path==='/api/buy'&&post)return buyRequest(this,req,ip,beginLogin,boundedText)
   if(this.members&&url.origin===e.APP_ORIGIN&&path==='/api/notice'&&post)return collectNotice(this,req,ip)
   const byWhop=this.members&&publicAccount(req,e,url)
   const gate=read(req,'g'),session=read(req,byWhop?'w':'s')
@@ -139,14 +157,17 @@ export class Comeback extends DurableObject{
    const f=new URLSearchParams(await boundedText(req,2048))
    const candidate=sha((f.get('key')||'').trim())
    const role=e.PRIVATE_DIGEST&&same(candidate,e.PRIVATE_DIGEST)?'owner':!this.live&&e.TESTER_DIGEST&&same(candidate,e.TESTER_DIGEST)?'tester':null
-   if(!role)return gatePage(true,supported(f.get('lang'))?f.get('lang'):gateLang)
+   if(!role)return gatePage(true,supported(f.get('lang'))?f.get('lang'):gateLang,f.get('next')==='sales')
    const key=id(),age=role==='owner'?12*HOUR:7*DAY
    const digest=role==='owner'?e.PRIVATE_DIGEST:e.TESTER_DIGEST
    this.run('DELETE FROM sessions WHERE until<=? OR key=? OR key=?',t,gate,session)
    this.run('INSERT INTO sessions VALUES(?,?,?)',sha(key),role+':'+digest,t+age)
-   return new Response(null,{status:303,headers:{Location:'/','Set-Cookie':cookie('g',key,age/1000)}})
+   return new Response(null,{status:303,headers:{Location:role==='owner'&&f.get('next')==='sales'?'/#ventes':'/','Set-Cookie':cookie('g',key,age/1000)}})
   }
-  if(path==='/owner'&&!post)return owner?new Response(null,{status:303,headers:{Location:'/'}}):gatePage(false,gateLang)
+  if(path==='/owner'&&!post){
+   const shop=url.searchParams.get('ventes')==='1'
+   return owner?new Response(null,{status:303,headers:{Location:shop?'/#ventes':'/'}}):gatePage(false,gateLang,shop)
+  }
   if(!owner&&!tester&&!this.live)return path==='/'?gatePage(false,gateLang):Response.json({error:'Accès privé requis.'},{status:401})
   if(this.live&&url.origin!==e.APP_ORIGIN)fail(403,'Adresse non reconnue.')
   if(path==='/lock'&&post){
@@ -156,7 +177,9 @@ export class Comeback extends DurableObject{
   if(!path.startsWith('/api/'))return new Response(null,{status:204,headers:{'x-cb-asset':'1'}})
   const op=path.slice(5)
   if(op==='whop'&&post&&this.live&&e.WHOP_WEBHOOK_SECRET)return this.event(req)
-  const info={...contact,...(this.get('legal')||{})},sales=canSell(e,info)
+  const shop=this.members?published(this):null
+  const storeAdmin=owner&&!this.live&&managed(e)&&loginEnabled(e)&&url.origin===e.APP_ORIGIN
+  const info={...contact,...(shop?.info||this.get('legal')||{})},sales=shop?shop.sales:canSell(e,info)
   let a=this.first('SELECT accounts.* FROM accounts JOIN sessions USING(uid) WHERE sessions.key=? AND sessions.until>?',session,t)
   if(byWhop&&!whopAccount(a))fail(401,'Reconnecte-toi pour continuer.')
   const admin=owner
@@ -172,10 +195,15 @@ export class Comeback extends DurableObject{
      }
     }
     const endpoint=a&&this.first('SELECT endpoint FROM devices WHERE uid=?',a.uid)?.endpoint
-    return J({info:admin||sales?info:{},whopLogin:this.members,admin,capacity:this.capacity.status(a?.uid,t),private:!this.live,sales,whopTrial:this.live&&apiSync(e),mail:this.live&&mailOK(e),mailService:mailOK(e)?(e.RESEND_API_KEY?'Resend':'Brevo'):null,pub:this.get('vapid').pub,profile:a?{viaWhop:whopAccount(a),lang:this.language(a.uid),syncError,phase:billing?.phase,endsAt:billing?.until,cancelAtEnd:!!billing?.cancel,trialUntil:billing?.phase==='trial'&&access?billing.until:this.live?trialUntil(a):0,serverNow:Date.now(),email:a.email,uid:a.uid,revision:a.revision,state:access?JSON.parse(a.state||'null'):null,access,paid:a.paid,manage:a.manage,device:!!endpoint,deviceHash:endpoint?sha(endpoint):null,tickets:this.run('SELECT key,kind,created,status FROM tickets WHERE uid=? ORDER BY created DESC',a.uid)}:null})
+    return J({info:admin||sales||shop?.version?info:{},whopLogin:this.members,admin,capacity:this.capacity.status(a?.uid,t),private:!this.live,sales,whopTrial:this.live&&apiSync(e),mail:this.live&&mailOK(e),mailService:mailOK(e)?(e.RESEND_API_KEY?'Resend':'Brevo'):null,pub:this.get('vapid').pub,profile:a?{viaWhop:whopAccount(a),lang:this.language(a.uid),syncError,phase:billing?.phase,endsAt:billing?.until,cancelAtEnd:!!billing?.cancel,trialUntil:billing?.phase==='trial'&&access?billing.until:this.live?trialUntil(a):0,serverNow:Date.now(),email:a.email,uid:a.uid,revision:a.revision,state:access?JSON.parse(a.state||'null'):null,access,paid:a.paid,manage:a.manage,device:!!endpoint,deviceHash:endpoint?sha(endpoint):null,tickets:this.run('SELECT key,kind,created,status FROM tickets WHERE uid=? ORDER BY created DESC',a.uid)}:null})
   }
   if(op==='admin-stock'&&admin&&!post){
    this.rate('admin-stock:'+ip,6,60000)
+   if(storeAdmin){
+    const status=await e.CORE.getByName('live').stockForOwner()
+    if(!status)fail(503,'Impossible de vérifier l’offre. Aucun paiement lancé.')
+    return J(status)
+   }
    if(!e.WHOP_PRODUCTS_API_KEY)fail(503,'La clé de lecture Whop est absente.')
    const offer=await whop(e,'variants/'+encodeURIComponent(e.WHOP_VARIANT))
    const available=verifyOffer(offer,e.WHOP_VARIANT,e.WHOP_ACCOUNT,e.WHOP_PRODUCT,trialDays(e))
@@ -186,7 +214,7 @@ export class Comeback extends DurableObject{
    this.rate('push-diagnostic:'+ip,6,60000)
    return J({probe:await probePush(this.get('vapid'),url.origin),latest:this.get('push-diagnostic')})
   }
-  if(op==='admin'&&admin&&!post)return J({info,legal:legalReady(info),mail:mailOK(e),checkout:!!e.WHOP_CHECKOUT_API_KEY,products:!!e.WHOP_PRODUCTS_API_KEY,hook:!!e.WHOP_WEBHOOK_SECRET,sync:apiSync(e),mailError:this.get('mail-warning'),paymentReconciliation:e.PAYMENT_RECONCILIATION==='on',billingWarning:this.get('billing-warning'),devices:this.run('SELECT result FROM devices'),users:this.first('SELECT COUNT(*) AS n FROM accounts').n,tickets:[...(!this.live&&loginEnabled(e)?await e.CORE.getByName('live').memberTickets():[]),...this.run('SELECT * FROM tickets ORDER BY created DESC LIMIT 100')],welcome,welcomeEnglish})
+  if(op==='admin'&&admin&&!post)return J({shop:storeAdmin?await e.CORE.getByName('live').publicShop():null,info,legal:legalReady(info),mail:mailOK(e),checkout:!!e.WHOP_CHECKOUT_API_KEY,products:!!e.WHOP_PRODUCTS_API_KEY,hook:!!e.WHOP_WEBHOOK_SECRET,sync:apiSync(e),mailError:this.get('mail-warning'),paymentReconciliation:e.PAYMENT_RECONCILIATION==='on',billingWarning:this.get('billing-warning'),devices:this.run('SELECT result FROM devices'),users:this.first('SELECT COUNT(*) AS n FROM accounts').n,tickets:[...(!this.live&&loginEnabled(e)?await e.CORE.getByName('live').memberTickets():[]),...this.run('SELECT * FROM tickets ORDER BY created DESC LIMIT 100')],welcome,welcomeEnglish})
   if(!post)fail(405,'Action invalide.')
   if(req.headers.get('Content-Type')?.split(';')[0]!=='application/json')fail(415,'Format invalide.')
   const body=await boundedText(req,800000)
@@ -194,6 +222,17 @@ export class Comeback extends DurableObject{
   try{b=JSON.parse(body)}catch{fail(400,'Requête incorrecte.')}
   if(!b||typeof b!=='object'||Array.isArray(b))fail(400,'Requête incorrecte.')
   const lang=b.lang==='en'?'en':'fr'
+  if(op==='admin-shop'&&storeAdmin){
+   this.rate('admin-write:'+ip,12)
+   const draft=b.open===true?parse(legalSchema,b.info):null
+   const result=await e.CORE.getByName('live').publishForOwner({open:b.open,revision:b.revision,authorized:b.authorized,info:draft})
+   if(result.error==='authority')fail(400,'Vérifie les informations du vendeur et les autorisations.')
+   if(result.error==='seller')fail(400,'Complète les informations du vendeur et vérifie le téléphone et l’adresse e-mail.')
+   if(result.error==='offer')fail(409,'Vérifie le tarif, les places et les paiements Whop avant de publier.')
+   if(!result.ok)fail(409,'Actualise la page pour consulter les conditions en vigueur.')
+   if(draft)this.set('legal',draft)
+   return J(result)
+  }
   if(op==='admin'&&admin){this.rate('admin-write:'+ip,12);this.set('legal',parse(legalSchema,b.info));return J({ok:true})}
   if(op==='ticket-close'&&admin){
    if(b.public===true&&!this.live&&loginEnabled(e))await e.CORE.getByName('live').closeMemberTicket(b.key)
@@ -443,6 +482,13 @@ export class Comeback extends DurableObject{
     if(!previous||previous>cleanup)await this.ctx.storage.setAlarm(cleanup)
    }
   }
+  if(this.members){
+   const nextConsent=this.first('SELECT min(created) AS at FROM offer_consent')?.at
+   if(nextConsent){
+    const next=nextConsent+DAY+1000,previous=await this.ctx.storage.getAlarm()
+    if(!previous||previous>next)await this.ctx.storage.setAlarm(next)
+   }
+  }
   if((this.members&&this.first('SELECT 1 FROM auth_flow LIMIT 1'))||this.first('SELECT 1 FROM devices LIMIT 1')||this.first('SELECT 1 FROM pending_signup LIMIT 1')||this.first('SELECT 1 FROM accounts WHERE deadline IS NOT NULL LIMIT 1')||this.live&&apiSync(this.env)&&(
     this.first('SELECT 1 FROM accounts WHERE active=1 LIMIT 1')||
     this.first('SELECT 1 FROM checkout_intents t JOIN accounts a USING(uid) WHERE a.mid IS NULL AND t.checkout_id IS NOT NULL AND t.created>? LIMIT 1',Date.now()-DAY)||
@@ -456,6 +502,7 @@ export class Comeback extends DurableObject{
   const t=Date.now()
   if(this.members){
    this.run('DELETE FROM auth_flow WHERE deadline<=?',t)
+   this.run('DELETE FROM offer_consent WHERE created<=?',t-DAY)
    this.run("DELETE FROM tickets WHERE uid='notice' AND created<=?",t-365*DAY)
   }
   await this.schedule()

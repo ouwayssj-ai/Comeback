@@ -6,7 +6,7 @@ const files=new Set([
 ])
 export function discovery(req,env){
  const {origin,protocol,pathname}=new URL(req.url)
- if(env.MODE!=='private'||env.SALES!=='off'||protocol!=='https:'||
+ if(env.MODE!=='private'||!['off','managed'].includes(env.SALES)||protocol!=='https:'||
     !env.PUBLIC_ORIGIN||origin!==env.PUBLIC_ORIGIN||!['GET','HEAD'].includes(req.method))return null
  if(files.has(pathname)||/^\/[a-zA-Z0-9._-]+\.woff2?$/.test(pathname))return 'asset'
  return pathname==='/api/me'?'guest':null
