@@ -9,7 +9,8 @@ import {Offer,Message} from './studio'
 import React,{useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Context,Dialog,Auth,Backup,api,Install,Logo} from './ui'
-import {Landing,Wizard} from './start'
+import {Wizard} from './start'
+import {Home} from './home'
 import {Dash,Session,Custom,Journal,Letter,Deal} from './dash'
 import {Admin,Reminders,Account,Pay} from './settings'
 import {Legal} from './legal'
@@ -151,7 +152,7 @@ function App(){
  if(!app)return <div className="fullpage"><Logo/></div>
  const contents=(data:any)=>({subscription:<Subscription lost={!!data?.lost}/>,whopResult:<SignInResult status={data}/>,capacityPreview:app.admin?<QueuePanel simulate/>:null,waiting:app.capacity.full?<QueuePanel/>:null,mountain:s?<ReliefCard s={s} d={d} dialog/>:null,offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,verify:<Auth type="verify" resetKey={verifyKey}/>,backup:<Backup value={data}/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:app.local||app.profile?.viaWhop?<GuestInfo name={data==='CGU'?'Conditions d’utilisation':data}/>:<Legal name={data==='Conditions d’utilisation'?'CGU':data}/>,reminders:app.local?<CalendarReminder/>:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>})
  return <Context.Provider value={{lang,changeLanguage,s,d,app,save,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify,showClimb,showPreview,visitor}}>
- {app.local||!a||visitor&&app.admin?<Landing/>:!a.access?<Pay/>:!s?<Wizard/>:<Dash/>}
+ {app.local||!a||visitor&&app.admin?<Home/>:!a.access?<Pay/>:!s?<Wizard/>:<Dash/>}
  {historyStack.map(([modal,data],i)=><Dialog key={i+modal} title={modal==='subscription'?'Abonnement COMEBACK':data&&typeof data==='string'&&modal==='legal'?data:'COMEBACK'} wide={['admin','legal','wizard','mountain'].includes(modal)} sticky={modal==='backup'} guardOutside={['session','wizard','custom','offer','deal','journal','message','letter'].includes(modal)}>{contents(data)[modal]}{i===historyStack.length-1&&toast&&<div role="status" className="toast insideToast">{toast}</div>}</Dialog>)}
  {climb&&<Celebration data={climb} exit={()=>showClimb(null)}/>}
  {!modal&&!climb&&toast&&<div role="status" className="toast">{toast}</div>}

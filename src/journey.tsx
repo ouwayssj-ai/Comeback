@@ -7,6 +7,16 @@ import {ui,Field,Button} from './ui'
 import {Language} from './language'
 
 export const say=(fr,en)=>language()==='fr'?fr:en
+export function encouragement(sport:string,date:string,offset=0){
+ const focus=[0,1,2,4].indexOf(sports.indexOf(sport))
+ const tips=[
+ [say('Commence par une séance que tu auras envie de refaire.','Start with a session you’ll want to repeat.'),say('Privilégie un geste maîtrisé à une répétition de plus.','Choose a controlled move over another rep.'),say('Trouve une allure que tu peux garder jusqu’à la fin.','Find a pace you can hold to the end.'),say('Cherche un mouvement fluide, sans forcer.','Aim for smooth movement without forcing it.'),say('Choisis un petit défi que tu peux répéter.','Choose a small challenge you can repeat.')],
+ [say('Garde une place pour ta prochaine séance dès maintenant.','Make time for your next session now.'),say('Prends le temps de contrôler la descente.','Take your time on the way down.'),say('Pars doucement pour garder ton rythme.','Start slow to stay steady.'),say('Respire tranquillement au fil du mouvement.','Breathe gently as you move.'),say('Une séance courte compte aussi.','A short session counts too.')],
+ [say('Une pause ? Reprends à ton rythme, sans rien rattraper.','Back from a break? No need to catch up.'),say('Choisis un mouvement que tu maîtrises et affine-le.','Pick a familiar move and refine it.'),say('Garde un peu de réserve pour les dernières minutes.','Save some energy for the final minutes.'),say('Explore une petite amplitude, puis ajuste à ton rythme.','Start with a small range, then adjust at your pace.'),say('Avance à ton rythme, même les jours chargés.','Go at your own pace, even on busy days.')],
+ [say('Prépare ta tenue ce soir pour faciliter le premier pas.','Lay out your kit tonight to make starting easier.'),say('Pour mesurer tes progrès, note ce qui devient plus facile.','Notice what feels easier as you build strength.'),say('Cherche la régularité sur chaque intervalle.','Aim for consistency across intervals.'),say('Repère un geste qui devient plus naturel cette semaine.','Notice a move that feels smoother this week.'),say('Pense à ce qui te donne envie de revenir demain.','Think about what brings you back tomorrow.')]
+ ]
+ return tips[(Math.floor(Date.parse(date)/86400000)+offset)%tips.length][focus<0?4:focus]
+}
 const levels=['Débutant','Intermédiaire','Régulier']
 const goals=[Activity,Dumbbell,Flame,Footprints,PersonStanding,Wind,Heart,Timer,Target,Mountain,Flag,Plus]
 const equipment=[PersonStanding,Dumbbell,Mountain,Activity,Layers,Bike,Timer]
@@ -27,13 +37,16 @@ function Options({items,selected,change,icons=[],grid=false,notes=[]}:any){
 }
 
 // Forecast on a separate state. The live plan adapts to completed days and feedback.
-function Week({p}){
+export function forecast(p){
  const sample=fresh(p)
- const week=Array.from({length:7},(_,i)=>{
+ return Array.from({length:7},(_,i)=>{
   const date=add(p.start,i),tasks=plan(sample,date)
   sample.log[date]={done:tasks.map(t=>t.id)}
   return {date,tasks}
  })
+}
+function Week({p}){
+ const week=forecast(p)
  const [index,select]=useState(()=>week.findIndex(d=>d.tasks.length))
  const {date,tasks}=week[index]
  return <>

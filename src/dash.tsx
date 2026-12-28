@@ -1,4 +1,4 @@
-import {say} from './journey'
+import {say,encouragement} from './journey'
 import {ExitTest,SubscriptionLink} from './subscription'
 import {tr,missionTitle,instruction,language} from './locale.js'
 import {Language} from './language'
@@ -6,7 +6,7 @@ import {Business,BusinessSession} from './studio'
 import {stagesClient as pipeline} from './business'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowRight,ArrowLeft,Check,Plus,ChevronRight,ChevronLeft,BookOpen,CalendarDays,Bell,BriefcaseBusiness,Dumbbell,Flame,Mountain,Timer,TrendingUp,UserRound,ChartNoAxesCombined,House,Flag,Target,CalendarCheck2,Play,Pause,RefreshCcw,PenLine,Download,Share2,Award,Clock3,Zap,ArrowUpRight,Trash2,Sun,Mail,LockKeyhole,Settings2,Sparkles} from 'lucide-react'
-import {day,nice,add,diff,weekstart,wd,days,plan,tasks,complete,quote,modes,stats} from './plan'
+import {day,nice,add,diff,weekstart,wd,days,plan,tasks,complete,modes,stats} from './plan'
 import {Button,IconBtn,Logo,ui,Label,Progress,Footer,Field,Choices,money,saveFile} from './ui'
 import {Expedition} from './ascent'
 import {Settings} from './settings'
@@ -46,7 +46,7 @@ function Today(){
  {!app.whopTrial&&app.profile.trialUntil>0&&app.capacity.full&&<button className="hint" onClick={()=>open('waiting')}>{tr("Abonnements complets · Voir la liste d’attente")} <ChevronRight size={16}/></button>}
  <section className="dayPlan" aria-label={tr("Programme du jour")}>
   <div className="raceShot"><span>{say('Jour','Day')} {Math.max(1,diff(d,p.start)%p.horizon+1)} / {p.horizon}</span>
-   <strong>{p.why||tr(quote(d))}</strong></div>
+   <strong>{p.why||encouragement(p.sport,d)}</strong></div>
   <div className="nextAction" key={next?.id||'end'}>
   {next?<><div className="missionMeta">{next.id==='sport'?<Dumbbell size={19}/>:next.id==='business'?<BriefcaseBusiness size={18}/>:<Flag size={17}/>}{modes[next.id]||tr('Ma mission')} <span>·</span> {next.minutes} min</div>
   <h3>{title(next)}</h3>{note(next)&&<p>{note(next)}</p>}

@@ -48,18 +48,20 @@ async function exercise(supportEmail){
     localStorage.setItem('comeback:discovery:1',JSON.stringify({revision:1,began:Date.now(),state:{p:{name:'Legacy',mode:'sport',start:'2026-01-01',tz:'UTC',days:[1]},log:{},deals:[]}}))
     location.replace('/?shop=1');return
    }
-   await wait('.offerHero .planEntry')
-   for(const selector of ['header .buyDirect','.offerHero .buyDirect']){
-    const link=one(selector)
-    if(!link||link.getAttribute('href')!=='/abonnement'||link.getBoundingClientRect().bottom>innerHeight)throw Error('Abonnement non visible')
-   }
+   const link=await wait('.fitHead .buyDirect')
+   if(link.getAttribute('href')!=='/abonnement'||link.getBoundingClientRect().bottom>innerHeight)throw Error('Abonnement non visible')
    if(one('.journey,.dash,.testClock,.session')||!one('.memberLogin'))throw Error('Accès visiteur')
+   document.querySelectorAll('.fitGoals button')[1].click();await pause(60)
+   one('.fitDays button[aria-pressed=false]').click();await pause(60)
+   one('.fitView0 .btn').click()
+   await wait('.fitAgenda')
+   if(document.querySelectorAll('.fitOn').length!==4||one('.session,.jMoves,.journey,.dash'))throw Error('Aperçu de semaine')
    fit()
    return result('OK')
   }
   if(!sessionStorage.created){
    if(!sessionStorage.member){
-   await wait('.offerHero')
+   await wait('.fitApp .fitHero')
    const picker=await wait('.languagePicker select')
    picker.value=lang
    picker.dispatchEvent(new Event('change',{bubbles:true}))
@@ -78,7 +80,8 @@ async function exercise(supportEmail){
     }
     const manifest=await (await fetch(one('link[rel=manifest]').href)).json()
     if(manifest.lang!==lang||manifest.id!=='/'||manifest.scope!=='/'||manifest.display!=='standalone')throw Error('Manifeste incorrect')
-    one('.clubLinks .outline').click()
+    document.querySelectorAll('.fitNav button')[2].click()
+    ;(await wait('.fitInstall')).click()
     await wait('.installGuide')
     const devices=one('.deviceLine select')
     // A native browser prompt takes priority when the platform offers it.
@@ -91,8 +94,9 @@ async function exercise(supportEmail){
     }
     one('dialog[open] .iconbtn').click()
     await pause(80)
+    one('.fitNav button').click();await wait('.fitHero')
    }
-   const text=one('.landing').innerText
+   const text=one('.fitApp').innerText
    if(!text.includes(lang==='en'?'€3.99':'3,99 €'))throw Error('Prix absent')
    if(/abonnement facultatif|optional subscription/i.test(text))throw Error('Ancien tarif encore affiché')
    if(!one('#tarif .planClosed a[href="/connexion"]')||one('#tarif a[href*="/checkout/"]'))throw Error('Paiement actif pendant la découverte')
@@ -116,6 +120,7 @@ async function exercise(supportEmail){
    }
    if(one('a[href*="/owner"]')||/business/i.test(text))throw Error('Ancien parcours affiché')
    fit()
+   document.querySelectorAll('.fitGoals button')[track].click();await pause(80)
    await fetch('/__member',{method:'POST'})
    sessionStorage.member='yes';location.reload();return
    }
@@ -124,7 +129,7 @@ async function exercise(supportEmail){
     const form=await wait('.journey form')
     const bar=one('.jBar progress')
     if(bar.value!==step||bar.max!==count)throw Error('Étape incorrecte '+step)
-    if(step===1&&track>0){document.querySelectorAll('.tiles button')[track].click();await pause(50)}
+    if(step===1&&document.querySelectorAll('.tiles button')[track]?.getAttribute('aria-pressed')!=='true')throw Error('Objectif non repris après connexion')
     if(step===5){one('.jChips button').click();await pause(50);if(!one('.jChips [aria-pressed=true]'))throw Error('Choix exercice')}
     if(step===count-1)await fill(await wait('.journey input[autocomplete=nickname]'),'Pilote')
     if(step===count){
