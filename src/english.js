@@ -1,5 +1,6 @@
 // English interface and catalogue, keyed by the original French source.
 export const english = {
+  "S’abonner": "Subscribe",
   "Acheter": "Buy now",
   "Acheter avec Whop": "Buy with Whop",
   "Seule la confirmation sur Whop crée ton abonnement. Après ta commande, reviens ici et choisis Connexion Whop.": "Your subscription starts only when you confirm it on Whop. Afterwards, come back here and sign in with Whop.",

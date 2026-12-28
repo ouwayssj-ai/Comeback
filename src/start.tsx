@@ -1,10 +1,11 @@
+import {Journey,say} from './journey'
 import {PlanTerms,PlanAction,SubscriptionLink} from './subscription'
 import {loadLocal} from './discovery.js'
 import {tr} from './locale.js'
 import {Language} from './language'
 import {AvailabilityNotice} from './availability'
 import React,{useState} from 'react'
-import {ArrowLeft,Check,ChevronRight,Download,Dumbbell,TrendingUp,Mountain,CalendarDays,Menu,X,Plus} from 'lucide-react'
+import {Check,ChevronRight,Download,Dumbbell,TrendingUp,Mountain,Menu,X,Plus} from 'lucide-react'
 import {Button,Label,Logo,ui,Footer,Field,Choices,Progress} from './ui'
 import {newProfile,day,fresh,days,wd,sports,sectors,stages,plan,zones,gear,styles,priorities,audiences} from './plan'
 export const tracks=[
@@ -54,13 +55,14 @@ export function Landing(){
  <header className="wrap"><Logo/><nav className={menu?'open':''}>{[[tr('Parcours'),'parcours'],[tr('Démo'),'methode'],[tr('Tarif'),'tarif'],[tr('Questions'),'faq']].map(([t,id])=><a key={id} href={'#'+id} onClick={()=>toggle(false)}>{tr(t)}</a>)}</nav>
  <div className="actions"><Language compact/>{app.local?null:visitor?<button onClick={()=>showPreview(false)}>{tr("Retour")}</button>:<button onClick={()=>open('login')}>{tr("Connexion")}</button>}<button className="outline" aria-label={tr("Installer COMEBACK")} onClick={()=>open('install')}><Download size={17}/><span>{tr("Installer")}</span></button><button className="hamb" aria-label="Menu" aria-expanded={menu} onClick={()=>toggle(!menu)}>{menu?<X/>:<Menu/>}</button></div></header>
  <div className="heroin wrap">
- <Label>Sport <b>·</b> Business <b>·</b> {tr("Les deux")}</Label>
+ <Label>COMEBACK <b>·</b> Sport + Business</Label>
  <h1>{tr("Ton comeback")}<br/><em>{tr("commence ici.")}</em></h1>
- <p>{tr("Choisis ton objectif. Chaque jour, ouvre ta mission, passe à l’action et vois ta progression.")}</p>
+ <p>{say('Choisis ton objectif et tes disponibilités. Découvre ta première semaine, jour par jour.', 'Choose your goal and schedule. Explore your first week, day by day.')}</p>
  <div className="offerHero">
  {app.local?<><small className="trialLabel"><Check size={17} aria-hidden="true"/>{tr("3 jours gratuits · Sans compte ni carte")}</small>
- <Button onClick={()=>start()}>{tr("Choisir mon parcours")}</Button>
+ <Button onClick={()=>start()}>{say('Créer mon programme','Build my program')}</Button>
  <SubscriptionLink/>
+ {app.whopLogin&&<a href="/connexion" className="jLogin">{say('Déjà abonné ? Connexion Whop','Already subscribed? Sign in with Whop')}</a>}
   {app.temporary&&<small role="alert">{tr("Stockage indisponible. Ta progression sera temporaire.")}</small>}</>:<>
  <div className="trialHead"><div><strong>{tr("3 jours gratuits")}</strong><small>{app.whopTrial?tr('À l’activation sur Whop'):tr('Sans carte bancaire')}</small></div><div><strong>{tr("3,99 €")} <i>{tr("/ 30 j")}</i></strong><small>{app.whopTrial?tr('TTC après l’essai'):tr('Si tu t’abonnes')}</small></div></div>
  <AvailabilityNotice/>
@@ -142,7 +144,7 @@ function BusinessOptions({p,patch}:any){
  <Field label={tr("Chiffre d’affaires visé sur la période (€)")} type="number" min={1} max={10000000} required value={p.target||''} onChange={e=>patch({target:+e.target.value})}/></>
 }
 export function Wizard({edit=false}){
- const {mode,save,s,close,app,open,notify,backToTracks,nav}=ui()
+ const {mode,save,s,close,app,notify,nav}=ui()
  // Never upload an anonymous browser profile until its owner chooses to import it.
  const [discovery]=useState(()=>{
   if(edit||app.local||app.private||!app.profile?.access||app.profile.revision!==0||s)return null
@@ -167,9 +169,6 @@ export function Wizard({edit=false}){
  const patch=obj=>set(old=>({...old,...obj}))
  const isSport=p.mode!=='business',isBusiness=p.mode!=='sport'
  const updateMode=(mode:string)=>patch({mode})
- const [advanced,more]=useState(edit)
- const [choosing,choose]=useState(false)
- const heading=tracks.find(t=>t[0]===p.mode)[1]
  const next=async e=>{
   e.preventDefault()
   if(saving)return
@@ -199,8 +198,6 @@ export function Wizard({edit=false}){
   }catch{}finally{busy(false)}
  }
  const group=(label,items,key,byIndex=false)=><div className="group"><b>{tr(label)}</b><Choices items={items} value={byIndex?p[key]:items.indexOf(p[key])} change={i=>patch({[key]:byIndex?i:items[i]})}/></div>
- const today=wd(day(new Date(),p.tz))
- const week=p.days.slice().sort((a,b)=>(a-today+7)%7-(b-today+7)%7).map(i=>[tr('lundi'),tr('mardi'),tr('mercredi'),tr('jeudi'),tr('vendredi'),tr('samedi'),tr('dimanche')][i]).join(', ')
  const budget=<div className="group"><b>{tr("Temps disponible par jour")}</b><Choices value={[15,30,45,60,90].indexOf(p.minutes)} items={['15 min','30 min','45 min','1 h','1 h 30']} change={i=>patch({minutes:[15,30,45,60,90][i]})}/></div>
  const schedule=<>
   <div className="group"><b>{tr("Jours de la semaine")}</b>
@@ -209,40 +206,31 @@ export function Wizard({edit=false}){
   <div className="group"><b>{tr("Durée du parcours")}</b><Choices value={[14,30,60,90].indexOf(p.horizon)} items={['14 jours','30 jours','60 jours','90 jours']} change={i=>patch({horizon:[14,30,60,90][i]})}/></div>
  </>
  const modesList=<div className="group"><b>{tr("Parcours")}</b><Choices items={['Sport','Business','Les deux']} value={tracks.findIndex(t=>t[0]===p.mode)} change={i=>updateMode(tracks[i][0])}/></div>
- const shortForm=!edit
- return <div className={edit?'':'fullpage setupPage'}><div className={edit?'wizard editor':'wizard box setupCard'}>
- {!edit&&<div className="row"><Logo/><Language compact/><button onClick={()=>app.local?backToTracks():choose(!choosing)} className="backTrack"><ArrowLeft size={16}/>{tr("Parcours")}</button></div>}
- <div><Label>{edit?tr('Mon profil'):heading}</Label><h2>{edit?tr('Mon parcours'):tr('À ton rythme')}</h2></div>
+ if(!edit)return <Journey p={p} patch={patch} saving={saving} finish={next}>
  {discovery&&<div className="box group importDiscovery">
   <b>{tr('Ton parcours sur cet appareil')} · {discovery.state.p.name}</b>
   <small>{tr('Si ce parcours est le tien, tu peux copier tes missions, tes notes et tes projets dans ce compte. La copie locale sera conservée. Sinon, crée un nouveau parcours ci-dessous.')}</small>
   <Button style="secondary" disabled={saving} onClick={resume}>{tr('Importer mon parcours')}</Button>
  </div>}
+ </Journey>
+ return <div><div className="wizard editor">
+ <div><Label>{tr('Mon profil')}</Label><h2>{tr('Mon parcours')}</h2></div>
  <form onSubmit={next} className="stack" onInvalid={ev=>{
   let parent=(ev.target as HTMLElement).parentElement
   while(parent){if(parent instanceof HTMLDetailsElement)parent.open=true;parent=parent.parentElement}
  }}>
- {(edit||choosing)&&modesList}
+ {modesList}
  <Field label={tr("Prénom ou pseudo")} placeholder={tr("Ex. Sam")} autoComplete="nickname" value={p.name} onChange={e=>patch({name:e.target.value})} required maxLength={32}/>
- {shortForm&&isSport&&<div className="pickerLine">
-  <Picker label={tr("Objectif sportif")} value={p.sport} options={sports} change={sport=>patch({sport})}/>
-  <Picker label={tr("Niveau")} value={['Débutant','Intermédiaire','Régulier'][p.level]} options={['Débutant','Intermédiaire','Régulier']} change={v=>patch({level:['Débutant','Intermédiaire','Régulier'].indexOf(v)})}/></div>}
- {shortForm&&isSport&&p.sport===sports.at(-1)&&<Field label={tr("Ton objectif personnel")} maxLength={85} value={p.sportDetail||''} required onChange={e=>patch({sportDetail:e.target.value})} placeholder={tr("Ex. Préparer une randonnée")}/>}
- {shortForm&&isBusiness&&<Picker label={tr("Où en est ton projet ?")} value={stages[p.stage]} options={stages} change={v=>patch({stage:stages.indexOf(v)})}/>}
- {shortForm&&isBusiness&&<Picker label={tr("Ton activité")} value={p.sector} options={sectors} change={sector=>patch({sector})}/>}
- {shortForm&&isBusiness&&p.sector===sectors.at(-1)&&<Field label={tr("Précise ton activité")} required value={p.specialty||''} maxLength={85} onChange={e=>patch({specialty:e.target.value})}/>}
  {budget}
- {!advanced?<div className="scheduleStrip"><CalendarDays size={20}/><span><b>{tr("Chaque semaine")}</b><small>{week}</small></span><button type="button" className="link" onClick={()=>more(true)}>{tr("Modifier")}</button></div>:
  <div className="editGroups">
- <details open={!edit}><summary>{tr("Jours et durée")} <Plus size={19}/></summary><div className="stack">{schedule}</div></details>
- {isSport&&edit&&<details><summary>{tr("Objectif, niveau et matériel")} <Plus size={19}/></summary><div className="stack"><SportOptions p={p} patch={patch}/></div></details>}
- {isBusiness&&edit&&<details><summary>{tr("Projet et objectif de ventes")} <Plus size={19}/></summary><div className="stack"><BusinessOptions p={p} patch={patch}/></div></details>}
- {edit&&<details><summary>{tr("Motivation")} <Plus size={19}/></summary><div className="stack"><label>{tr("Pourquoi as-tu envie de reprendre ?")}<textarea rows={3} value={p.why} placeholder={tr("Je veux pouvoir me dire que…")} onChange={e=>patch({why:e.target.value})} maxLength={300}/></label>
- {group(tr('Quel ton préfères-tu ?'),['Direct','Encourageant'],'tone',true)}</div></details>}
- </div>}
+ <details><summary>{tr("Jours et durée")} <Plus size={19}/></summary><div className="stack">{schedule}</div></details>
+ {isSport&&<details><summary>{tr("Objectif, niveau et matériel")} <Plus size={19}/></summary><div className="stack"><SportOptions p={p} patch={patch}/></div></details>}
+ {isBusiness&&<details><summary>{tr("Projet et objectif de ventes")} <Plus size={19}/></summary><div className="stack"><BusinessOptions p={p} patch={patch}/></div></details>}
+ <details><summary>{tr("Motivation")} <Plus size={19}/></summary><div className="stack"><label>{tr("Pourquoi as-tu envie de reprendre ?")}<textarea rows={3} value={p.why} placeholder={tr("Je veux pouvoir me dire que…")} onChange={e=>patch({why:e.target.value})} maxLength={300}/></label>
+ {group(tr('Quel ton préfères-tu ?'),['Direct','Encourageant'],'tone',true)}</div></details>
+ </div>
  <div className="formEnd">
- <Button disabled={saving||!p.days.length}>{saving?tr('Enregistrement…'):edit?tr('Enregistrer les modifications'):!p.days.includes(today)?tr('Voir mon planning'):p.mode==='total'?tr('Voir mes deux missions'):tr('Voir ma mission du jour')}</Button>
- {!edit&&<small>{tr("Tu peux tout ajuster dans Profil.")}{app.local&&<> {app.temporary?tr('Attention, tes données seront perdues en fermant cet onglet.'):tr('3 jours gratuits. Progression enregistrée dans ce navigateur.')} <button type="button" className="link" onClick={()=>open('legal','Confidentialité')}>{tr("Confidentialité")}</button></>}</small>}
+ <Button disabled={saving||!p.days.length}>{saving?tr('Enregistrement…'):tr('Enregistrer les modifications')}</Button>
  </div>
  </form></div></div>
 }
