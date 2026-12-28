@@ -1,5 +1,4 @@
 import {moveOptions} from './personal.js'
-import {storefront} from './discovery.js'
 import React,{useState,useLayoutEffect,useRef} from 'react'
 import {ArrowLeft,Check,Activity,Target,Dumbbell,Flame,Wind,Footprints,Heart,Timer,Mountain,PersonStanding,Plus,TrendingUp,CalendarDays,Bike,BriefcaseBusiness,ChevronRight,Sunrise,Pencil,Layers,Flag} from 'lucide-react'
 import {tr,language,missionTitle,instruction} from './locale.js'
@@ -59,7 +58,7 @@ export function Moves({p,patch}){
 }
 
 export function Journey({p,patch,saving,finish,children}){
- const {app,open,backToTracks}=ui()
+ const {app,open}=ui()
  const [step,go]=useState(0)
  const title=useRef<HTMLHeadingElement>(null)
  const steps:any[]=[]
@@ -105,7 +104,7 @@ export function Journey({p,patch,saving,finish,children}){
  useLayoutEffect(()=>{window.scrollTo({top:0,behavior:'instant'});title.current?.focus({preventScroll:true})},[step])
  const item=steps[step],final=step===last
  return <main className="journey"><div className="jFrame">
-  <div className="jBar"><button type="button" aria-label={tr('Retour')} disabled={!step&&!app.local} onClick={()=>step?go(step-1):backToTracks()}><ArrowLeft size={19}/></button>
+  <div className="jBar"><button type="button" aria-label={tr('Retour')} disabled={!step} onClick={()=>go(step-1)}><ArrowLeft size={19}/></button>
    <progress max={steps.length} value={step+1}/><b>{step+1} / {steps.length}</b><Language compact/></div>
   <form key={step} onSubmit={e=>{e.preventDefault();if(item.ok&&!saving)final?finish(e):go(step+1)}}>
    <section className="jPanel">
@@ -115,9 +114,7 @@ export function Journey({p,patch,saving,finish,children}){
     {item.body}
    </section>
    <div className="jBottom">
-     {final&&storefront(app)&&<small>{say('3 jours gratuits avec moyen de paiement, puis 3,99 € TTC tous les 30 jours. Résiliable à tout moment.','3 free days with a payment method, then €3.99 incl. tax every 30 days. Cancel anytime.')}</small>}
-    {final&&app.local&&!storefront(app)&&<small>{app.temporary?tr('Attention, tes données seront perdues en fermant cet onglet.'):tr('3 jours gratuits. Progression enregistrée dans ce navigateur.')} <button type="button" onClick={()=>open('legal','Confidentialité')}>{tr('Confidentialité')}</button></small>}
-    <Button type="submit" disabled={!item.ok||saving}>{saving?tr('Enregistrement…'):final&&storefront(app)?tr('S’abonner avec Whop'):final?say('Démarrer mon programme','Start my program'):step===last-1?say('Voir mon programme','See my program'):say('Suivant','Next')}</Button>
+    <Button type="submit" disabled={!item.ok||saving}>{saving?tr('Enregistrement…'):final?say('Démarrer mon programme','Start my program'):step===last-1?say('Voir mon programme','See my program'):say('Suivant','Next')}</Button>
    </div>
   </form>
  </div></main>

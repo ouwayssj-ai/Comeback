@@ -1,5 +1,5 @@
-// Run the actual production bundle on loopback before deploying. Only the
-// anonymous bootstrap is mocked. No customer data, provider calls or secret env.
+// Run the actual production bundle on loopback before deploying. Member and visitor
+// fixtures are isolated to the test server. No customer data, provider calls or secret env.
 import {createServer} from 'node:http'
 import {readFile,mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
@@ -44,26 +44,22 @@ async function exercise(supportEmail){
 
  try{
   if(run===6){
-   if(!location.search){location.replace('/?shop=1');return}
-   await wait('.offerHero .planEntry')
-   one('.offerHero .planEntry').click()
-   await wait('.whopOrder')
-   one('dialog .iconbtn').click()
-   await pause(80)
-   one('.offerHero .btn').click()
-   for(let i=1;i<=9;i++){
-    const form=await wait('.journey form')
-    if(i===8)await fill(one('.journey input[autocomplete=nickname]'),'Pilote')
-    form.requestSubmit()
-    await pause(80)
+   if(!location.search){
+    localStorage.setItem('comeback:discovery:1',JSON.stringify({revision:1,began:Date.now(),state:{p:{name:'Legacy',mode:'sport',start:'2026-01-01',tz:'UTC',days:[1]},log:{},deals:[]}}))
+    location.replace('/?shop=1');return
    }
-   const order=await wait('.whopOrder')
-   if(order.checkValidity()||one('.dash')||localStorage.getItem('comeback:discovery:1')||!sessionStorage.getItem('comeback:setup:1'))throw Error('Consentement ou séparation des accès')
+   await wait('.offerHero .planEntry')
+   for(const selector of ['header .buyDirect','.offerHero .buyDirect']){
+    const link=one(selector)
+    if(!link||link.getAttribute('href')!=='/abonnement'||link.getBoundingClientRect().bottom>innerHeight)throw Error('Abonnement non visible')
+   }
+   if(one('.journey,.dash,.testClock,.session')||!one('.memberLogin'))throw Error('Accès visiteur')
    fit()
    return result('OK')
   }
   if(!sessionStorage.created){
-   await wait('.offerHero .btn')
+   if(!sessionStorage.member){
+   await wait('.offerHero')
    const picker=await wait('.languagePicker select')
    picker.value=lang
    picker.dispatchEvent(new Event('change',{bubbles:true}))
@@ -82,7 +78,7 @@ async function exercise(supportEmail){
     }
     const manifest=await (await fetch(one('link[rel=manifest]').href)).json()
     if(manifest.lang!==lang||manifest.id!=='/'||manifest.scope!=='/'||manifest.display!=='standalone')throw Error('Manifeste incorrect')
-    one('.actions button.outline').click()
+    one('.clubLinks .outline').click()
     await wait('.installGuide')
     const devices=one('.deviceLine select')
     // A native browser prompt takes priority when the platform offers it.
@@ -108,8 +104,7 @@ async function exercise(supportEmail){
     one('dialog .iconbtn').click()
     await pause(80)
    }
-   one('.offerHero .planEntry').click()
-   await checkPlan()
+   if(one('.buyDirect,.dash,.journey,.testClock'))throw Error('Accès hors abonnement')
    if(track===0){
     location.hash='abonnement';await checkPlan()
     location.hash='cgv'
@@ -119,11 +114,11 @@ async function exercise(supportEmail){
     one('dialog .iconbtn').click()
     await pause(80)
    }
-   if(!one('.offerHero .btn').textContent.includes(lang==='en'?'Build my program':'Créer mon programme'))throw Error('Langue incorrecte')
-   if(one('.actions>button:not(.outline):not(.hamb)')||one('a[href*="/owner"]'))throw Error('Connexion privée affichée')
+   if(one('a[href*="/owner"]')||/business/i.test(text))throw Error('Ancien parcours affiché')
    fit()
-   one('.offerHero .btn').click()
-   if(/business/i.test(text))throw Error('Ancien parcours affiché')
+   await fetch('/__member',{method:'POST'})
+   sessionStorage.member='yes';location.reload();return
+   }
    const count=9
    for(let step=1;step<=count;step++){
     const form=await wait('.journey form')
@@ -143,8 +138,7 @@ async function exercise(supportEmail){
     await pause(80)
    }
    const action=await wait('.nextAction .btn')
-   one('.todayPage .planEntry').click()
-   await checkPlan()
+   if(one('.todayPage .buyDirect'))throw Error('Vente à un membre actif')
    if(lang==='en'&&/Écoute|Reprise|séance|Bonjour|mission du jour|projet/.test(one('.dash').innerText))throw Error('Traduction incomplète')
    fit()
    if(one('.upNext'))throw Error('Nombre de missions')
@@ -173,14 +167,11 @@ async function exercise(supportEmail){
    fit()
    if(document.querySelectorAll('.task .tick[aria-pressed="true"]').length!==1)throw Error('Sauvegarde perdue')
    one('.avatar').click()
-   const details=await wait('.userProfile details')
-   if(!one('.userProfile .planEntry'))throw Error('Abonnement absent du profil')
-   details.open=true
-   if(!details.textContent.includes(lang==='fr'?'Exporter ma progression':'Export my progress'))throw Error('Profil incomplet')
-   one('.danger').click()
-   await wait('.row .danger')
-   sessionStorage.run=String(run+1);sessionStorage.removeItem('created')
-   one('.row .danger').click()
+   await wait('.inner details')
+   if(!one('.inner a[href*="whop.com"]'))throw Error('Gestion manquante')
+   await fetch('/__reset',{method:'POST'})
+   sessionStorage.run=String(run+1);sessionStorage.removeItem('created');sessionStorage.removeItem('member')
+   location.reload()
    return
   }
   location.reload()
@@ -188,7 +179,7 @@ async function exercise(supportEmail){
 }
 
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.webmanifest':'application/manifest+json'}
-let finish
+let finish,profile=null
 const completed=new Promise(resolve=>{finish=resolve})
 const server=createServer(async(req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname
@@ -196,9 +187,19 @@ const server=createServer(async(req,res)=>{
   let data='';for await(const chunk of req)data+=chunk
   res.end();finish(data);return
  }
+ if(path==='/__member'||path==='/__reset'){
+  profile=path==='/__reset'?null:{viaWhop:true,access:true,phase:'trial',endsAt:Date.now()+86400000,tickets:[],manage:'https://whop.com/@me/settings/orders/',state:null,revision:0}
+  return res.end('ok')
+ }
  if(path.startsWith('/api/')){
+  res.setHeader('content-type','application/json')
+  if(path==='/api/state'&&profile&&req.method==='POST'){
+   let buf='';for await(const chunk of req)buf+=chunk
+   profile.state=JSON.parse(buf).state
+   return res.end(JSON.stringify({revision:++profile.revision}))
+  }
   if(path!=='/api/me'||req.method!=='GET')finish('Unexpected server operation')
-  res.setHeader('content-type','application/json');return res.end(JSON.stringify({...guest(),whopLogin:true,...(req.headers.referer?.includes('?shop=1')?{sales:true,whopTrial:true,offerVersion:'test'}:{})}))
+  return res.end(JSON.stringify({...guest(),whopLogin:true,local:!profile,profile,...(profile||req.headers.referer?.includes('?shop=1')?{sales:true,whopTrial:true,offerVersion:'test'}:{})}))
  }
  if(path!=='/'&&!/^\/[a-zA-Z0-9._-]+$/.test(path)){res.writeHead(404);res.end();return}
  try{
@@ -208,20 +209,20 @@ const server=createServer(async(req,res)=>{
   res.end(path==='/'?body.toString().replace('</body>','<script>('+exercise.toString()+')('+JSON.stringify(contact.support)+')</script></body>'):body)
  }catch{res.writeHead(404);res.end()}
 })
-const profile=await mkdtemp(join(tmpdir(),'comeback-browser-'))
+const browserDir=await mkdtemp(join(tmpdir(),'comeback-browser-'))
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
-const child=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--disable-sync','--window-size=390,844','--user-data-dir='+profile,'http://127.0.0.1:'+server.address().port+'/'],{stdio:'ignore'})
+const child=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--disable-sync','--window-size=390,844','--user-data-dir='+browserDir,'http://127.0.0.1:'+server.address().port+'/'],{stdio:'ignore'})
 const timeout=setTimeout(()=>finish('Délai dépassé'),105000)
 child.on('error',()=>finish('Chrome absent'))
 child.on('exit',code=>finish('Chrome a quitté avec le code '+code))
 try{
  const message=await completed
  if(message!=='OK')throw Error('Test navigateur : '+message)
- console.log('Chrome : trois objectifs sportifs FR + EN, abonnement, lien direct, paiement fermé en découverte, langue, installation, support, résiliation, rétractation, chrono, choix des exercices, ascension, planning, persistance et suppression OK')
+ console.log('Chrome : trois objectifs sportifs FR + EN, abonnement, lien direct, paiement fermé en découverte, langue, installation, support, résiliation, rétractation, chrono, choix des exercices, ascension, planning, persistance et accès membre OK')
 }finally{
  clearTimeout(timeout)
  if(child.exitCode===null){child.kill();await once(child,'close').catch(()=>{})}
  server.closeAllConnections();server.close()
- await rm(profile,{recursive:true,force:true,maxRetries:4,retryDelay:200})
+ await rm(browserDir,{recursive:true,force:true,maxRetries:4,retryDelay:200})
 }
