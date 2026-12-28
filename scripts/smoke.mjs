@@ -40,6 +40,24 @@ async function exercise(supportEmail){
   throw Error('Action absente '+t)
  }
  const fit=()=>{if(document.documentElement.scrollWidth>innerWidth+3||[...document.querySelectorAll('dialog[open]')].some(el=>el.scrollWidth>el.clientWidth+3))throw Error('Débordement sur écran mobile')}
+ const quiz=async()=>{
+  for(let step=1;step<=9;step++){
+   const form=await wait('.quiz form')
+   if(one('.jBar progress').value!==step||one('.fitNav,.dash,.session,.jMoves'))throw Error('Questionnaire initial '+step)
+   if(step===1)document.querySelectorAll('.tiles button')[track].click()
+   if(step===5)one('.jChips button').click()
+   if(step===8)document.querySelectorAll('.tiles button')[1].click()
+   if(step===9)await fill(one('input[autocomplete=nickname]'),'Pilote')
+   await pause(50);fit()
+   if(!form.checkValidity()||one('.jBottom .btn').disabled)throw Error('Question bloquée '+step)
+   form.requestSubmit();await pause(80)
+  }
+  await wait('.fitAgenda')
+  if(!one('.habit')||one('.session,.dash,.jMoves'))throw Error('Aperçu visiteur')
+  one('.fitAgenda summary').click()
+  if(!one('.fitAgenda details[open] p'))throw Error('Détail absent')
+  one('.fitNav button').click();await wait('.fitHero')
+ }
  const result=msg=>fetch('/__result',{method:'POST',body:msg})
 
  try{
@@ -50,7 +68,8 @@ async function exercise(supportEmail){
    }
    const link=await wait('.fitHead .buyDirect')
    if(link.getAttribute('href')!=='/abonnement'||link.getBoundingClientRect().bottom>innerHeight)throw Error('Abonnement non visible')
-   if(one('.journey,.dash,.testClock,.session')||!one('.memberLogin'))throw Error('Accès visiteur')
+   if(one('.dash,.testClock,.session')||!one('.memberLogin'))throw Error('Accès visiteur')
+   await quiz()
    document.querySelectorAll('.fitGoals button')[1].click();await pause(60)
    one('.fitDays button[aria-pressed=false]').click();await pause(60)
    one('.fitView0 .btn').click()
@@ -61,12 +80,13 @@ async function exercise(supportEmail){
   }
   if(!sessionStorage.created){
    if(!sessionStorage.member){
-   await wait('.fitApp .fitHero')
+   await wait('.quiz .jPanel')
    const picker=await wait('.languagePicker select')
    picker.value=lang
    picker.dispatchEvent(new Event('change',{bubbles:true}))
    await pause(80)
    if(document.documentElement.lang!==lang||localStorage.getItem('comeback:language:1')!==lang)throw Error('Langue non enregistrée')
+   await quiz()
    if(track===0){
     for(const key of ['resiliation','retractation','remboursement','support']){
      location.hash=key
@@ -124,29 +144,29 @@ async function exercise(supportEmail){
    await fetch('/__member',{method:'POST'})
    sessionStorage.member='yes';location.reload();return
    }
-   const count=9
-   for(let step=1;step<=count;step++){
-    const form=await wait('.journey form')
-    const bar=one('.jBar progress')
-    if(bar.value!==step||bar.max!==count)throw Error('Étape incorrecte '+step)
-    if(step===1&&document.querySelectorAll('.tiles button')[track]?.getAttribute('aria-pressed')!=='true')throw Error('Objectif non repris après connexion')
-    if(step===5){one('.jChips button').click();await pause(50);if(!one('.jChips [aria-pressed=true]'))throw Error('Choix exercice')}
-    if(step===count-1)await fill(await wait('.journey input[autocomplete=nickname]'),'Pilote')
-    if(step===count){
-     if(!one('.jStats')||document.querySelectorAll('.jWeek button').length!==7)throw Error('Planning absent')
-     if(document.querySelectorAll('.jTask').length!==1)throw Error('Aperçu incomplet')
-     if(!one('.jMoves details'))throw Error('Exercices absents')
-    }
-    fit()
-    if(!form.checkValidity()||one('.jBottom .btn').disabled)throw Error('Formulaire invalide '+step)
-    form.requestSubmit()
-    await pause(80)
-   }
+   const form=await wait('.journey form')
+   const bar=one('.jBar progress')
+   if(bar.value!==bar.max||!one('.jStats')||!one('.jMoves details')||!one('.habit').textContent.includes('Pilote'))throw Error('Réponses perdues')
+   if(!one('.jPanel>p').textContent.includes((lang==='fr'?['Reprendre le sport','Renforcer mon corps','Gagner en endurance']:['Get back into exercise','Strengthen my body','Build endurance'])[track])&&lang==='fr')throw Error('Objectif non repris')
+   fit()
+   let requested=0
+   Object.defineProperty(window,'Notification',{value:{permission:'default',requestPermission:async()=>{requested++;return track===0?'granted':'denied'}}})
+   Object.defineProperty(window,'PushManager',{value:{}})
+   Object.defineProperty(navigator,'serviceWorker',{value:{ready:Promise.resolve({pushManager:{getSubscription:async()=>null,subscribe:async()=>({toJSON:()=>({simulation:true})})}})}})
+   if(track===2)one('.habit input').click()
+   await pause(40)
+   form.requestSubmit()
    const action=await wait('.nextAction .btn')
+   await pause(160)
+   if(requested!==(track===2?0:1))throw Error('Permission de notification incorrecte')
+   const saved=await (await fetch('/api/me')).json()
+   if(!!saved.profile.device!==(track===0))throw Error('Activation de notification incorrecte')
    if(one('.todayPage .buyDirect'))throw Error('Vente à un membre actif')
    if(lang==='en'&&/Écoute|Reprise|séance|Bonjour|mission du jour|projet/.test(one('.dash').innerText))throw Error('Traduction incomplète')
    fit()
    if(one('.upNext'))throw Error('Nombre de missions')
+   one('.habit button').click()
+   await wait('.habit button[aria-pressed=true]')
    action.click()
    {
     await wait('.session .guidedClock')
@@ -165,6 +185,7 @@ async function exercise(supportEmail){
    if(one('.statLine strong').textContent!=='1')throw Error('Mauvais nombre de missions')
    sessionStorage.created='yes'
   }else{
+   await wait('.habit button[aria-pressed=true]')
    await clickText('.nextAction button','Voir mes progrès')
    if(document.documentElement.lang!==lang)throw Error('Langue perdue au rechargement')
    await clickText('.dash nav button','Planning')
@@ -198,13 +219,20 @@ const server=createServer(async(req,res)=>{
  }
  if(path.startsWith('/api/')){
   res.setHeader('content-type','application/json')
+  if(path==='/api/subscribe'&&profile?.state&&req.method==='POST'){
+   let buf='';for await(const chunk of req)buf+=chunk
+   if(!JSON.parse(buf).sub.simulation)finish('Test push invalide')
+   profile.device=true
+   return res.end(JSON.stringify({ok:true}))
+  }
   if(path==='/api/state'&&profile&&req.method==='POST'){
    let buf='';for await(const chunk of req)buf+=chunk
    profile.state=JSON.parse(buf).state
+   if(profile.state.p.barrier!==1||profile.state.p.name!=='Pilote'||profile.state.p.reminders.length!==4)finish('Préférences perdues')
    return res.end(JSON.stringify({revision:++profile.revision}))
   }
   if(path!=='/api/me'||req.method!=='GET')finish('Unexpected server operation')
-  return res.end(JSON.stringify({...guest(),whopLogin:true,local:!profile,profile,...(profile||req.headers.referer?.includes('?shop=1')?{sales:true,whopTrial:true,offerVersion:'test'}:{})}))
+  return res.end(JSON.stringify({...guest(),pub:'AQID',whopLogin:true,local:!profile,profile,...(profile||req.headers.referer?.includes('?shop=1')?{sales:true,whopTrial:true,offerVersion:'test'}:{})}))
  }
  if(path!=='/'&&!/^\/[a-zA-Z0-9._-]+$/.test(path)){res.writeHead(404);res.end();return}
  try{

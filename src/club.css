@@ -49,7 +49,7 @@ body :is(button,a,summary,input,select):focus-visible{outline:3px solid #cef975;
 .fitHero .pace{letter-spacing:.08em;font-size:10px}
 .fitApp h1{transform:none;font:400 clamp(32px,8.5vw,47px)/1.07 Anton,sans-serif;letter-spacing:-.01em;text-transform:uppercase;margin:12px 0}
 .fitHero h1{margin:0;max-width:62%;font-size:clamp(30px,8.1vw,43px);text-wrap:balance}
-.fitThought,.fitRow,.fitResult,.fitPrice button,.fitAccess,.memberLogin,.fitInstall,.fitAgenda>div{display:flex;align-items:center;gap:9px}
+.fitThought,.fitRow,.fitResult,.fitPrice button,.fitAccess,.memberLogin,.fitInstall,.fitAgenda summary{display:flex;align-items:center;gap:9px}
 .fitThought{min-height:44px;justify-content:space-between;text-align:left;color:#f1f3eb;font-size:13px;line-height:1.45;font-weight:600}
 .fitThought span{max-width:87%}
 .fitThought svg{flex:none;color:var(--a)}
@@ -87,8 +87,8 @@ body :is(button,a,summary,input,select):focus-visible{outline:3px solid #cef975;
 .fitView1 .fitResult{margin:0}
 .fitView1 .fitDays{margin:18px 0 10px}
 .fitAgenda{border-radius:17px;border:1px solid #ffffff16;background:#151815;padding:0 14px}
-.fitAgenda>div{min-height:49px;font-size:13px;color:#acb2a8;gap:8px}
-.fitAgenda>div+div{border-top:1px solid #ffffff12}
+.fitAgenda summary{min-height:49px;font-size:13px;color:#acb2a8;gap:8px}
+.fitAgenda>details+details{border-top:1px solid #ffffff12}
 .fitAgenda span{width:58px;flex:none;font-size:12px;text-transform:capitalize}
 .fitAgenda svg{flex:none}
 .fitAgenda .fitOn{color:white}
@@ -141,3 +141,35 @@ body :is(button,a,summary,input,select):focus-visible{outline:3px solid #cef975;
  .fitView{animation:fitShow .19s ease-out}
  @keyframes fitShow{from{transform:translateY(4px);opacity:.5}}
 }
+.fitApp.quiz{padding:0;--fitWidth:640px}
+.quiz .journey,.quiz .jFrame{min-height:calc(100dvh - 68px)}
+.quiz .jBar{padding:10px 0}
+.quiz .jPanel{gap:12px}
+.quiz .jPanel h1{font-size:clamp(28px,7vw,39px);margin:2px 0;overflow-wrap:anywhere}
+.quiz .jPanel p{font-size:14px}
+.quiz .jPanel:has(.jTag) .jTag{background:linear-gradient(90deg,#141711 28%,transparent 98%),url(/hero.webp) center 24%/cover;border-radius:14px;padding:18px 12px;min-height:clamp(58px,10dvh,108px);letter-spacing:.07em}
+.quiz .jBottom{padding-top:12px;background:linear-gradient(transparent,#10110f 10%)}
+.quizLinks{display:flex;align-items:center;justify-content:space-around;min-height:42px;font-size:12px;color:#c2c7bf;gap:7px}
+.quizLinks .memberLogin{margin:0;flex-wrap:wrap;gap:3px}
+.quiz .jChips button{max-width:100%;flex-shrink:1;overflow-wrap:anywhere}
+.habit{display:grid;gap:11px;padding:18px;border:1px solid #c5ff3838;background:linear-gradient(125deg,#202819,#121511);border-radius:16px;overflow-wrap:anywhere}
+.habit b{font-size:15px;line-height:1.45}
+.habit button{display:flex;align-items:center;justify-content:center;gap:9px;padding:12px;border-radius:12px;color:var(--a);border:1px solid #c5ff3850;font-weight:800}
+.habit button[aria-pressed=true]{color:#111;background:var(--a)}
+.fitIntro h1{overflow-wrap:anywhere}
+@media(max-height:820px),(max-width:360px){
+ .quiz .jOptions.tiles{gap:7px}
+ .quiz .tiles button{padding:10px;gap:6px;min-height:72px;font-size:13px}
+ .quiz .jGlyph{height:27px;width:27px}
+ .quiz .jGlyph svg{height:19px}
+ .quiz .jPanel{gap:9px}
+}
+
+.fitAgenda details{border:none;padding:0;background:none}
+.fitAgenda details+details{border-top:1px solid #ffffff12}
+.fitAgenda summary{padding:7px 0;cursor:pointer}
+.fitAgenda details[open] svg:last-child{transform:rotate(90deg)}
+.fitAgenda p{padding:4px 0 15px}
+.fitAgenda b{overflow-wrap:anywhere}
+.habit label{display:flex;align-items:center;gap:10px;font-size:14px}
+.habit input[type=checkbox]{width:21px;height:21px;accent-color:var(--a)}

@@ -1,3 +1,4 @@
+import {ritual} from './discipline.js'
 import {tr,locale} from './locale.js'
 import {dueNow} from './business.js'
 export const days=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim']
@@ -94,6 +95,18 @@ export function stats(s,d){
 export function notification(s,d,i,lang='fr'){
  const message=text=>tr(text,lang)
  const undone=tasks(s,d).filter(t=>!s.log[d]?.done?.includes(t.id))
+ if(s.p.barrier!=null){
+  const en=lang==='en',pending=!s.log[d]?.ritual
+  const training=undone.some(t=>t.id==='sport')
+  if(training&&i===Math.min(s.p.slot??2,2)){
+   const cue=s.p.tone?(en?'One step at a time. Your workout is ready.':'Un pas à la fois. Ta séance est prête.'):(en?'Time for your workout.':'C’est l’heure de ta séance.')
+   return cue+(en?' Short on time? Try 5 minutes.':' Peu de temps ? Essaie 5 minutes.')
+  }
+  if(i===0)return pending?ritual(s.p,d,lang):(en?'You kept your word today.':'Tu as tenu parole aujourd’hui.')
+  if(!pending&&!undone.length)return null
+  if(i===1&&pending)return (en?'Your daily challenge · ':'Ton défi du jour · ')+ritual(s.p,d,lang)
+  if(!undone.length)return i===3?(en?'A moment to check off your daily challenge?':'Un moment pour valider ton défi du jour ?'):null
+ }
  if(i===0)return message(quote(d))
  if(!undone.length)return null
  if(i===1)return message('Un moment pour toi ? Il te reste ')+undone.length+message(' action')+(undone.length>1?'s':'')+message(' pour aujourd’hui.')
