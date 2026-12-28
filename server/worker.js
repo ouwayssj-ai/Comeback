@@ -1,5 +1,6 @@
 import {discovery,guest} from './discovery.js'
-import {initSync,syncAccess,messageFor} from './sync.js'
+import {tr,supported} from '../src/locale.js'
+import {initSync,syncAccess,messageFor,welcomeEnglish} from './sync.js'
 import {accountLetter} from './mail.js'
 import {capacity,verifyOffer,verifyCheckout,trialDays} from './capacity.js'
 import {paymentOK} from './billing.js'
@@ -61,6 +62,7 @@ export class Comeback extends DurableObject{
   CREATE TABLE IF NOT EXISTS sent (k TEXT PRIMARY KEY, created INTEGER);
   CREATE TABLE IF NOT EXISTS tickets (key TEXT PRIMARY KEY, uid TEXT, kind TEXT, created INTEGER, body TEXT, status TEXT);
   CREATE TABLE IF NOT EXISTS events (k TEXT PRIMARY KEY, created INTEGER);
+  CREATE TABLE IF NOT EXISTS preferences (uid TEXT PRIMARY KEY, lang TEXT NOT NULL CHECK(lang IN ('fr','en')));
   CREATE TABLE IF NOT EXISTS pending_signup (key TEXT PRIMARY KEY, email TEXT UNIQUE, until INTEGER, accepted TEXT);
   CREATE TABLE IF NOT EXISTS checkout_intents(uid TEXT NOT NULL, hold INTEGER NOT NULL, token TEXT NOT NULL UNIQUE, checkout_id TEXT UNIQUE, url TEXT, consent TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(uid,hold));
   CREATE TABLE IF NOT EXISTS payment_proofs(uid TEXT NOT NULL, mid TEXT PRIMARY KEY, wid TEXT NOT NULL, payment_id TEXT NOT NULL UNIQUE, paid_at INTEGER NOT NULL);`)
@@ -87,9 +89,17 @@ export class Comeback extends DurableObject{
   try{return await this.route(req)}
   catch(e){if(e instanceof Response)return e;console.warn('Erreur interne',e.name,String(e.stack||'').split('\n')[1]?.slice(0,95));return Response.json({error:'Impossible de terminer cette action. Réessaie.'},{status:500})}
  }
+ language(uid){
+  return this.first('SELECT lang FROM preferences WHERE uid=?',uid)?.lang
+ }
+ setLanguage(uid,lang){
+  if(!supported(lang))fail(400,'Langue incorrecte.')
+  this.run('INSERT OR REPLACE INTO preferences(uid,lang) VALUES(?,?)',uid,lang)
+ }
  async route(req){
   const url=new URL(req.url),path=url.pathname,post=req.method==='POST',t=Date.now(),e=this.env
   const ip=sha(req.headers.get('CF-Connecting-IP')||'local').slice(0,24)
+  const gateLang=supported(url.searchParams.get('lang'))?url.searchParams.get('lang'):/^en(-|,|;|$)/i.test(req.headers.get('Accept-Language')||'')?'en':'fr'
   const gate=read(req,'g'),session=read(req,'s')
   const owner=!!this.first("SELECT 1 FROM sessions WHERE key=? AND uid=? AND until>?",gate,'owner:'+e.PRIVATE_DIGEST,t)
   const tester=!this.live&&!!e.TESTER_DIGEST&&e.TESTER_DIGEST!==e.PRIVATE_DIGEST&&!!this.first("SELECT 1 FROM sessions WHERE key=? AND uid=? AND until>?",gate,'tester:'+e.TESTER_DIGEST,t)
@@ -99,15 +109,15 @@ export class Comeback extends DurableObject{
    const f=new URLSearchParams(await boundedText(req,2048))
    const candidate=sha((f.get('key')||'').trim())
    const role=e.PRIVATE_DIGEST&&same(candidate,e.PRIVATE_DIGEST)?'owner':!this.live&&e.TESTER_DIGEST&&same(candidate,e.TESTER_DIGEST)?'tester':null
-   if(!role)return gatePage(true)
+   if(!role)return gatePage(true,supported(f.get('lang'))?f.get('lang'):gateLang)
    const key=id(),age=role==='owner'?12*HOUR:7*DAY
    const digest=role==='owner'?e.PRIVATE_DIGEST:e.TESTER_DIGEST
    this.run('DELETE FROM sessions WHERE until<=? OR key=? OR key=?',t,gate,session)
    this.run('INSERT INTO sessions VALUES(?,?,?)',sha(key),role+':'+digest,t+age)
    return new Response(null,{status:303,headers:{Location:'/','Set-Cookie':cookie('g',key,age/1000)}})
   }
-  if(path==='/owner'&&!post)return owner?new Response(null,{status:303,headers:{Location:'/'}}):gatePage()
-  if(!owner&&!tester&&!this.live)return path==='/'?gatePage():Response.json({error:'Accès privé requis.'},{status:401})
+  if(path==='/owner'&&!post)return owner?new Response(null,{status:303,headers:{Location:'/'}}):gatePage(false,gateLang)
+  if(!owner&&!tester&&!this.live)return path==='/'?gatePage(false,gateLang):Response.json({error:'Accès privé requis.'},{status:401})
   if(this.live&&url.origin!==e.APP_ORIGIN)fail(403,'Adresse non reconnue.')
   if(path==='/lock'&&post){
    this.run('DELETE FROM sessions WHERE key IN (?,?)',gate,session)
@@ -130,7 +140,8 @@ export class Comeback extends DurableObject{
       billing=a&&this.status(a.uid)
      }
     }
-    return J({info:admin||sales?info:{},admin,capacity:this.capacity.status(a?.uid,t),private:!this.live,sales,whopTrial:this.live&&apiSync(e),mail:this.live&&mailOK(e),mailService:mailOK(e)?(e.RESEND_API_KEY?'Resend':'Brevo'):null,pub:this.get('vapid').pub,profile:a?{syncError,phase:billing?.phase,endsAt:billing?.until,cancelAtEnd:!!billing?.cancel,trialUntil:billing?.phase==='trial'&&access?billing.until:this.live?trialUntil(a):0,serverNow:Date.now(),email:a.email,uid:a.uid,revision:a.revision,state:access?JSON.parse(a.state||'null'):null,access,paid:a.paid,manage:a.manage,device:!!this.first('SELECT uid FROM devices WHERE uid=?',a.uid),tickets:this.run('SELECT key,kind,created,status FROM tickets WHERE uid=? ORDER BY created DESC',a.uid)}:null})
+    const endpoint=a&&this.first('SELECT endpoint FROM devices WHERE uid=?',a.uid)?.endpoint
+    return J({info:admin||sales?info:{},admin,capacity:this.capacity.status(a?.uid,t),private:!this.live,sales,whopTrial:this.live&&apiSync(e),mail:this.live&&mailOK(e),mailService:mailOK(e)?(e.RESEND_API_KEY?'Resend':'Brevo'):null,pub:this.get('vapid').pub,profile:a?{lang:this.language(a.uid),syncError,phase:billing?.phase,endsAt:billing?.until,cancelAtEnd:!!billing?.cancel,trialUntil:billing?.phase==='trial'&&access?billing.until:this.live?trialUntil(a):0,serverNow:Date.now(),email:a.email,uid:a.uid,revision:a.revision,state:access?JSON.parse(a.state||'null'):null,access,paid:a.paid,manage:a.manage,device:!!endpoint,deviceHash:endpoint?sha(endpoint):null,tickets:this.run('SELECT key,kind,created,status FROM tickets WHERE uid=? ORDER BY created DESC',a.uid)}:null})
   }
   if(op==='admin-stock'&&admin&&!post){
    this.rate('admin-stock:'+ip,6,60000)
@@ -143,13 +154,14 @@ export class Comeback extends DurableObject{
    this.rate('push-diagnostic:'+ip,6,60000)
    return J({probe:await probePush(this.get('vapid'),url.origin),latest:this.get('push-diagnostic')})
   }
-  if(op==='admin'&&admin&&!post)return J({info,legal:legalReady(info),mail:mailOK(e),checkout:!!e.WHOP_CHECKOUT_API_KEY,products:!!e.WHOP_PRODUCTS_API_KEY,hook:!!e.WHOP_WEBHOOK_SECRET,sync:apiSync(e),mailError:this.get('mail-warning'),paymentReconciliation:e.PAYMENT_RECONCILIATION==='on',billingWarning:this.get('billing-warning'),devices:this.run('SELECT result FROM devices'),users:this.first('SELECT COUNT(*) AS n FROM accounts').n,tickets:this.run('SELECT * FROM tickets ORDER BY created DESC LIMIT 100'),welcome})
+  if(op==='admin'&&admin&&!post)return J({info,legal:legalReady(info),mail:mailOK(e),checkout:!!e.WHOP_CHECKOUT_API_KEY,products:!!e.WHOP_PRODUCTS_API_KEY,hook:!!e.WHOP_WEBHOOK_SECRET,sync:apiSync(e),mailError:this.get('mail-warning'),paymentReconciliation:e.PAYMENT_RECONCILIATION==='on',billingWarning:this.get('billing-warning'),devices:this.run('SELECT result FROM devices'),users:this.first('SELECT COUNT(*) AS n FROM accounts').n,tickets:this.run('SELECT * FROM tickets ORDER BY created DESC LIMIT 100'),welcome,welcomeEnglish})
   if(!post)fail(405,'Action invalide.')
   if(req.headers.get('Content-Type')?.split(';')[0]!=='application/json')fail(415,'Format invalide.')
   const body=await boundedText(req,800000)
   let b
   try{b=JSON.parse(body)}catch{fail(400,'Requête incorrecte.')}
   if(!b||typeof b!=='object'||Array.isArray(b))fail(400,'Requête incorrecte.')
+  const lang=b.lang==='en'?'en':'fr'
   if(op==='admin'&&admin){this.rate('admin-write:'+ip,12);this.set('legal',parse(legalSchema,b.info));return J({ok:true})}
   if(op==='ticket-close'&&admin){this.run("UPDATE tickets SET status='Traité' WHERE key=?",b.key);return J({ok:true})}
   if(op==='logout'){
@@ -169,6 +181,7 @@ export class Comeback extends DurableObject{
    const uid=id(),salt=id(),backup=id(),hash=password(valid(b.password),salt)
    this.ctx.storage.transactionSync(()=>{
     this.run('INSERT INTO accounts(uid,email,salt,hash,backup,created,accepted) VALUES(?,?,?,?,?,?,?)',uid,pending.email,salt,hash,sha(backup),t,JSON.stringify({...JSON.parse(pending.accepted),on:t,verified:t}))
+    this.setLanguage(uid,JSON.parse(pending.accepted).lang||lang)
     this.run('DELETE FROM pending_signup WHERE email=?',pending.email)
    })
    if(apiSync(e)){
@@ -191,14 +204,15 @@ export class Comeback extends DurableObject{
      if(!user){
       this.run('DELETE FROM pending_signup WHERE until<=?',t)
       const token=id()
-      this.run('INSERT OR REPLACE INTO pending_signup VALUES(?,?,?,?)',sha(token),address,t+900000,JSON.stringify({on:t,version:3,trial:apiSync(e)?0:1,terms:sha(JSON.stringify(info))}))
-      this.ctx.waitUntil(Promise.all([this.accountMail('verify',token,address),this.schedule()]))
+      this.run('INSERT OR REPLACE INTO pending_signup VALUES(?,?,?,?)',sha(token),address,t+900000,JSON.stringify({lang,on:t,version:3,trial:apiSync(e)?0:1,terms:sha(JSON.stringify(info))}))
+      this.ctx.waitUntil(Promise.all([this.accountMail('verify',token,address,lang),this.schedule()]))
      }
      return J({verify:true})
     }
     if(user)fail(409,'Adresse déjà inscrite. Essaie de te connecter.')
     const salt=id(),backup=id(),uid=id()
-    this.run('INSERT INTO accounts(uid,email,salt,hash,backup,created,accepted) VALUES(?,?,?,?,?,?,?)',uid,address,salt,password(valid(b.password),salt),sha(backup),t,JSON.stringify({on:t,version:3,trial:apiSync(e)?0:1,terms:sha(JSON.stringify(info))}))
+    this.run('INSERT INTO accounts(uid,email,salt,hash,backup,created,accepted) VALUES(?,?,?,?,?,?,?)',uid,address,salt,password(valid(b.password),salt),sha(backup),t,JSON.stringify({lang,on:t,version:3,trial:apiSync(e)?0:1,terms:sha(JSON.stringify(info))}))
+    this.setLanguage(uid,lang)
     return this.issue(uid,{backup})
    }
    if(op==='login'){
@@ -212,7 +226,7 @@ export class Comeback extends DurableObject{
     if(user){
      const key=id()
      this.run('UPDATE accounts SET reset=?,deadline=? WHERE uid=?',sha(key),t+900000,user.uid)
-     this.ctx.waitUntil(Promise.all([this.accountMail('reset',key,address),this.schedule()]))
+     this.ctx.waitUntil(Promise.all([this.accountMail('reset',key,address,supported(b.lang)?lang:this.language(user.uid)),this.schedule()]))
     }
     return J({ok:true})
    }
@@ -224,10 +238,15 @@ export class Comeback extends DurableObject{
    this.run('UPDATE accounts SET salt=?,hash=?,backup=?,reset=NULL,deadline=NULL WHERE uid=?',salt,password(valid(b.password),salt),sha(backup),user.uid)
    this.run('DELETE FROM sessions WHERE uid=?',user.uid)
    this.run('DELETE FROM devices WHERE uid=?',user.uid)
-   if(this.live)this.ctx.waitUntil(this.mail(address,'Mot de passe modifié','Ton mot de passe COMEBACK a été modifié. Si tu n’es pas à l’origine du changement, contacte le support.',sha(backup)))
+   if(this.live)this.ctx.waitUntil(this.mail(address,tr('Mot de passe modifié',lang),tr('Ton mot de passe COMEBACK a été modifié. Si tu n’es pas à l’origine du changement, contacte le support.',lang),sha(backup),lang))
    return this.issue(user.uid,{backup})
   }
   if(!a)fail(401,'Reconnecte-toi pour continuer.')
+  if(op==='language'){
+   this.rate('language:'+a.uid,30,60000)
+   this.setLanguage(a.uid,b.lang)
+   return J({ok:true})
+  }
   if(op==='restore'){
    if(!this.live||!apiSync(e))fail(403,'Service indisponible.')
    this.rate('restore:'+a.uid,5,60000)
@@ -245,7 +264,7 @@ export class Comeback extends DurableObject{
    if(op==='backup'){const backup=id();this.run('UPDATE accounts SET backup=? WHERE uid=?',sha(backup),a.uid);return J({backup})}
    if(this.live&&a.active)fail(409,'Résilie d’abord ton abonnement actif pour éviter tout nouveau prélèvement.')
    if(this.live&&(this.capacity.hasHold(a.uid,t)||this.first('SELECT 1 FROM checkout_intents WHERE uid=? AND checkout_id IS NOT NULL AND created>COALESCE(?,0)',a.uid,a.paid)))fail(409,'Un lien de paiement a été créé. Contacte le support pour vérifier et fermer ce lien avant la suppression du compte.')
-   this.ctx.storage.transactionSync(()=>{this.capacity.erase(a);for(const table of ['devices','sessions','accounts','tickets','checkout_intents','payment_proofs','whop_status','outbound_mail'])this.run('DELETE FROM '+table+' WHERE uid=?',a.uid)})
+   this.ctx.storage.transactionSync(()=>{this.capacity.erase(a);for(const table of ['devices','sessions','accounts','tickets','checkout_intents','payment_proofs','whop_status','outbound_mail','preferences'])this.run('DELETE FROM '+table+' WHERE uid=?',a.uid)})
    return J({ok:true},{'Set-Cookie':cookie('s','',0)})
   }
   if(op==='export'){this.rate('export:'+a.uid,6,60000);return J({availability:this.capacity.exported(a.uid),email:a.email,created:a.created,state:JSON.parse(a.state||'null'),requests:this.run('SELECT * FROM tickets WHERE uid=?',a.uid),purchaseConsents:this.run('SELECT consent,created FROM checkout_intents WHERE uid=?',a.uid)})}
@@ -255,8 +274,8 @@ export class Comeback extends DurableObject{
    if(!kind||!accepted(b.confirm))fail(400,'Demande incomplète.')
    const key=id(),msg=String(b.body||'').slice(0,1200)
    this.run('INSERT INTO tickets VALUES(?,?,?,?,?,?)',key,a.uid,kind,t,msg,this.live?'Reçue':'Test privé')
-   const receipt=kind+' — '+new Date(t).toISOString()+'\nRéférence '+key+'\nCompte '+a.email+'\nAbonnement '+(a.mid||'COMEBACK')+'\n'+msg
-   if(this.live){this.ctx.waitUntil(Promise.all([this.mail(a.email,'Demande reçue · COMEBACK',receipt),this.mail(info.support,'Demande client · '+kind,receipt)]))}
+   const receipt=lang==='en'?tr(kind,lang)+' — '+new Date(t).toISOString()+'\nReference '+key+'\nAccount '+a.email+'\nSubscription '+(a.mid||'COMEBACK')+'\n'+msg:kind+' — '+new Date(t).toISOString()+'\nRéférence '+key+'\nCompte '+a.email+'\nAbonnement '+(a.mid||'COMEBACK')+'\n'+msg
+   if(this.live){this.ctx.waitUntil(Promise.all([this.mail(a.email,tr('Demande reçue · COMEBACK',lang),receipt,undefined,lang),this.mail(info.support,'Demande client · '+kind,receipt)]))}
    return J({receipt})
   }
   if(op==='checkout'){
@@ -312,10 +331,18 @@ export class Comeback extends DurableObject{
    const test=op==='push-test'
    this.rate((test?'push-test-v2:':'push-subscribe-v2:')+a.uid,test?10:4,60000)
    const sub=parse(subscription,b.sub)
+   let settings
+   if(!test&&b.times!==undefined){
+    if(!a.state||!validRevision(b.revision)||a.revision!==b.revision)fail(409,'Ton planning a changé. Actualise avant de continuer.')
+    const state=JSON.parse(a.state)
+    const valid=parse(model,{...state,p:{...state.p,reminders:b.times,tz:b.tz}})
+    if(!valid.p.reminders.some(Boolean))fail(400,'Choisis au moins un horaire valide.')
+    settings=JSON.stringify(valid)
+   }
    const bound=this.first('SELECT uid FROM devices WHERE endpoint=?',sub.endpoint)
    if(bound&&bound.uid!==a.uid)fail(409,'Cet appareil est lié à une autre session. Déconnecte l’autre compte.')
    let status=0,diagnostic=null
-   try{status=await push(this.get('vapid'),sub,url.origin,test?'Test réussi. Ta prochaine victoire commence maintenant.':'Tu es prêt. Tes rappels COMEBACK sont activés.',test?'test-'+t:'activation-'+t)}catch(e){diagnostic={stage:e.stage||'UNKNOWN',reason:e.reason||'OTHER'}}
+   try{status=await push(this.get('vapid'),sub,url.origin,tr(test?'Test réussi. Ta prochaine victoire commence maintenant.':'Tu es prêt. Tes rappels COMEBACK sont activés.',lang),test?'test-'+t:'activation-'+t)}catch(e){diagnostic={stage:e.stage||'UNKNOWN',reason:e.reason||'OTHER'}}
    if(!this.live)this.set('push-diagnostic',{at:new Date(t).toISOString(),status,...diagnostic})
    if(status<200||status>299){
     const expired=[404,410].includes(status)
@@ -325,20 +352,26 @@ export class Comeback extends DurableObject{
    if(test)return J({ok:true,acceptedAt:new Date().toISOString()})
    const current=this.first('SELECT uid FROM devices WHERE endpoint=?',sub.endpoint)
    if(current&&current.uid!==a.uid)fail(409,'Cet appareil est déjà lié à une autre session.')
-   this.run('INSERT OR REPLACE INTO devices VALUES(?,?,?,?,?)',a.uid,sub.endpoint,JSON.stringify(sub),url.origin,'Test transmis')
+   this.ctx.storage.transactionSync(()=>{
+    // A logout, reset or newer edit can occur while awaiting the push service.
+    if(!this.first('SELECT 1 FROM sessions WHERE key=? AND uid=? AND until>?',session,a.uid,Date.now()))fail(401,'Reconnecte-toi pour continuer.')
+    if(settings&&!this.first('UPDATE accounts SET state=?,revision=revision+1 WHERE uid=? AND revision=? RETURNING uid',settings,a.uid,b.revision))fail(409,'Ton planning a changé. Actualise avant de continuer.')
+    if(supported(b.lang))this.setLanguage(a.uid,b.lang)
+    this.run('INSERT OR REPLACE INTO devices VALUES(?,?,?,?,?)',a.uid,sub.endpoint,JSON.stringify(sub),url.origin,'Test transmis')
+   })
    await this.schedule()
    return J({ok:true})
   }
   fail(404,'Action introuvable.')
  }
- async mail(to,subject,text,key){
-  const ok=await sendMail(this.env,to,subject,text,key)
+ async mail(to,subject,text,key,lang){
+  const ok=await sendMail(this.env,to,subject,text,key,lang)
   if(!ok)this.set('mail-warning',{at:Date.now()})
   return ok
  }
- async accountMail(kind,token,address){
-  const [subject,text]=accountLetter(this.env,kind,token)
-  if(await this.mail(address,subject,text))return
+ async accountMail(kind,token,address,lang){
+  const [subject,text]=accountLetter(this.env,kind,token,lang)
+  if(await this.mail(address,subject,text,undefined,lang))return
   // Only invalidate the failed request. A newer email may already be on its way.
   if(kind==='verify')this.run('DELETE FROM pending_signup WHERE key=?',sha(token))
   else this.run('UPDATE accounts SET reset=NULL,deadline=NULL WHERE email=? AND reset=?',address,sha(token))
@@ -347,9 +380,10 @@ export class Comeback extends DurableObject{
   const time=Date.now()
   const pending=this.run('SELECT m.*,a.email FROM outbound_mail m JOIN accounts a USING(uid) WHERE m.attempts<6 AND m.next>=0 AND m.next<=? AND m.created>? ORDER BY m.created LIMIT 5',time,time-23*HOUR)
   for(const item of pending){
-   const msg=messageFor(item.kind,this.env.APP_ORIGIN)
+   const lang=this.language(item.uid)
+   const msg=messageFor(item.kind,this.env.APP_ORIGIN,lang)
    if(!msg||!this.first('UPDATE outbound_mail SET attempts=attempts+1,next=? WHERE k=? AND attempts=? AND next>=0 AND next<=? RETURNING k',time+300000*(1<<item.attempts),item.k,item.attempts,time))continue
-   if(await this.mail(item.email,msg[0],msg[1],item.k))this.run('UPDATE outbound_mail SET next=-1 WHERE k=?',item.k)
+   if(await this.mail(item.email,msg[0],msg[1],item.k,lang))this.run('UPDATE outbound_mail SET next=-1 WHERE k=?',item.k)
   }
  }
  async schedule(){
@@ -382,7 +416,7 @@ export class Comeback extends DurableObject{
   const devices=this.run('SELECT d.*,a.state,a.active,a.created,a.accepted,a.paid,a.mid,a.wid FROM devices d JOIN accounts a USING(uid) WHERE a.state IS NOT NULL')
   for(const a of devices){
    if(this.live&&!a.active&&!inTrial(a,t))continue
-   const s=JSON.parse(a.state),reminders=readyReminders(s,new Date(t))
+   const s=JSON.parse(a.state),reminders=readyReminders(s,new Date(t),this.language(a.uid))
    if(!reminders.length)continue
    if(this.live&&!inTrial(a,t)){try{if(!await this.access(a))continue}catch{continue}}
    for(const {body,tag} of reminders){
@@ -423,7 +457,7 @@ export class Comeback extends DurableObject{
    if(eventKey)this.run('INSERT INTO events VALUES(?,?)',eventKey,Date.now())
    return active&&a.paid==null?a.email:false
   })
-  if(firstActive&&this.env.WELCOME_VIA_WHOP!=='on')this.ctx.waitUntil(sendMail(this.env,firstActive,'Bienvenue dans COMEBACK',welcome+'\n'+this.env.APP_ORIGIN))
+  if(firstActive&&this.env.WELCOME_VIA_WHOP!=='on')this.ctx.waitUntil(sendMail(this.env,firstActive,tr('Bienvenue dans COMEBACK',this.language(uid)),(this.language(uid)==='en'?welcomeEnglish:welcome)+'\n'+this.env.APP_ORIGIN,undefined,this.language(uid)))
  }
  async event(req){
   const e=this.env

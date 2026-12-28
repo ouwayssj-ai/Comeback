@@ -1,3 +1,4 @@
+import {tr,locale} from './locale.js'
 import {dueNow} from './business.js'
 export const days=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim']
 export const modes={sport:'Sport',business:'Business',total:'Total'}
@@ -43,7 +44,7 @@ export const add=(date,n)=>new Date(Date.parse(date)+86400000*n).toISOString().s
 export const diff=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/86400000)
 export const wd=d=>(new Date(d).getUTCDay()+6)%7
 export const weekstart=d=>add(d,-wd(d))
-export const nice=(d,options=undefined)=>new Date(d+'T12:00Z').toLocaleDateString('fr-FR',{...(options||{weekday:'long',day:'numeric',month:'long'}),timeZone:'UTC'})
+export const nice=(d,options=undefined)=>new Date(d+'T12:00Z').toLocaleDateString(locale(),{...(options||{weekday:'long',day:'numeric',month:'long'}),timeZone:'UTC'})
 export const quote=d=>quotes[Math.floor(Date.parse(d)/86400000)%quotes.length]
 export function newProfile(date,tz,mode='total'){
  return {name:'',mode,tz,start:date,days:[wd(date),(wd(date)+2)%7,(wd(date)+4)%7],minutes:30,sport:sports[0],zones:[zones[0]],style:styles[0],sportDetail:'',level:0,equipment:gear[0],project:'',sector:sectors[0],specialty:'',audience:audiences[0],priority:priorities[0],stage:0,target:500,why:'',horizon:30,reminders:['08:00','12:30','17:00','20:30'],tone:0}
@@ -90,13 +91,14 @@ export function stats(s,d){
  }
  return {xp,total,level:Math.floor(xp/150)+1,streak,sport:tally('sport'),business:tally('business'),income:s.deals.filter(x=>x.stage===3).reduce((a,b)=>a+b.amount,0),active:entries.filter(([,e])=>e.done?.length).length,finished:entries.filter(([k])=>complete(s,k)).length}
 }
-export function notification(s,d,i){
+export function notification(s,d,i,lang='fr'){
+ const message=text=>tr(text,lang)
  const undone=tasks(s,d).filter(t=>!s.log[d]?.done?.includes(t.id))
- if(i===0)return quote(d)
+ if(i===0)return message(quote(d))
  if(!undone.length)return null
- if(i===1)return 'Un moment pour toi ? Il te reste '+undone.length+' action'+(undone.length>1?'s':'')+' pour aujourd’hui.'
- if(i===2)return (s.p.tone?'Ton objectif compte toujours.':'Hé, souviens-toi de ce que tu t’étais promis.')+' On s’y remet cinq minutes ?'
- return 'Le soir est là. Choisis une petite action ou note ce que tu veux reprendre demain.'
+ if(i===1)return message('Un moment pour toi ? Il te reste ')+undone.length+message(' action')+(undone.length>1?'s':'')+message(' pour aujourd’hui.')
+ if(i===2)return message(s.p.tone?'Ton objectif compte toujours.':'Hé, souviens-toi de ce que tu t’étais promis.')+message(' On s’y remet cinq minutes ?')
+ return message('Le soir est là. Choisis une petite action ou note ce que tu veux reprendre demain.')
 }
 // Fixed-length chapters. Only recorded completions count, including a real mission on a rest day.
 export function chapter(s,d){

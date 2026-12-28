@@ -1,3 +1,4 @@
+import {tr,applyLanguage,initialLanguage,languageKey,supported,missionTitle} from './locale.js'
 import {GuestDaily,CalendarReminder,GuestInfo,localStore} from './guest'
 import {loadLocal,localProfile,writeLocal,storageKey} from './discovery.js'
 import {QueuePanel} from './availability'
@@ -19,8 +20,21 @@ import {Celebration} from './ascent'
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 const resetKey=location.hash.startsWith('#reset=')?location.hash.slice(7):''
 const verifyKey=location.hash.startsWith('#verify=')?location.hash.slice(8):''
+const emailLanguage=new URLSearchParams(location.search).get('lang')
 if(resetKey||verifyKey)history.replaceState(null,'','/')
+const initial=applyLanguage((resetKey||verifyKey)&&supported(emailLanguage)?emailLanguage:initialLanguage(k=>localStorage.getItem(k),navigator.language),false)
 function App(){
+ const [lang,setLang]=useState(initial)
+ const changeLanguage=(value:string)=>{
+  if(!supported(value))return
+  setLang(applyLanguage(value))
+  if(app?.profile&&!app.local)api('language',{lang:value}).catch(()=>notify(tr('Langue enregistrée sur cet appareil uniquement.')))
+ }
+ useEffect(()=>{
+  const sync=(e:StorageEvent)=>{if(e.key===languageKey&&supported(e.newValue))setLang(applyLanguage(e.newValue,false))}
+  window.addEventListener('storage',sync)
+  return ()=>window.removeEventListener('storage',sync)
+ },[])
  const [app,set]=useState<any>(),[mode,setMode]=useState('total'),[tab,page]=useState('Aujourd’hui'),[selected,date]=useState(''),[historyStack,push]=useState<any[]>(verifyKey?[['verify',null]]:resetKey?[['reset',null]]:[]),[toast,msg]=useState(''),[offline,down]=useState(false),[,clock]=useState(0)
  const [climb,showClimb]=useState<any>(null)
  const [visitor,preview]=useState(false)
@@ -35,8 +49,10 @@ function App(){
     v.temporary=true;v.profile=localProfile(loadLocal(localStore(true)))
    }
    push([]);showClimb(null)
+   if(resetKey||verifyKey)notify(tr('La gestion des comptes est indisponible en mode découverte. Réessaie depuis ton e-mail quand le service sera ouvert.'))
   }
   if(v.profile)v.profile.localStart=Date.now()
+  if(!v.local&&supported(v.profile?.lang))setLang(applyLanguage(v.profile.lang))
   if(v.whopTrial&&v.profile?.access&&location.hash==='#retour')history.replaceState(null,'','/')
   set(v);down(false)
  }
@@ -52,7 +68,7 @@ function App(){
  const notify=x=>{msg(x);clearTimeout(timer.current);timer.current=setTimeout(()=>msg(''),x.startsWith('Bienvenue')?1800:3300)}
  useEffect(()=>{
   refresh().catch(()=>down(true))
-  const error=e=>{e.preventDefault();notify(e.reason?.message||'Impossible de terminer cette action.')}
+  const error=e=>{e.preventDefault();notify(tr(e.reason?.message)||tr('Impossible de terminer cette action.'))}
   window.addEventListener('unhandledrejection',error)
   const i=setInterval(()=>clock(v=>v+1),30000)
   return()=>{clearInterval(i);window.removeEventListener('unhandledrejection',error)}
@@ -80,7 +96,7 @@ function App(){
   return ()=>{clearTimeout(id);window.removeEventListener('focus',verify)}
  },[a?.trialUntil,a?.access,a?.localStart])
  const save=async state=>{
-  if(busy.current)throw Error('Enregistrement en cours, réessaie dans un instant.')
+  if(busy.current)throw Error(tr('Enregistrement en cours, réessaie dans un instant.'))
   busy.current=true
   try{
    if(app.local){
@@ -98,7 +114,7 @@ function App(){
    }
    const {revision}=await api('state',{state,revision:a.revision})
    set(v=>({...v,profile:{...v.profile,state,revision}}))
-  }catch(e){if(!app.local&&[401,403,409].includes(e.status))await refresh();notify(e.message);throw e}finally{busy.current=false}
+  }catch(e){if(!app.local&&[401,403,409].includes(e.status))await refresh();notify(tr(e.message));throw e}finally{busy.current=false}
  }
  const entry=async(date,delta)=>{
   const old=s.log[date]||{},next={...old,...delta}
@@ -110,14 +126,14 @@ function App(){
   if(total&&after>before){
    const a=ascentProgress(state,date)
    const mission=list.find(t=>next.done?.includes(t.id)&&!old.done?.includes(t.id))
-   msg('');showClimb({date,from:before/total,to:after/total,n:after,count:total,camp:a.camp,progress:a.progress,elapsed:a.elapsed,title:mission?.title})
+   msg('');showClimb({date,from:before/total,to:after/total,n:after,count:total,camp:a.camp,progress:a.progress,elapsed:a.elapsed,title:missionTitle(mission)})
   }
  }
  const [modal]=historyStack.at(-1)||[]
- if(offline)return <div className="fullpage"><div className="box stack"><Logo/><p>Impossible de joindre COMEBACK. Vérifie ta connexion puis réessaie.</p><button className="btn" onClick={()=>location.reload()}>Réessayer</button></div></div>
+ if(offline)return <div className="fullpage"><div className="box stack"><Logo/><p>{tr("Impossible de joindre COMEBACK. Vérifie ta connexion puis réessaie.")}</p><button className="btn" onClick={()=>location.reload()}>{tr("Réessayer")}</button></div></div>
  if(!app)return <div className="fullpage"><Logo/></div>
  const contents=(data:any)=>({capacityPreview:app.admin?<QueuePanel simulate/>:null,waiting:app.capacity.full?<QueuePanel/>:null,mountain:s?<ReliefCard s={s} d={d} dialog/>:null,offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,verify:<Auth type="verify" resetKey={verifyKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:app.local?<GuestInfo name={data}/>:<Legal name={data}/>,reminders:app.local?<CalendarReminder/>:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>})
- return <Context.Provider value={{s,d,app,save,startLocal,backToTracks,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify,showClimb,showPreview,visitor}}>
+ return <Context.Provider value={{lang,changeLanguage,s,d,app,save,startLocal,backToTracks,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify,showClimb,showPreview,visitor}}>
  {!a||visitor&&app.admin?<Landing/>:!a.access?(app.local?<GuestDaily/>:<Pay/>):!s?<Wizard/>:<Dash/>}
  {historyStack.map(([modal,data],i)=><Dialog key={i+modal} title={data&&typeof data==='string'&&modal==='legal'?data:'COMEBACK'} wide={['admin','legal','wizard','mountain'].includes(modal)} sticky={modal==='backup'} guardOutside={['session','wizard','custom','offer','deal','journal','message','letter'].includes(modal)}>{contents(data)[modal]}{i===historyStack.length-1&&toast&&<div role="status" className="toast insideToast">{toast}</div>}</Dialog>)}
  {climb&&<Celebration data={climb} exit={()=>showClimb(null)}/>}
