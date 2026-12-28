@@ -686,3 +686,108 @@ test('Rétractation publique : confirmation, accusé daté, une seule notificati
   assert.equal(network.calls.length,0)
  }finally{await m.dispose()}
 })
+
+const shopConfig={...loginConfig,SALES:'managed',WHOP_CHECKOUT_API_KEY:''}
+const sellerInfo=Object.fromEntries(fields.map(k=>[k,k==='support'?'merchant@example.invalid':k==='phone'?'+33 1 99 00 00 00':'local test '+k]))
+const hosted={...realOffer,purchase_url:'https://whop.com/checkout/'+env.WHOP_VARIANT}
+async function setShop(m,network){
+ network.offer={...hosted}
+ const admin=cookie(await unlock(m,fakeOwner))
+ const command={open:true,authorized:true,revision:'',info:sellerInfo}
+ const write=(b=command,c=admin)=>post(m,'/api/admin-shop',b,c)
+ const me=async(c='')=>json(await call(m,'/api/me',{cookies:c}))
+ const order=(version,agree=true)=>post(m,'/api/buy',{version,agree})
+ return {admin,command,write,me,order}
+}
+async function shopFlow(m,network,order,version){
+ const r=await order(version)
+ assert.equal(r.status,200)
+ const auth=new URL((await json(r)).url)
+ assert.equal(auth.origin+auth.pathname,'https://api.whop.com/oauth/authorize')
+ network.challenge=auth.searchParams.get('code_challenge')
+ network.nonce=auth.searchParams.get('nonce')
+ const back='/auth/whop/callback?state='+auth.searchParams.get('state')
+ return ()=>call(m,back+'&code=local',{cookies:cookie(r)})
+}
+test('Ventes sur le site : seules les informations publiées par le propriétaire sont visibles, sans compte mail',async()=>{
+ const {m,network}=make('private',origin,shopConfig)
+ try{
+  const {admin,write,me,command,order}=await setShop(m,network)
+  assert.equal((await call(m,'/owner?ventes=1',{cookies:admin})).headers.get('location'),'/#ventes')
+  assert.match(await (await call(m,'/owner?ventes=1')).text(),/Gérer les ventes/)
+  assert.equal((await write(command,'')).status,401)
+  const tester=cookie(await unlock(m,fakeTester))
+  assert.notEqual((await write(command,tester)).status,200)
+  assert.equal((await write({...command,authorized:false})).status,400)
+  assert.equal((await write({...command,info:{...sellerInfo,address:' '}})).status,400)
+  assert.equal((await post(m,'/api/admin',{info:sellerInfo},admin)).status,200)
+  assert.deepEqual((await me()).info,{})
+  assert.equal((await order('')).status,403)
+  assert.equal(network.calls.length,0)
+  const published=await json(await write())
+  assert(published.ok&&published.sales)
+  const guest=await me()
+  assert(guest.local&&guest.sales&&guest.whopLogin&&!guest.admin&&!guest.mail)
+  assert.equal(guest.offerVersion,published.version)
+  assert.deepEqual(guest.info,sellerInfo)
+  assert(!(await me(admin)).sales)
+  assert(!(await me(tester)).sales)
+  assert.equal((await order(published.version,false)).status,409)
+  assert.equal((await order('stale')).status,409)
+  assert.equal((await post(m,'/api/buy',{agree:true,version:published.version},admin)).status,409)
+  assert.equal((await write(command)).status,409)
+  const before=await shopFlow(m,network,order,published.version)
+  assert.equal((await write({open:false,revision:published.version})).status,200)
+  assert(!(await me()).sales)
+  assert.equal((await before()).headers.get('location'),'/#achat-indisponible')
+  assert.equal((await order(published.version)).status,403)
+  assert.deepEqual((await me()).info,sellerInfo)
+  assert.equal((await call(m,'/api/checkout')).status,401)
+  assert.equal(network.mail.length,0)
+ }finally{await m.dispose()}
+})
+test('Acheter : Whop authentifie, héberge le paiement, puis renvoie un membre à son accès sans racheter',async()=>{
+ const {m,network}=make('private',origin,shopConfig)
+ try{
+  const {me,write,order}=await setShop(m,network)
+  const {version}=await json(await write())
+  const back=await shopFlow(m,network,order,version)
+  const checkout=await back()
+  assert.equal(checkout.status,303)
+  assert.equal(checkout.headers.get('location'),hosted.purchase_url)
+  assert(!authCookie(checkout))
+  assert.equal((await me()).profile,null)
+  assert.equal((await back()).headers.get('location'),'/#connexion-erreur')
+  network.member=mockMember()
+  const next=await shopFlow(m,network,order,version)
+  const existing=await next()
+  assert.equal(existing.headers.get('location'),'/#compte-whop')
+  const buyer=authCookie(existing)
+  const account=await me(buyer)
+  assert(account.profile.access&&account.profile.viaWhop&&account.sales)
+  assert.equal(account.profile.phase,'trial')
+  assert.equal((await post(m,'/api/buy',{version,agree:true},buyer)).status,409)
+  assert(!network.calls.some(c=>c[2].includes('checkout_configurations')))
+  assert.equal(network.mail.length,0)
+ }finally{await m.dispose()}
+})
+test('Acheter : arrêt si le tarif, la disponibilité, la destination ou le montant réservé change',async()=>{
+ const {m,network}=make('private',origin,shopConfig)
+ try{
+  const {write,order}=await setShop(m,network)
+  network.offer.visibility='hidden'
+  assert.equal((await write()).status,409)
+  network.offer={...hosted}
+  const {version}=await json(await write())
+  for(const diff of [{renewal_price:9},{stock:0},{visibility:'hidden'},{purchase_url:'https://whop.com/checkout/plan_autre'},{purchase_url:'https://other.invalid/'}]){
+   const back=await shopFlow(m,network,order,version)
+   network.offer={...hosted,...diff}
+   assert.equal((await back()).headers.get('location'),'/#achat-indisponible')
+  }
+  network.offer={...hosted}
+  network.gross=Array.from({length:25},(_,i)=>({...mockPayment(),id:'pay_'+i}))
+  const full=await shopFlow(m,network,order,version)
+  assert.equal((await full()).headers.get('location'),'/#achat-indisponible')
+  assert(!network.calls.some(c=>c[2].includes('checkout_configurations')))
+ }finally{await m.dispose()}
+})

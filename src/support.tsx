@@ -6,8 +6,10 @@ import {ArrowUpRight,Mail} from 'lucide-react'
 
 export const supportActions=['Résilier votre contrat','Renoncer au contrat ici','Remboursement','Support']
 export function Contact({info}:any){
- const support=info?.support||contact.support
- return <p className="supportSignature"><b>{info?.director||contact.director}</b> · COMEBACK<br/><a className="link" href={'mailto:'+support}>{support}</a></p>
+ const {app}=ui()
+ const signed=info||app.info||contact
+ const support=signed.support||contact.support
+ return <p className="supportSignature"><b>{signed.director||contact.director}</b> · COMEBACK<br/><a className="link" href={'mailto:'+support}>{support}</a></p>
 }
 export function Policy({kind}:any){
  if(kind==='Résiliation')return <>
@@ -92,10 +94,23 @@ export function PublicNotice({kind}){
  </form>
 }
 
+export function Seller({terms=false,privacy=false}){
+ const {app}=ui(),f=app.info
+ if(!f?.company||app.private)return null
+ return <>
+  <h4>{tr('Vendeur')}</h4>
+  <p className="pre">{f.company} · {f.form}<br/>{f.address}<br/>{f.register}<br/>{f.vat}<br/>{f.phone} · {f.support}</p>
+  {privacy?<><h4>{tr('Données et finalités')}</h4><p className="pre">{f.data}</p><p className="pre">{f.transfers}</p></>:<>
+   <h4>{tr('Médiation')}</h4><p className="pre">{f.mediator}</p>
+   {terms&&<div className="box"><h4>{tr('Garantie légale de conformité')}</h4><p className="pre">{f.guarantee}</p></div>}
+  </>}
+ </>
+}
 export function Terms(){
- const {open}=ui()
+ const {open,app}=ui(),f=app.info||{}
  return <div className="stack law publicHelp">
   <Label>COMEBACK</Label><h2>{tr('Conditions générales de vente')}</h2>
+  <Seller terms/>
   <h4>{tr("Service et accès")}</h4>
   <p>{tr("COMEBACK propose des programmes Sport, Business et Total, un planning et un suivi de progression dans un navigateur récent connecté à Internet. Les rappels dépendent des autorisations de l’appareil. Aucun résultat sportif ou financier n’est garanti.")}</p>
   <p>{tr("La découverte sur cet appareil dure trois jours, sans carte. Elle prend fin sans débit. La connexion à Whop permet de retrouver un abonnement déjà souscrit.")}</p>
@@ -108,7 +123,7 @@ export function Terms(){
   <p>{tr("Si tu as expressément demandé que le service commence avant la fin du délai et que les conditions légales sont réunies, un montant proportionnel au service déjà fourni peut rester dû.")}</p>
   <button type="button" className="link" onClick={()=>open('legal','Renoncer au contrat ici')}>{tr('Renoncer au contrat ici')}</button>
   <h4>{tr('Modèle de rétractation')}</h4>
-  <p>{tr('À l’attention de')} {contact.director} · {contact.support}<br/>{tr('Je vous notifie ma rétractation du contrat d’abonnement COMEBACK.')} {tr("Indique ton nom, ton adresse, la date de souscription, la référence et la date de la demande. Signe si tu utilises un courrier papier.")}</p>
+  <p>{tr('À l’attention de')} {f.company||contact.director} · {f.address&&f.address+' · '}{f.support||contact.support}<br/>{tr('Je vous notifie ma rétractation du contrat d’abonnement COMEBACK.')} {tr("Indique ton nom, ton adresse, la date de souscription, la référence et la date de la demande. Signe si tu utilises un courrier papier.")}</p>
   <h4>{tr('Remboursement')}</h4><Policy kind="Remboursement"/>
   <button type="button" className="link" onClick={()=>open('legal','Remboursement')}>{tr('Remboursement')}</button>
   <h4>{tr('Garantie légale de conformité')}</h4>
@@ -123,8 +138,8 @@ export function HelpPage({name}:any){
  const kind=name==='Renoncer au contrat ici'?'Rétractation':name==='Résilier votre contrat'?'Résiliation':name
  return <div className="stack law publicHelp"><Label>COMEBACK</Label><h2>{tr(name)}</h2>
  {name==='Mentions légales'?<>
-  <h4>{tr('Édition et assistance')}</h4><Contact/>
-  <h4>{tr('Hébergement')}</h4><p>{contact.host}</p>
+  <Seller/><h4>{tr('Édition et assistance')}</h4><Contact/>
+  <h4>{tr('Hébergement')}</h4><p>{app.info?.host||contact.host}</p>
   <h4>{tr('Propriété intellectuelle')}</h4>
   <p>{tr('Tes notes et tes contenus restent les tiens. Les textes et les illustrations du site appartiennent à leurs titulaires respectifs. Les composants tiers restent soumis à leurs licences.')}</p>
  </>:<>

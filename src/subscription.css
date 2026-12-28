@@ -54,3 +54,11 @@
  .planSheet.stack {gap:12px}
  .planSheet p {font-size:14px;line-height:1.55}
 }
+.whopOrder {display:grid;gap:12px}
+.whopOrder .link {justify-content:center;text-align:center}
+.whopOrder .planHelp button {text-align:left;background:none}
+.whopOrder .btn {margin:0}
+.shopConsent {display:flex;align-items:flex-start;gap:12px;font-size:14px;line-height:1.55;cursor:pointer}
+.shopConsent input[type="checkbox"] {width:20px;height:20px;flex-shrink:0;margin:1px 0;accent-color:#ff853e;cursor:pointer}
+.shopAdmin .hint {display:block;line-height:1.65}
+.shopAdmin h3 {font-size:clamp(24px,6vw,32px)}

@@ -1,3 +1,4 @@
+import {Seller} from './support'
 import {SubscriptionLink} from './subscription'
 import {Contact,HelpPage,supportActions} from './support'
 import {tr,locale} from './locale.js'
@@ -73,8 +74,8 @@ export function CalendarReminder(){
 export function GuestInfo({name}:any){
  if(name==='CGV'||name==='Mentions légales'||supportActions.includes(name))return <HelpPage name={name}/>
  return <div className="stack"><Label>COMEBACK</Label><h2>{tr(name)}</h2>
- {name==='Confidentialité'?<><h4>{tr("Découverte sans compte")}</h4><p>{tr("Ton pseudo, ton parcours, tes résultats et tes notes restent dans le stockage de ce navigateur. Ils ne sont pas synchronisés avec un compte. Sur un appareil partagé, d’autres personnes peuvent y avoir accès.")}</p>
- <h4>{tr("Accès Whop et assistance")}</h4><p>{tr("Pour retrouver un abonnement, Whop communique ton identifiant à COMEBACK. Après vérification, ton parcours de membre peut être enregistré sur le serveur de COMEBACK chez Cloudflare. Tes données de découverte restent locales sauf si tu choisis de les importer.")}</p>
+ {name==='Confidentialité'?<><Seller privacy/><h4>{tr("Découverte sans compte")}</h4><p>{tr("Ton pseudo, ton parcours, tes résultats et tes notes restent dans le stockage de ce navigateur. Ils ne sont pas synchronisés avec un compte. Sur un appareil partagé, d’autres personnes peuvent y avoir accès.")}</p>
+ <h4>{tr("Accès Whop et assistance")}</h4><p>{tr('Avant un achat, ton identifiant Whop sert à vérifier si tu as déjà un abonnement. La demande d’accès est conservée 24 heures si elle ne se rattache à aucun compte.')}</p><p>{tr("Pour retrouver un abonnement, Whop communique ton identifiant à COMEBACK. Après vérification, ton parcours de membre peut être enregistré sur le serveur de COMEBACK chez Cloudflare. Tes données de découverte restent locales sauf si tu choisis de les importer.")}</p>
  <p>{tr("La session membre dure 30 jours au maximum. Le compte et les données de progression peuvent être supprimés dans le profil. Pour traiter une demande en ligne, COMEBACK conserve pendant un an le nom, l’e-mail, la référence de commande et le contenu transmis.")}</p>
  <p>{tr("Dans Profil, tu peux exporter ta progression ou l’effacer. La suppression des données du site la supprime aussi. Si tu utilises un autre navigateur ou installes l’application, le stockage peut être distinct.")}</p>
  <p>{tr("L’hébergement par Cloudflare implique le traitement des informations techniques de connexion, dont l’adresse IP. COMEBACK n’ajoute aucun traceur publicitaire. Un rappel exporté reste sous le contrôle de ton agenda.")}</p>

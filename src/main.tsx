@@ -45,7 +45,12 @@ function App(){
  const firstLoad=useRef(true)
  const openHelp=(v=app)=>{
   const result=location.hash
-  if(v.whopLogin&&['#compte-whop','#connexion-erreur','#connexion-annulee','#sans-abonnement'].includes(result)){
+  if(result==='#ventes'&&v.admin){
+   history.replaceState(null,'',location.pathname+location.search)
+   push([['admin',null]])
+   return
+  }
+  if(v.whopLogin&&['#compte-whop','#achat-indisponible','#connexion-erreur','#connexion-annulee','#sans-abonnement'].includes(result)){
    history.replaceState(null,'',location.pathname+location.search)
    if(result==='#compte-whop'&&v.profile?.viaWhop){
     if(v.profile.access)notify(tr("Bienvenue dans COMEBACK. Ton accès Whop est confirmé."))
