@@ -1,5 +1,5 @@
 import React from 'react'
-import {ArrowUpRight,Check,ChevronRight,CreditCard,LockKeyhole} from 'lucide-react'
+import {ArrowUpRight,Check,ChevronRight,CreditCard} from 'lucide-react'
 import {tr,locale} from './locale.js'
 import {Button,Label,ui} from './ui'
 import {manageLink} from './contact.js'
@@ -28,8 +28,11 @@ export function PlanAction({dialog=false}){
  const enter=name=>app.offer?leaveDiscovery(name):dialog?replace(name):open(name)
  const active=app.offer||app
  if(active.private||active.local||!active.sales)return <div className="planClosed">
-  <button type="button" className="btn" disabled><LockKeyhole size={17}/>{tr('S’abonner avec Whop')}</button>
-  <small>{app.private?tr('Accès privé · Aucun paiement'):tr('Paiement indisponible pour le moment.')}</small>
+  <small>{app.private?tr('Accès privé · Aucun paiement'):tr("Les nouvelles souscriptions sont fermées sur ce site.")}</small>
+  {active.whopLogin&&!active.private&&<>
+   <a className="btn secondary whopConnect" href="/connexion">{tr("Déjà abonné ? Connexion Whop")}<ArrowUpRight size={18}/></a>
+   <small>{tr("Whop confirme ton identité et ton accès. Aucun paiement à la connexion.")}</small>
+  </>}
  </div>
  if(app.capacity.full)return <Button onClick={()=>enter('signup')}>{tr('Voir la liste d’attente')}</Button>
  if(app.capacity.temporary)return <small>{tr('Les dernières places sont en cours de réservation. Réessaie dans quelques minutes.')}</small>
@@ -37,7 +40,7 @@ export function PlanAction({dialog=false}){
 }
 
 export function Subscription(){
- const {app,close,replace,leaveDiscovery}=ui(),a=app.profile
+ const {app,open,close,replace,leaveDiscovery}=ui(),a=app.profile
  const account=!app.local&&a
  const available=app.offer?.sales||(!app.local&&!app.private&&app.sales)
  const choose=()=>{
@@ -64,11 +67,26 @@ export function Subscription(){
   <PlanTerms/>
   {app.local&&<p>{tr('Après 3 jours sans carte, l’abonnement est nécessaire pour continuer ton parcours personnalisé.')}</p>}
   {available&&(app.whopTrial||app.offer?.whopTrial)&&<p>{tr('À la confirmation sur Whop, tu paies 0 € pendant 3 jours. Un moyen de paiement est demandé. Résilie avant la fin de l’essai pour éviter le premier débit.')}</p>}
+  <button className="link" type="button" onClick={()=>open('legal','CGV')}>{tr("Conditions de vente et remboursement")}</button>
   <PlanAction dialog/>
   {app.local&&!a&&<Button style="secondary" onClick={choose}>{tr('Essayer 3 jours sans carte')}</Button>}
   {app.local&&a&&<button className="link" onClick={close}>{tr('Retour à ma journée')}</button>}
   {available&&<button className="link" onClick={()=>app.offer?leaveDiscovery('login'):replace('login')}>{tr('J’ai déjà un compte')}</button>}
   <div className="planHelp"><button type="button" onClick={()=>replace('legal','Support')}>{tr('Support')}</button>
    <button type="button" onClick={()=>replace('legal','Résilier votre contrat')}>{tr('Résilier votre contrat')}</button></div>
+ </div>
+}
+
+export function SignInResult({status}){
+ const {close,replace}=ui()
+ const absent=status==='#sans-abonnement',cancelled=status==='#connexion-annulee'
+ return <div className="stack planSheet">
+  <Label>COMEBACK · WHOP</Label>
+  <h2>{absent?tr("Aucun abonnement actif"):cancelled?tr("Connexion annulée"):tr("Connexion interrompue")}</h2>
+  <p>{absent?tr("Aucun essai ni abonnement COMEBACK actif sur ce compte Whop. Si tu as déjà souscrit, vérifie l’adresse associée à ta commande."):tr("Aucun paiement lancé. Tu peux te reconnecter avec le compte Whop utilisé pour COMEBACK.")}</p>
+  {absent&&<a className="btn" href={manageLink(null)}>{tr('Voir mes commandes Whop')}<ArrowUpRight size={18}/></a>}
+  <a className="btn secondary" href="/connexion">{tr("Se connecter avec Whop")}</a>
+  <div className="planHelp"><button className="link" onClick={close}>{tr('Retour')}</button>
+   <button className="link" onClick={()=>replace('legal','Support')}>{tr('Support')}</button></div>
  </div>
 }

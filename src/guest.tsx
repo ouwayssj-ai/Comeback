@@ -71,9 +71,11 @@ export function CalendarReminder(){
  <small>{tr("Ouvre le fichier .ics dans ton agenda et confirme l’ajout. L’alerte dépend des réglages de ton agenda. Les notifications push ne sont pas activées en mode découverte.")}</small></div>
 }
 export function GuestInfo({name}:any){
- if(name==='Mentions légales'||supportActions.includes(name))return <HelpPage name={name}/>
+ if(name==='CGV'||name==='Mentions légales'||supportActions.includes(name))return <HelpPage name={name}/>
  return <div className="stack"><Label>COMEBACK</Label><h2>{tr(name)}</h2>
- {name==='Confidentialité'?<><p>{tr("Ton pseudo, ton parcours, tes résultats et tes notes restent dans le stockage de ce navigateur. Ils ne sont pas synchronisés avec un compte. Sur un appareil partagé, d’autres personnes peuvent y avoir accès.")}</p>
+ {name==='Confidentialité'?<><h4>{tr("Découverte sans compte")}</h4><p>{tr("Ton pseudo, ton parcours, tes résultats et tes notes restent dans le stockage de ce navigateur. Ils ne sont pas synchronisés avec un compte. Sur un appareil partagé, d’autres personnes peuvent y avoir accès.")}</p>
+ <h4>{tr("Accès Whop et assistance")}</h4><p>{tr("Pour retrouver un abonnement, Whop communique ton identifiant à COMEBACK. Après vérification, ton parcours de membre peut être enregistré sur le serveur de COMEBACK chez Cloudflare. Tes données de découverte restent locales sauf si tu choisis de les importer.")}</p>
+ <p>{tr("La session membre dure 30 jours au maximum. Le compte et les données de progression peuvent être supprimés dans le profil. Pour traiter une demande en ligne, COMEBACK conserve pendant un an le nom, l’e-mail, la référence de commande et le contenu transmis.")}</p>
  <p>{tr("Dans Profil, tu peux exporter ta progression ou l’effacer. La suppression des données du site la supprime aussi. Si tu utilises un autre navigateur ou installes l’application, le stockage peut être distinct.")}</p>
  <p>{tr("L’hébergement par Cloudflare implique le traitement des informations techniques de connexion, dont l’adresse IP. COMEBACK n’ajoute aucun traceur publicitaire. Un rappel exporté reste sous le contrôle de ton agenda.")}</p>
  <p>{tr('La langue sélectionnée reste enregistrée dans le navigateur. Les messages envoyés au support servent à traiter ta demande. Pour tes droits sur les données, écris au contact ci-dessous. Tu peux aussi saisir la')} <a className="link" href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noreferrer">CNIL</a>.</p></>:<>

@@ -123,7 +123,7 @@ async function refresh(db,a,manual){
   db.run('UPDATE accounts SET wid=?,mid=?,active=?,manage=?,paid=COALESCE(paid,?) WHERE uid=?',m.user_id,m.id,active?1:0,whopUrl(m.manage_url)?m.manage_url:null,paidAt,a.uid)
   db.run('INSERT OR REPLACE INTO whop_status VALUES(?,?,?,?,?)',a.uid,phase,active?Date.parse(m.current_period_end):0,now,m.cancel_at_period_end?1:0)
   if(phase==='invalid')db.set('billing-warning',{at:now,reason:'receipt-not-confirmed'})
-  const queue=(name,proof)=>db.run('INSERT OR IGNORE INTO outbound_mail(k,uid,kind,created) VALUES(?,?,?,?)',sha(name+':'+proof),a.uid,name,now)
+  const queue=(name,proof)=>current.email&&db.run('INSERT OR IGNORE INTO outbound_mail(k,uid,kind,created) VALUES(?,?,?,?)',sha(name+':'+proof),a.uid,name,now)
   if(phase!=='trial')db.run("UPDATE outbound_mail SET next=-1 WHERE uid=? AND kind='trial'",a.uid)
   if(!active)db.run("UPDATE outbound_mail SET next=-1 WHERE uid=? AND kind='welcome'",a.uid)
   if(phase==='trial')queue('trial',m.id)

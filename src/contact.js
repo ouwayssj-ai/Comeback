@@ -5,7 +5,7 @@ export const orders='https://whop.com/@me/settings/orders/'
 const pages=new Map([
  ['#support','Support'],['#resiliation','Résilier votre contrat'],['#retractation','Renoncer au contrat ici'],
  ['#remboursement','Remboursement'],['#mentions-legales','Mentions légales'],
- ['#confidentialite','Confidentialité'],['#conditions','Conditions d’utilisation']
+ ['#confidentialite','Confidentialité'],['#conditions','Conditions d’utilisation'],['#cgv','CGV']
 ])
 export const supportPage=hash=>pages.get(hash)
 export function manageLink(raw){

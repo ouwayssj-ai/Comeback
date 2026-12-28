@@ -19,7 +19,9 @@
 .planSheet .planPrice strong {font-size:44px}
 .planSheet .planPrice span {font-size:14px}
 .planClosed {display:grid;gap:10px}
-.planClosed>.btn:disabled {margin:0;transform:none;opacity:1;color:#e0d9d4;background:#ffffff0a;border:1px solid #ffffff24;gap:10px;box-shadow:none}
+.planClosed .whopConnect {margin:0;white-space:normal;text-align:center;line-height:1.35;gap:8px;min-height:50px;text-decoration:none}
+.planClosed .whopConnect svg {flex-shrink:0}
+.planClosed .whopConnect:hover {border-color:#ff9557}
 .planClosed small {text-align:center;color:#cec9c6;font-size:13px}
 .planSheet>.link {align-self:center;justify-content:center}
 .planHelp {display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding-top:7px;border-top:1px solid #ffffff15}
