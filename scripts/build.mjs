@@ -1,8 +1,11 @@
 import {build} from 'esbuild'
-import {cp,rm,readFile} from 'node:fs/promises'
+import {cp,rm,readFile,writeFile} from 'node:fs/promises'
 import sharp from 'sharp'
 await rm('dist',{recursive:true,force:true})
 await cp('public','dist',{recursive:true})
+const manifest=JSON.parse(await readFile('public/app.webmanifest','utf8'))
+// Same app ID and scope in both languages to avoid splitting installed apps.
+await writeFile('dist/app-en.webmanifest',JSON.stringify({...manifest,lang:'en'}))
 const mark=await readFile('public/mark.svg','utf8')
 const inner=mark.replace(/^[\s\S]*?<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'')
 const wrap=(body,bg='',size=128,inset=10)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="${size}" height="${size}">${bg}<svg x="${inset}" y="${(128-(128-2*inset)*128/128)/2}" width="${128-2*inset}" height="${(128-2*inset)*128/128}" viewBox="0 0 128 128">${body}</svg></svg>`

@@ -7,8 +7,9 @@ import {join,extname} from 'node:path'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {guest} from '../server/discovery.js'
+import {contact} from '../src/contact.js'
 
-async function exercise(){
+async function exercise(supportEmail){
  const pause=n=>new Promise(r=>setTimeout(r,n))
  const one=q=>document.querySelector(q)
  const wait=async q=>{
@@ -19,7 +20,18 @@ async function exercise(){
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value').set.call(el,text)
   el.dispatchEvent(new Event('input',{bubbles:true}));await pause(60)
  }
- const clickText=async (q,t)=>{
+ const run=Number(sessionStorage.run||0),track=run%3
+ const lang=run<3?'fr':'en'
+ const labels={
+  'Démarrer la séance':'Start workout','Pause':'Pause','Reprendre':'Resume',
+  'Terminer ma séance':'Finish workout','Valider ma séance':'Complete workout',
+  'Ouvrir ma mission Business':'Open my Business mission',
+  'Enregistrer le brouillon et quitter':'Save draft and exit',
+  'Reprendre mon brouillon':'Resume my draft','Valider la mission':'Complete mission',
+  'Retour à ma journée':'Back to today','Voir mes progrès':'View my progress','Planning':'Schedule'
+ }
+ const clickText=async (q,label)=>{
+  const t=lang==='fr'?label:labels[label]
   for(let n=0;n<100;n++){
    const btn=[...document.querySelectorAll(q)].find(el=>el.textContent.trim()===t&&!el.disabled)
    if(btn){btn.click();await pause(80);return}
@@ -29,12 +41,47 @@ async function exercise(){
  }
  const fit=()=>{if(document.documentElement.scrollWidth>innerWidth+3||[...document.querySelectorAll('dialog[open]')].some(el=>el.scrollWidth>el.clientWidth+3))throw Error('Débordement sur écran mobile')}
  const result=msg=>fetch('/__result',{method:'POST',body:msg})
- const track=Number(sessionStorage.track||0)
+
  try{
-  if(track===3)return result('OK')
+  if(run===6)return result('OK')
   if(!sessionStorage.created){
    await wait('.offerHero .btn')
-   if(one('.landing').innerText.includes('Connexion'))throw Error('Connexion privée affichée')
+   const picker=await wait('.languagePicker select')
+   picker.value=lang
+   picker.dispatchEvent(new Event('change',{bubbles:true}))
+   await pause(80)
+   if(document.documentElement.lang!==lang||localStorage.getItem('comeback:language:1')!==lang)throw Error('Langue non enregistrée')
+   if(track===0){
+    for(const key of ['resiliation','retractation','remboursement','support']){
+     location.hash=key
+     const panel=await wait('.publicHelp')
+     if(!panel.innerText.includes(supportEmail))throw Error('Assistance absente')
+     if(key==='resiliation'&&one('.supportPortal a')?.href!=='https://whop.com/@me/settings/orders/')throw Error('Portail Whop absent')
+     if(key==='retractation'&&!panel.innerText.includes(lang==='en'?'14 days':'14 jours'))throw Error('Délai absent')
+     fit()
+     one('dialog .iconbtn').click()
+     await pause(90)
+    }
+    const manifest=await (await fetch(one('link[rel=manifest]').href)).json()
+    if(manifest.lang!==lang||manifest.id!=='/'||manifest.scope!=='/'||manifest.display!=='standalone')throw Error('Manifeste incorrect')
+    one('.actions button.outline').click()
+    await wait('.installGuide')
+    const devices=one('.deviceLine select')
+    // A native browser prompt takes priority when the platform offers it.
+    if(devices)for(const [index,browser] of [[0,'Chrome'],[1,'Safari']]){
+     devices.value=String(index)
+     devices.dispatchEvent(new Event('change',{bubbles:true}))
+     await pause(80)
+     if(!one('.installSteps').innerText.includes(browser)||document.querySelectorAll('.installSteps li').length!==3)throw Error('Étapes d’installation incorrectes')
+     fit()
+    }
+    one('dialog[open] .iconbtn').click()
+    await pause(80)
+   }
+   const text=one('.landing').innerText
+   if(!text.includes(lang==='en'?'€3.99':'3,99 €'))throw Error('Prix absent')
+   if(!one('.offerHero .btn').textContent.includes(lang==='en'?'Choose my path':'Choisir mon parcours'))throw Error('Langue incorrecte')
+   if(/Connexion|Sign in/.test(text))throw Error('Connexion privée affichée')
    fit()
    one('.offerHero .btn').click()
    one('.route.r'+track).click()
@@ -44,6 +91,7 @@ async function exercise(){
    if(!form.checkValidity())throw Error('Formulaire invalide')
    form.requestSubmit()
    const action=await wait('.nextAction .btn')
+   if(lang==='en'&&/Écoute|Reprise|séance|Bonjour|mission du jour|projet/.test(one('.dash').innerText))throw Error('Traduction incomplète')
    fit()
    if(!!one('.upNext')!==(track===2))throw Error('Nombre de missions')
    action.click()
@@ -77,6 +125,7 @@ async function exercise(){
    sessionStorage.created='yes'
   }else{
    await clickText('.nextAction button','Voir mes progrès')
+   if(document.documentElement.lang!==lang)throw Error('Langue perdue au rechargement')
    await clickText('.dash nav button','Planning')
    await wait('.sevenDays')
    fit()
@@ -84,15 +133,15 @@ async function exercise(){
    one('.avatar').click()
    const details=await wait('.userProfile details')
    details.open=true
-   if(!details.textContent.includes('Exporter ma progression'))throw Error('Profil incomplet')
+   if(!details.textContent.includes(lang==='fr'?'Exporter ma progression':'Export my progress'))throw Error('Profil incomplet')
    one('.danger').click()
    await wait('.row .danger')
-   sessionStorage.track=String(track+1);sessionStorage.removeItem('created')
+   sessionStorage.run=String(run+1);sessionStorage.removeItem('created')
    one('.row .danger').click()
    return
   }
   location.reload()
- }catch(e){await result('Parcours '+track+' : '+e.message)}
+ }catch(e){await result('Parcours '+lang+' '+track+' : '+e.message)}
 }
 
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.webmanifest':'application/manifest+json'}
@@ -113,20 +162,20 @@ const server=createServer(async(req,res)=>{
   const file=path==='/'?'/index.html':path
   const body=await readFile('dist'+file)
   res.setHeader('content-type',types[extname(file)]||'application/octet-stream')
-  res.end(path==='/'?body.toString().replace('</body>','<script>('+exercise.toString()+')()</script></body>'):body)
+  res.end(path==='/'?body.toString().replace('</body>','<script>('+exercise.toString()+')('+JSON.stringify(contact.support)+')</script></body>'):body)
  }catch{res.writeHead(404);res.end()}
 })
 const profile=await mkdtemp(join(tmpdir(),'comeback-browser-'))
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
 const child=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--disable-sync','--window-size=390,844','--user-data-dir='+profile,'http://127.0.0.1:'+server.address().port+'/'],{stdio:'ignore'})
-const timeout=setTimeout(()=>finish('Délai dépassé'),65000)
+const timeout=setTimeout(()=>finish('Délai dépassé'),105000)
 child.on('error',()=>finish('Chrome absent'))
 child.on('exit',code=>finish('Chrome a quitté avec le code '+code))
 try{
  const message=await completed
  if(message!=='OK')throw Error('Test navigateur : '+message)
- console.log('Chrome : trois parcours, chrono, brouillon, enchaînement, ascension, planning, persistance et suppression OK')
+ console.log('Chrome : trois parcours FR + EN, tarif, langue, installation, support, résiliation, rétractation, chrono, brouillon, enchaînement, ascension, planning, persistance et suppression OK')
 }finally{
  clearTimeout(timeout)
  if(child.exitCode===null){child.kill();await once(child,'close').catch(()=>{})}

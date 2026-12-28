@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import {contact,orders} from '../src/contact.js'
 import {checkWhop} from './whop-check.mjs'
 import {spawnSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
@@ -40,10 +41,13 @@ const publicCheck=async()=>{
  if(!profile.ok||profile.headers.has('set-cookie')||!profile.headers.get('cache-control')?.includes('no-store'))throw Error('Démarrage visiteur indisponible')
  const v=await profile.json()
  if(v.local!==true||v.admin!==false||v.sales!==false||v.profile!==null||Object.keys(v.info).length)throw Error('Profil public incorrect')
- for(const [path,type] of Object.entries({'/app.js':'javascript','/app.css':'css','/sw.js':'javascript','/hero.webp':'image/webp','/launch.webp':'image/webp','/app.webmanifest':'json','/mark.svg':'image/svg','/badge-v4.png':'image/png','/maskable-v4-512.png':'image/png'})){
+ for(const [path,type] of Object.entries({'/app.js':'javascript','/app.css':'css','/sw.js':'javascript','/hero.webp':'image/webp','/launch.webp':'image/webp','/app.webmanifest':'json','/app-en.webmanifest':'json','/mark.svg':'image/svg','/badge-v4.png':'image/png','/maskable-v4-512.png':'image/png'})){
   const r=await get(path)
   if(r.status!==200||!r.headers.get('content-type')?.includes(type))throw Error('Ressource invalide '+path+' '+r.status)
-  await r.body?.cancel()
+  if(path==='/app.js'){
+   const app=await r.text()
+   if(![contact.support,orders,'#resiliation','#retractation','#remboursement','#support'].every(v=>app.includes(v)))throw Error('Mise à jour des accès au support en attente')
+  }else await r.body?.cancel()
  }
  for(const path of ['/owner','/api/admin','/api/checkout','/api/export']){
   const r=await get(path)

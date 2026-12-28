@@ -64,14 +64,14 @@ export async function probePush(key,origin){
  const sub={endpoint:'https://fcm.googleapis.com/fcm/send/comeback-diagnostic-invalid-subscription',keys:{p256dh:b64(await crypto.subtle.exportKey('raw',pair.publicKey)),auth:b64(crypto.getRandomValues(new Uint8Array(16)))}}
  try{return {status:await push(key,sub,origin,'Diagnostic technique','diagnostic')}}catch(e){return {stage:e.stage||'UNKNOWN',reason:e.reason||'OTHER'}}
 }
-export function readyReminders(s,now){
+export function readyReminders(s,now,lang='fr'){
  const tz=s.p.tz,d=day(now,tz)
  const local=new Intl.DateTimeFormat('fr-FR',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now)
  const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3))
  return s.p.reminders.flatMap((time,i)=>{
   const delta=mins(local)-mins(time)
   if(!time||delta<0||delta>=10)return []
-  const body=notification(s,d,i)
+  const body=notification(s,d,i,lang)
   return body?[{tag:d+'-'+i,body}]:[]
  })
 }

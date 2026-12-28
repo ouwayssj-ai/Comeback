@@ -383,3 +383,135 @@ test('Le fournisseur refuse un e-mail, le lien devient invalide et l’administr
   assert.equal(network.mail.length,2)
  }finally{await m.dispose()}
 })
+
+test('Compte anglais, confirmation et réinitialisation à usage unique, préférence protégée',async()=>{
+ const {m,network}=make('production','',automatic)
+ try{
+  const owner=cookie(await unlock(m,fakeOwner))
+  const info=Object.fromEntries(fields.map(k=>[k,'test@example.invalid']))
+  assert.equal((await post(m,'/api/admin',{info},owner)).status,200)
+  const email='english-test@example.invalid'
+  const sent=async n=>{await ready(()=>network.mail.length>=n);return network.mail[n-1]}
+  assert.equal((await post(m,'/api/language',{lang:'en'})).status,401)
+  assert.equal((await post(m,'/api/signup',{email,agree:true,lang:'en'})).status,200)
+  const verify=await sent(1)
+  assert.match(verify.html,/Confirm my email/)
+  assert.match(verify.text,/works once and expires in 15 minutes/)
+  const code=verify.text.match(/\/\?lang=en#verify=([A-Za-z0-9_-]{32})/)[1]
+  const payload={code,agree:true,password:fakePass}
+  const signed=await post(m,'/api/verify',payload)
+  assert.equal(signed.status,200)
+  assert.equal((await post(m,'/api/verify',payload)).status,400)
+  const cookies=cookie(signed)
+  const me=async s=>(await json(await call(m,'/api/me',{cookies:s}))).profile
+  assert.equal((await me(cookies)).lang,'en')
+  assert.equal((await post(m,'/api/language',{lang:'de'},cookies)).status,400)
+  assert.equal((await call(m,'/api/language',{method:'POST',cookies,body:{lang:'fr'},headers:{Origin:'https://foreign.invalid'}})).status,403)
+  assert.equal((await me(cookies)).lang,'en')
+  await post(m,'/api/forgot',{email})
+  const reset=await sent(2)
+  assert.match(reset.html,/Choose a new password/)
+  const resetCode=reset.text.match(/\/\?lang=en#reset=([A-Za-z0-9_-]{32})/)[1]
+  const update={email,password:'another-test-password',code:resetCode,lang:'en'}
+  const changed=await post(m,'/api/reset',update)
+  assert.equal(changed.status,200)
+  assert.equal((await sent(3)).subject,'Password changed')
+  assert.equal((await post(m,'/api/reset',update)).status,400)
+  assert.equal(await me(cookies),null)
+  assert.equal((await post(m,'/api/language',{lang:'fr'},cookie(changed))).status,200)
+  const login=await post(m,'/api/login',{email,password:update.password})
+  assert.equal((await me(cookie(login))).lang,'fr')
+ }finally{await m.dispose()}
+})
+
+test('Un échec push ne modifie aucun horaire, un succès lie le bon appareil sans révéler son adresse',async()=>{
+ const {m,network}=make()
+ try{
+  const screen=await call(m,'/owner',{headers:{'Accept-Language':'en-US'}})
+  assert.match(await screen.text(),/Private access/)
+  const g=cookie(await unlock(m,fakeTester))
+  const signup=await post(m,'/api/signup',{email:'schedule@example.invalid',password:fakePass,agree:true},g)
+  const cookies=g+'; '+cookie(signup)
+  const profile=async()=>(await json(await call(m,'/api/me',{cookies}))).profile
+  const state=fresh({...newProfile('2026-12-28','Europe/Paris'),name:'Noa'})
+  assert.equal((await post(m,'/api/state',{revision:0,state},cookies)).status,200)
+  const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits'])
+  const sub={endpoint:'https://fcm.googleapis.com/fcm/send/test-only',keys:{auth:Buffer.alloc(16,3).toString('base64url'),p256dh:Buffer.from(await crypto.subtle.exportKey('raw',pair.publicKey)).toString('base64url')}}
+  const settings={sub,revision:1,tz:'Europe/London',times:['08:15','','17:30','21:00'],lang:'en'}
+  const subscribe=changes=>post(m,'/api/subscribe',{...settings,...changes},cookies)
+  assert.equal((await subscribe({revision:0})).status,409)
+  assert.equal((await subscribe({times:['12:30','','12:30','']})).status,400)
+  assert(!network.calls.some(x=>x[1]==='fcm.googleapis.com'))
+  network.pushCode=503
+  assert.equal((await subscribe()).status,502)
+  const old=await profile()
+  assert.equal(old.device,false)
+  assert.equal(old.revision,1)
+  assert.deepEqual(old.state.p.reminders,state.p.reminders)
+  network.pushCode=201
+  assert.equal((await subscribe()).status,200)
+  const updated=await profile()
+  assert.equal(updated.device,true)
+  assert.equal(updated.deviceHash,digest(sub.endpoint))
+  assert(!JSON.stringify(updated).includes(sub.endpoint))
+  assert.equal(updated.revision,2)
+  assert.deepEqual(updated.state.p.reminders,settings.times)
+  assert.equal(updated.state.p.tz,settings.tz)
+  assert.equal(updated.lang,'en')
+ }finally{await m.dispose()}
+})
+
+test('Résiliation Whop en fin d’essai, maintien de l’accès puis fermeture sans débit ni nouvelle commande',async()=>{
+ const {m,network}=make('production','',automatic)
+ try{
+  const email='cancel-test@example.invalid'
+  const cookies=await setupSync(m,network,email)
+  const me=async()=>(await json(await call(m,'/api/me',{cookies}))).profile
+  const verify=async()=>{const r=await post(m,'/api/restore',{},cookies);assert.equal(r.status,200);return me()}
+  const manage='https://whop.com/billing/manage/mber_1/'
+  network.customers=[{id:'mber_1',account_id:env.WHOP_ACCOUNT,email,user:{id:'user_1'}}]
+  network.member={...mockMember(),manage_url:manage,cancel_at_period_end:false}
+  const before=await verify()
+  assert.equal(before.manage,manage)
+  assert.equal(before.cancelAtEnd,false)
+  assert.equal(before.access,true)
+  const request={kind:'Résiliation',body:'Test',confirm:true}
+  assert.equal((await post(m,'/api/ticket',{...request,confirm:false},cookies)).status,400)
+  const r=await post(m,'/api/ticket',request,cookies)
+  const response=await json(r)
+  assert.equal(response.acknowledged,true)
+  assert.match(response.receipt,/Résiliation/)
+  assert.equal((await me()).cancelAtEnd,false)
+  assert(network.mail.some(v=>v.to.includes(email)&&v.text===response.receipt))
+  assert(network.mail.some(v=>v.to.includes('test@example.invalid')&&v.text===response.receipt))
+  network.member.cancel_at_period_end=true
+  const pending=await verify()
+  assert(pending.cancelAtEnd&&pending.access)
+  assert.equal(pending.endsAt,Date.parse(network.member.current_period_end))
+  assert.equal((await post(m,'/api/checkout',{agree:true},cookies)).status,403)
+  network.member.status='canceled'
+  const end=await verify()
+  assert(!end.access);assert.equal(end.phase,'closed')
+  assert.equal(end.paid,null)
+  assert.equal((await post(m,'/api/checkout',{agree:true},cookies)).status,409)
+  assert(!network.calls.some(([method,host])=>host==='api.whop.com'&&method==='POST'))
+ }finally{await m.dispose()}
+})
+
+test('Un échec de courriel conserve la rétractation et son accusé sans déclarer un remboursement',async()=>{
+ const {m,network}=make('production','',automatic)
+ try{
+  const cookies=await setupSync(m,network,'notice@example.invalid')
+  network.reject=true
+  const payload={kind:'Rétractation',body:'Example',confirm:true,lang:'en'}
+  assert.equal((await post(m,'/api/ticket',payload)).status,401)
+  const r=await post(m,'/api/ticket',payload,cookies)
+  const res=await json(r)
+  assert.equal(r.status,200);assert.equal(res.acknowledged,false)
+  assert.match(res.receipt,/Withdrawal/)
+  const data=await json(await post(m,'/api/export',{},cookies))
+  assert.equal(data.requests.length,1)
+  assert.equal(data.requests[0].kind,'Rétractation')
+  assert(!network.calls.some(([method,host])=>host==='api.whop.com'&&method==='POST'))
+ }finally{await m.dispose()}
+})

@@ -134,10 +134,19 @@ async function refresh(db,a,manual){
  db.ctx.waitUntil(db.schedule().then(()=>db.deliver()))
  return ok
 }
-export function messageFor(kind,origin){
+export function messageFor(kind,origin,lang='fr'){
+ if(lang==='en'){
+  switch(kind){
+   case 'trial':return ['Your COMEBACK trial is active','Find your trial end date in Profile. Unless you cancel on Whop before the trial ends, you’ll pay €3.99 including tax every 30 days.\n\n'+origin]
+   case 'welcome':return ['Welcome to COMEBACK',welcomeEnglish+'\n\nYour €3.99 payment including tax is confirmed. Manage your subscription in Profile.\n'+origin]
+   case 'refund':return ['Refund confirmed · COMEBACK','Whop confirmed your €3.99 refund. Processing time depends on your payment method. Check your renewal separately on Whop.\n\n'+origin]
+  }
+ }
  switch(kind){
  case 'trial':return ['Ton essai COMEBACK est activé','Ton accès est ouvert. Retrouve la date de fin dans ton profil. Si tu conserves ton abonnement, le tarif est de 3,99 € TTC tous les 30 jours. Tu peux arrêter le renouvellement dans Whop avant la fin de l’essai.\n\n'+origin]
  case 'welcome':return ['Bienvenue dans COMEBACK',welcome+'\n\nTon paiement de 3,99 € TTC est confirmé. Tu peux gérer ton abonnement depuis ton profil.\n'+origin]
  case 'refund':return ['Remboursement confirmé · COMEBACK','Whop a confirmé le remboursement de 3,99 €. Le délai d’apparition sur ton compte dépend du moyen de paiement. Vérifie séparément le renouvellement dans Whop.\n\n'+origin]
  }
 }
+
+export const welcomeEnglish='Welcome to COMEBACK!\n\nChoose Sport, Business or Total. Set a goal you care about and schedule your first session. Open Today to start your first mission. If your plans change, try the shorter version.\n\nOne step is enough to get started again.'

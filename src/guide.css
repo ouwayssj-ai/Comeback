@@ -221,3 +221,73 @@
 .reminderSwitch[aria-checked=true] span {transform:translateX(20px);background:#20120a}
 .reminderGuide button.link {justify-content:center;min-height:43px}
 @media(max-width:370px){.reminderGuide .timeRow {gap:6px}.timeRow label {font-size:13px}}
+
+/* Never move focus or remount the active form when the language changes. */
+label.languagePicker {
+ display:inline-flex;position:relative;align-items:center;justify-content:center;gap:8px;
+ min-height:44px;padding:0 12px;border:1px solid #ffffff2a;border-radius:14px;
+ font-size:15px;font-weight:700;color:#faf8f5;background:#18181be8;white-space:nowrap;cursor:pointer
+}
+.languagePicker svg:first-child {color:var(--a)}
+.languagePicker select {
+ position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;padding:0;
+ font-size:16px;cursor:pointer
+}
+.languagePicker:focus-within,.pushEdit:focus-visible {outline:3px solid var(--a);outline-offset:3px}
+.languagePicker.compact {gap:5px;font-size:13px;border:0;padding:0 6px;background:#0a090963}
+.languagePicker.compact svg:last-of-type {display:none}
+.top .languagePicker {margin-top:12px}
+.deviceLine,.pushEdit,.reminderStatus {display:flex;align-items:center;gap:12px}
+.deviceLine,.pushEdit {justify-content:space-between}
+.deviceLine select {min-height:44px;width:auto;max-width:60%;font-size:16px;margin:0}
+.reminderStatus svg,.pushEdit b {color:var(--a);flex-shrink:0}
+.pushEdit {min-height:52px;padding:10px 12px;font-size:14px;text-align:left;background:#ffffff09;border-radius:13px;border:1px solid #ffffff21}
+.pushEdit span {font-variant-numeric:tabular-nums}
+.installGuide .installSteps {margin:0}
+.installGuide li span {line-height:1.55}
+.wizard,.dash .inner,.installGuide,.reminderGuide,.legal {overflow-wrap:anywhere}
+.wizard input,.wizard select,.wizard textarea {min-width:0}
+html[lang=en] .landing .heroin h1 {font-size:clamp(58px,6.35vw,108px)}
+@media(max-width:1100px){
+ .hero header .actions,.dash header .actions {gap:12px}
+ .hero header nav,.dash header nav {gap:14px}
+}
+@media(max-width:720px){
+ .hero header .actions,.dash header .actions {gap:7px}
+ .hero .actions .outline {padding:0 8px;min-height:44px}
+ .hero .actions .outline span {display:none}
+ .dash header .actions>.iconbtn {width:40px}
+ .languagePicker.compact {padding:0 3px}
+ html[lang=en] .landing .heroin h1 {font-size:clamp(42px,12.5vw,71px)}
+}
+@media(max-width:455px){
+ .hero header .actions:has(>button:not(.outline):not(.hamb)) {gap:6px}
+ .hero header:has(.actions>button:not(.outline):not(.hamb)) .logo {font-size:22px;gap:4px}
+ .hero header:has(.actions>button:not(.outline):not(.hamb)) .logo img {width:29px;height:29px}
+ .wizard>.row .logo {font-size:22px;gap:3px}
+ .wizard>.row .logo img {width:29px;height:29px}
+ .wizard>.row {gap:4px}
+ .wizard .backTrack {font-size:13px}
+}
+@media(max-width:375px){
+ .languagePicker.compact svg {display:none}
+ .languagePicker.compact {min-width:34px}
+ .hero header .actions,.dash header .actions {gap:5px}
+ .hero header .logo,.dash header .logo {font-size:22px}
+ .hero header .logo img,.dash header .logo img {width:27px;height:27px}
+ .hero header .actions .outline {padding:0;min-width:28px;width:28px;justify-content:center}
+ .hero header:has(.actions>button:not(.outline):not(.hamb)) .logo,.wizard>.row .logo {font-size:19px}
+ .wizard .pickerLine {grid-template-columns:1fr}
+ .wizard .group .choices:not(.zonePills) button {white-space:normal}
+ .installGuide .deviceLine {display:grid;gap:6px}
+ .deviceLine select {width:100%;max-width:none}
+}
+
+/* Account help stays accessible before sign-in and on narrow displays. */
+.supportSignature {overflow-wrap:anywhere}
+.law .supportSignature .link,.law .supportLinks button.link {min-height:44px;display:inline-flex;align-items:center}
+.supportLinks {display:flex;flex-direction:column;align-items:flex-start;border-top:1px solid #ffffff26;padding-top:12px}
+.supportLinks button {text-align:left}
+.supportPortal .btn {text-decoration:none;justify-content:center;text-align:center;gap:12px;line-height:1.35;height:auto;min-height:54px}
+.supportPortal small {display:block}
+.publicHelp h2 {overflow-wrap:anywhere;font-size:clamp(34px,8vw,48px)}

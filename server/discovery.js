@@ -1,6 +1,6 @@
 // Public assets have no account data. Never proxy an arbitrary private path.
 const files=new Set([
- '/', '/index.html', '/app.js', '/app.css', '/app.webmanifest', '/sw.js',
+ '/', '/index.html', '/app.js', '/app.css', '/app.webmanifest','/app-en.webmanifest', '/sw.js',
  '/brand.svg','/mark.svg','/icon192.png','/icon512.png','/robots.txt',
  '/hero.webp','/launch.webp','/paths.webp','/mountain.webp','/dawn.webp','/climb-ridge.webp'
 ])

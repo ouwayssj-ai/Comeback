@@ -44,8 +44,10 @@ export async function whop(e,route,body,idempotencyKey){
 }
 export const whopUrl=url=>{try{let u=new URL(url);return /^https:$/.test(u.protocol)&&!u.username&&!u.password&&!u.port&&/(^|\.)whop\.com$/.test(u.hostname)&&!/fondateur/i.test(decodeURIComponent(u.href))}catch{return false}}
 export function memberOK(m,e){return !!m&&m.product_id===e.WHOP_PRODUCT&&m.variant_id===e.WHOP_VARIANT&&(m.account_id||m.account?.id)===e.WHOP_ACCOUNT&&/^user_\w+$/.test(m.user_id)&&/^mem_\w+$/.test(m.id)}
-export function gatePage(bad=false){
- return new Response(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accès privé · COMEBACK</title><style>
+export function gatePage(bad=false,lang='fr'){
+ const en=lang==='en'
+ const title=en?'Private access':'Accès privé'
+ return new Response(`<!doctype html><html lang="${en?'en':'fr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · COMEBACK</title><style>
  *{box-sizing:border-box}body{display:grid;place-items:center;min-height:100svh;margin:0;background:radial-gradient(ellipse at 75% 110%,#462512,transparent 58%),#0c0c0d;color:#fff;font:16px system-ui}
  main{width:min(415px,90%);padding:36px 26px;background:#151515;border-radius:22px;border:1px solid #343331;box-shadow:0 40px 90px #07070780}
  strong{font:italic 1000 23px system-ui;letter-spacing:-1px}i{color:#ff7528}h1{font-size:30px;margin:36px 0 8px;letter-spacing:-1.3px}p,label{color:#c4c4c4;font-size:15px;line-height:1.55}input,button{width:100%;border-radius:11px;font-size:16px;padding:16px}input{margin:8px 0 18px;background:#090909;color:white;border:1px solid #555;outline-color:#ff7528}button{background:#ff7225;color:#100b09;border:none;font-weight:800;cursor:pointer}form{margin-top:24px}
@@ -55,6 +57,6 @@ export function gatePage(bad=false){
 <circle fill="#fff9f3" cx="65" cy="38" r="8.5"/>
 <path fill="#fff9f3" d="M27 89 46 64 34 66l8-12 16-6q5-2 10 1l8 3 19-17 8-2-2 8-24 24-12-4-6 7 11 4-17 17-11 1 11-12-5-2-14 17Z"/>
 </svg>
- COMEBACK</strong><h1>Accès privé</h1><p>Utilise ton code d’accès personnel pour ouvrir l’application sur cet appareil.</p>
- <form action="/unlock" method="post"><label>Code d’accès<input name="key" type="password" maxlength="96" required autocomplete="current-password"></label>${bad?'<p role="alert">Code incorrect. Vérifie que tu as copié le code complet.</p>':''}<button>Ouvrir COMEBACK →</button></form></main></body></html>`,{status:401,headers:{'Content-Type':'text/html;charset=UTF-8'}})
+ COMEBACK</strong><h1>${title}</h1><p>${en?'Use your personal access code to open COMEBACK on this device.':'Utilise ton code d’accès personnel pour ouvrir l’application sur cet appareil.'}</p>
+ <form action="/unlock" method="post"><input type="hidden" name="lang" value="${en?'en':'fr'}"><label>${en?'Access code':'Code d’accès'}<input name="key" type="password" maxlength="96" required autocomplete="current-password"></label>${bad?'<p role="alert">'+(en?'Invalid code. Check that you copied the whole code.':'Code incorrect. Vérifie que tu as copié le code complet.')+'</p>':''}<button>${en?'Open':'Ouvrir'} COMEBACK →</button></form><p><a style="color:#ff985b" href="/owner?lang=${en?'fr':'en'}" lang="${en?'fr':'en'}">${en?'Français':'English'}</a></p></main></body></html>`,{status:401,headers:{'Content-Type':'text/html;charset=UTF-8'}})
 }
