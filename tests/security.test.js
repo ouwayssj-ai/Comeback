@@ -81,7 +81,7 @@ const make=(mode='private',publicOrigin='',overrides={})=>{
   }
   throw Error('Aucun réseau réel autorisé dans les tests')
  }
- const options={name:'audit',rootPath:dir,modules:true,scriptPath:'worker.mjs',compatibilityDate:'2026-12-01',compatibilityFlags:['nodejs_compat'],bindings:{...env,PUBLIC_ORIGIN:publicOrigin,MODE:mode,SALES:mode==='private'?'off':'on',PAYMENT_RECONCILIATION:'on',PRIVATE_DIGEST:digest(fakeOwner),TESTER_DIGEST:digest(fakeTester),WHOP_CHECKOUT_API_KEY:'fake',WHOP_PRODUCTS_API_KEY:'fake',WHOP_WEBHOOK_SECRET:secret,BREVO_API_KEY:'fake',MAIL_FROM:'test@example.invalid',...overrides},durableObjects:{CORE:{className:'Comeback',useSQLite:true}},serviceBindings:{ASSETS:()=>new Response('local test asset')},outboundService:outbound,unsafeInspectDurableObjects:true}
+ const options={name:'audit',rootPath:dir,modules:true,scriptPath:'worker.mjs',compatibilityDate:'2026-12-01',compatibilityFlags:['nodejs_compat'],bindings:{...env,PUBLIC_ORIGIN:publicOrigin,MODE:mode,SALES:mode==='private'?'off':'on',PAYMENT_RECONCILIATION:'on',PRIVATE_DIGEST:digest(fakeOwner),TESTER_DIGEST:digest(fakeTester),WHOP_CHECKOUT_API_KEY:'fake',WHOP_PRODUCTS_API_KEY:'fake',WHOP_WEBHOOK_SECRET:secret,BREVO_API_KEY:'fake',MAIL_FROM:'test@example.invalid',...overrides},durableObjects:{CORE:{className:'Comeback',useSQLite:true}},serviceBindings:{ASSETS:req=>new Response('local test asset',{headers:{'Content-Type':new URL(req.url).pathname==='/'?'text/html; charset=UTF-8':'text/plain'}})},outboundService:outbound,unsafeInspectDurableObjects:true}
  return {m:new Miniflare(convertV4MiniflareOptions(options)),network}
 }
 const cookie=r=>r.headers.get('set-cookie')?.split(';')[0]
@@ -789,5 +789,44 @@ test('Acheter : arrêt si le tarif, la disponibilité, la destination ou le mont
   const full=await shopFlow(m,network,order,version)
   assert.equal((await full()).headers.get('location'),'/#achat-indisponible')
   assert(!network.calls.some(c=>c[2].includes('checkout_configurations')))
+ }finally{await m.dispose()}
+})
+
+test('Les formulaires de vente et de verrouillage conservent leur origine sans ouvrir les accès externes',async()=>{
+ const {m,network}=make('private',origin,shopConfig)
+ try{
+  const path='/owner?ventes=1&lang=fr'
+  const form=await call(m,path)
+  assert.equal(form.status,401)
+  assert.equal(form.headers.get('referrer-policy'),'same-origin')
+  assert.match(await form.text(),/name="next" value="sales"/)
+  const headers={'Content-Type':'application/x-www-form-urlencoded','Sec-Fetch-Mode':'navigate'}
+  const submit=(key,source=origin)=>call(m,'/unlock',{method:'POST',headers:{...headers,Origin:source},body:new URLSearchParams({next:'sales',key,lang:'fr'}).toString()})
+  for(const source of ['null','https://foreign.invalid']){
+   const rejected=await submit(fakeOwner,source)
+   assert.equal(rejected.status,403)
+   assert(!rejected.headers.has('set-cookie'))
+   const message=await rejected.text()
+   assert.match(message,/Rouvrir COMEBACK/)
+   assert(!message.includes(fakeOwner))
+  }
+  const retry=await submit('invalid')
+  assert.equal(retry.status,401)
+  assert.equal(retry.headers.get('referrer-policy'),'same-origin')
+  assert.match(await retry.text(),/Code incorrect/)
+  const success=await submit(fakeOwner)
+  assert.equal(success.status,303)
+  assert.equal(success.headers.get('location'),'/#ventes')
+  assert.equal(success.headers.get('referrer-policy'),'no-referrer')
+  const cookies=cookie(success)
+  assert.equal((await call(m,'/',{cookies})).headers.get('referrer-policy'),'same-origin')
+  const check=async()=>call(m,'/api/admin',{cookies})
+  assert.equal((await check()).headers.get('referrer-policy'),'no-referrer')
+  const lock=source=>call(m,'/lock',{method:'POST',headers:{...headers,Origin:source},cookies,body:''})
+  assert.equal((await lock('null')).status,403)
+  assert.equal((await check()).status,200)
+  assert.equal((await lock(origin)).status,303)
+  assert.equal((await check()).status,401)
+  assert.equal(network.calls.length,0)
  }finally{await m.dispose()}
 })
