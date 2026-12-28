@@ -110,7 +110,7 @@ export function PaymentOptions(){
   }catch(e){err(e.message)}finally{wait(false)}
  }}><label className="check"><input type="checkbox" required/><span>{tr("J’accepte les")} <button type="button" className="link" onClick={()=>open('legal','CGV')}>{tr("CGV")}</button> {tr("et demande expressément l’accès dès la confirmation sur Whop, avant la fin du délai de rétractation.")}</span></label>
  {error&&<p role="alert" className="warn">{error}</p>}
- <Button disabled={pending}>{pending?tr('Vérification en cours…'):tr('Vérifier le total sur Whop')}</Button></form>:<p>{tr("Les inscriptions sont fermées.")}</p>}
+ <Button disabled={pending}>{pending?tr('Vérification en cours…'):tr('Continuer vers le paiement Whop')}</Button></form>:<p>{tr("Les inscriptions sont fermées.")}</p>}
  {restoreButton}
  </>
 }

@@ -1,3 +1,4 @@
+import {SubscriptionLink} from './subscription'
 import {tr,missionTitle,instruction,language} from './locale.js'
 import {Language} from './language'
 import {Business,BusinessSession} from './studio'
@@ -52,6 +53,7 @@ function Today(){
  <button onClick={()=>open('custom',d)}><Plus size={18}/>{tr("Ajouter une mission")}</button>
  <button onClick={()=>open('session',{task:{title:tr('Concentration'),body:tr('Choisis une durée et travaille sur une seule tâche.'),id:'focus',minutes:25},date:d})}><Timer size={18}/>{tr("Minuteur libre")}</button>
  <button onClick={()=>nav('Planning',d)}><CalendarDays size={18}/>{tr("Revoir mes missions")}</button></div></details>
+ {app.local&&<SubscriptionLink compact/>}
  {completeDay&&<blockquote>« {p.why||tr(quote(d))} »</blockquote>}
  </main>
 }

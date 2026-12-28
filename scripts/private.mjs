@@ -47,6 +47,9 @@ const publicCheck=async()=>{
   if(path==='/app.js'){
    const app=await r.text()
    if(![contact.support,orders,'#resiliation','#retractation','#remboursement','#support'].every(v=>app.includes(v)))throw Error('Mise à jour des accès au support en attente')
+   if(!['#abonnement','planEntry','planSheet','planClosed'].every(v=>app.includes(v))||/abonnement facultatif|optional subscription/i.test(app))throw Error('Mise à jour de l’abonnement en attente')
+   if(app!==fs.readFileSync('dist/app.js','utf8'))throw Error('La version publiée ne correspond pas encore à la version testée')
+   console.log('Application publique identique au fichier testé, abonnement et support disponibles.')
   }else await r.body?.cancel()
  }
  for(const path of ['/owner','/api/admin','/api/checkout','/api/export']){

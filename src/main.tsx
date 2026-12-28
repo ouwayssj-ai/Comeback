@@ -1,3 +1,4 @@
+import {Subscription} from './subscription'
 import {supportPage} from './contact.js'
 import {tr,applyLanguage,initialLanguage,languageKey,supported,missionTitle} from './locale.js'
 import {GuestDaily,CalendarReminder,GuestInfo,localStore} from './guest'
@@ -42,33 +43,60 @@ function App(){
  const showPreview=(enabled=true)=>{preview(enabled);push([]);window.scrollTo({top:0,behavior:'instant'})}
  const busy=useRef(false),timer=useRef<any>(null)
  const firstLoad=useRef(true)
- const openHelp=()=>{
+ const openHelp=(v=app)=>{
+  if(location.hash==='#retour'&&v.whopTrial&&!v.local&&!v.profile){
+   push(stack=>stack.length?stack:[['login',null]])
+   return
+  }
+  if(location.hash==='#abonnement'){
+   history.replaceState(null,'',location.pathname+location.search)
+   // Signed-in customers without access are already on the checkout screen.
+   if(!v.local&&v.profile&&!v.profile.access)return
+   push(stack=>stack.length?stack:[['subscription',null]])
+   return
+  }
   const name=supportPage(location.hash)
   if(!name)return
   history.replaceState(null,'',location.pathname+location.search)
   push(stack=>[...stack,['legal',name]])
  }
+ const discoveryProfile=v=>{
+  try{
+   v.profile=localProfile(loadLocal(localStore()))
+  }catch{
+   v.temporary=true;v.profile=localProfile(loadLocal(localStore(true)))
+  }
+  push([]);showClimb(null)
+ }
+ const startDiscovery=()=>{
+  if(!app.sales||app.private||!app.whopTrial||app.profile)return
+  const demo={...app,local:true,sales:false,whopTrial:false,offer:app}
+  discoveryProfile(demo)
+  set(demo)
+  if(!demo.profile)requestAnimationFrame(()=>document.getElementById('parcours')?.focus())
+ }
+ const leaveDiscovery=name=>{
+  if(!app.local||!app.offer?.sales)return
+  set(app.offer);push([[name,null]]);page('Aujourd’hui')
+  window.scrollTo({top:0,behavior:'instant'})
+ }
  const refresh=async()=>{
   const v=await api('me')
   if(v.local){
-   try{
-    v.profile=localProfile(loadLocal(localStore()))
-   }catch{
-    v.temporary=true;v.profile=localProfile(loadLocal(localStore(true)))
-   }
-   push([]);showClimb(null)
+   discoveryProfile(v)
    if(resetKey||verifyKey)notify(tr('La gestion des comptes est indisponible en mode découverte. Réessaie depuis ton e-mail quand le service sera ouvert.'))
   }
   if(v.profile)v.profile.localStart=Date.now()
   if(!v.local&&supported(v.profile?.lang))setLang(applyLanguage(v.profile.lang))
   if(v.whopTrial&&v.profile?.access&&location.hash==='#retour')history.replaceState(null,'','/')
   set(v);down(false)
-  if(firstLoad.current){firstLoad.current=false;openHelp()}
+  if(firstLoad.current){firstLoad.current=false;openHelp(v)}
  }
  useEffect(()=>{
   if(!app)return
-  window.addEventListener('hashchange',openHelp)
-  return ()=>window.removeEventListener('hashchange',openHelp)
+  const changed=()=>openHelp()
+  window.addEventListener('hashchange',changed)
+  return ()=>window.removeEventListener('hashchange',changed)
  },[app])
  const startLocal=track=>{
   setMode(track);push([]);page('Aujourd’hui')
@@ -146,10 +174,10 @@ function App(){
  const [modal]=historyStack.at(-1)||[]
  if(offline)return <div className="fullpage"><div className="box stack"><Logo/><p>{tr("Impossible de joindre COMEBACK. Vérifie ta connexion puis réessaie.")}</p><button className="btn" onClick={()=>location.reload()}>{tr("Réessayer")}</button></div></div>
  if(!app)return <div className="fullpage"><Logo/></div>
- const contents=(data:any)=>({capacityPreview:app.admin?<QueuePanel simulate/>:null,waiting:app.capacity.full?<QueuePanel/>:null,mountain:s?<ReliefCard s={s} d={d} dialog/>:null,offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,verify:<Auth type="verify" resetKey={verifyKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:app.local?<GuestInfo name={data}/>:<Legal name={data==='Conditions d’utilisation'?'CGU':data}/>,reminders:app.local?<CalendarReminder/>:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>})
- return <Context.Provider value={{lang,changeLanguage,s,d,app,save,startLocal,backToTracks,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify,showClimb,showPreview,visitor}}>
+ const contents=(data:any)=>({subscription:<Subscription/>,capacityPreview:app.admin?<QueuePanel simulate/>:null,waiting:app.capacity.full?<QueuePanel/>:null,mountain:s?<ReliefCard s={s} d={d} dialog/>:null,offer:<Offer page={data}/>,message:<Message deal={data}/>,login:<Auth type="login"/>,signup:<Auth type="signup"/>,reset:<Auth type="reset" resetKey={resetKey}/>,verify:<Auth type="verify" resetKey={verifyKey}/>,backup:<Backup value={data}/>,preview:<Preview/>,wizard:<Wizard edit/>,install:<Install/>,session:<Session data={data}/>,journal:<Journal date={data}/>,custom:<Custom data={data}/>,letter:<Letter/>,deal:<Deal item={data}/>,admin:<Admin/>,legal:app.local?<GuestInfo name={data}/>:<Legal name={data==='Conditions d’utilisation'?'CGU':data}/>,reminders:app.local?<CalendarReminder/>:<Reminders/>,logout:<Account type="logout"/>,delete:<Account type="delete"/>,renew:<Account type="renew"/>})
+ return <Context.Provider value={{lang,changeLanguage,s,d,app,save,startLocal,startDiscovery,leaveDiscovery,backToTracks,refresh,entry,open,close,replace,mode,setMode,tab,nav,selected,notify,showClimb,showPreview,visitor}}>
  {!a||visitor&&app.admin?<Landing/>:!a.access?(app.local?<GuestDaily/>:<Pay/>):!s?<Wizard/>:<Dash/>}
- {historyStack.map(([modal,data],i)=><Dialog key={i+modal} title={data&&typeof data==='string'&&modal==='legal'?data:'COMEBACK'} wide={['admin','legal','wizard','mountain'].includes(modal)} sticky={modal==='backup'} guardOutside={['session','wizard','custom','offer','deal','journal','message','letter'].includes(modal)}>{contents(data)[modal]}{i===historyStack.length-1&&toast&&<div role="status" className="toast insideToast">{toast}</div>}</Dialog>)}
+ {historyStack.map(([modal,data],i)=><Dialog key={i+modal} title={modal==='subscription'?'Abonnement COMEBACK':data&&typeof data==='string'&&modal==='legal'?data:'COMEBACK'} wide={['admin','legal','wizard','mountain'].includes(modal)} sticky={modal==='backup'} guardOutside={['session','wizard','custom','offer','deal','journal','message','letter'].includes(modal)}>{contents(data)[modal]}{i===historyStack.length-1&&toast&&<div role="status" className="toast insideToast">{toast}</div>}</Dialog>)}
  {climb&&<Celebration data={climb} exit={()=>showClimb(null)}/>}
  {!modal&&!climb&&toast&&<div role="status" className="toast">{toast}</div>}
  </Context.Provider>

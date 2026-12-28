@@ -47,6 +47,14 @@ const make=(mode='private',publicOrigin='',overrides={})=>{
    if(['/api/v1/memberships','/api/v1/members','/api/v1/payments'].includes(u.pathname)){
     assert.equal(req.method,'GET');assert.equal(u.searchParams.get('account_id'),env.WHOP_ACCOUNT)
     if(u.pathname.endsWith('/members'))return respond({data:network.customers||[]})
+    if(u.searchParams.has('product_id')){
+     assert.equal(u.searchParams.get('product_id'),env.WHOP_PRODUCT)
+     assert.equal(u.searchParams.get('include_total_count'),'true')
+     const payments=u.pathname.endsWith('/payments')
+     if(payments)assert.equal(u.searchParams.get('status'),'paid')
+     const data=(payments?network.gross:network.subscriptions)||[]
+     return respond({data,page_info:{total_count:data.length,has_next_page:!!network.incomplete}})
+    }
     assert.equal(u.searchParams.get('variant_id'),env.WHOP_VARIANT)
     if(u.pathname.endsWith('/payments')){assert.equal(u.searchParams.get('membership_id'),network.member.id);return respond({data:network.payment?[network.payment]:[]})}
     return respond({data:network.member?[network.member]:[]})
@@ -513,5 +521,35 @@ test('Un échec de courriel conserve la rétractation et son accusé sans décla
   assert.equal(data.requests.length,1)
   assert.equal(data.requests[0].kind,'Rétractation')
   assert(!network.calls.some(([method,host])=>host==='api.whop.com'&&method==='POST'))
+ }finally{await m.dispose()}
+})
+
+test('Le budget tient compte des renouvellements, essais et liens en attente avant tout nouveau paiement',async()=>{
+ const {m,network}=make('production','',automatic)
+ try{
+  const cookies=await setupSync(m,network,'pilot-a@example.invalid')
+  const other=await setupSync(m,network,'pilot-b@example.invalid')
+  const buy=token=>post(m,'/api/checkout',{agree:true},token)
+  const checkouts=()=>network.calls.filter(([method,host])=>host==='api.whop.com'&&method==='POST').length
+  network.gross=Array.from({length:24},(_,i)=>({...mockPayment(),id:'pay_'+i}))
+  network.subscriptions=[mockMember()]
+  assert.equal((await buy(cookies)).status,409)
+  assert.equal(checkouts(),0)
+  network.subscriptions[0].cancel_at_period_end=true
+  network.incomplete=true
+  assert.equal((await buy(cookies)).status,503)
+  assert.equal(checkouts(),0)
+  network.incomplete=false
+  assert.equal((await buy(cookies)).status,200)
+  assert.equal((await buy(other)).status,409)
+  assert.equal(checkouts(),1)
+  network.gross.push({...mockPayment(),id:'pay_24'})
+  assert.equal((await buy(other)).status,409)
+  assert.equal(checkouts(),1)
+  const admin=cookie(await unlock(m,fakeOwner))
+  const result=await json(await call(m,'/api/admin-stock',{cookies:admin}))
+  assert.deepEqual(result.budget,{ceiling:10000,collected:9975,next:0,reserved:399,canIssue:false})
+  assert(!JSON.stringify(result).includes('pay_'))
+  assert.notEqual((await call(m,'/api/admin-stock',{cookies:other})).status,200)
  }finally{await m.dispose()}
 })

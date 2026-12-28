@@ -80,6 +80,19 @@ async function exercise(supportEmail){
    }
    const text=one('.landing').innerText
    if(!text.includes(lang==='en'?'€3.99':'3,99 €'))throw Error('Prix absent')
+   if(/abonnement facultatif|optional subscription/i.test(text))throw Error('Ancien tarif encore affiché')
+   if(!one('#tarif .planClosed button:disabled'))throw Error('Paiement actif pendant la découverte')
+   const checkPlan=async()=>{
+    const sheet=await wait('dialog .planSheet')
+    if(!sheet.querySelector('.planClosed button:disabled')||sheet.querySelector('a[href*="/checkout/"]'))throw Error('Paiement sans compte')
+    if(!sheet.innerText.includes(lang==='en'?'€3.99':'3,99 €')||!sheet.innerText.includes(lang==='en'?'30 days':'30 jours'))throw Error('Offre incomplète')
+    fit()
+    one('dialog .iconbtn').click()
+    await pause(80)
+   }
+   one('.offerHero .planEntry').click()
+   await checkPlan()
+   if(track===0){location.hash='abonnement';await checkPlan()}
    if(!one('.offerHero .btn').textContent.includes(lang==='en'?'Choose my path':'Choisir mon parcours'))throw Error('Langue incorrecte')
    if(/Connexion|Sign in/.test(text))throw Error('Connexion privée affichée')
    fit()
@@ -91,6 +104,8 @@ async function exercise(supportEmail){
    if(!form.checkValidity())throw Error('Formulaire invalide')
    form.requestSubmit()
    const action=await wait('.nextAction .btn')
+   one('.todayPage .planEntry').click()
+   await checkPlan()
    if(lang==='en'&&/Écoute|Reprise|séance|Bonjour|mission du jour|projet/.test(one('.dash').innerText))throw Error('Traduction incomplète')
    fit()
    if(!!one('.upNext')!==(track===2))throw Error('Nombre de missions')
@@ -132,6 +147,7 @@ async function exercise(supportEmail){
    if(document.querySelectorAll('.task .tick[aria-pressed="true"]').length!==(track===2?2:1))throw Error('Sauvegarde perdue')
    one('.avatar').click()
    const details=await wait('.userProfile details')
+   if(!one('.userProfile .planEntry'))throw Error('Abonnement absent du profil')
    details.open=true
    if(!details.textContent.includes(lang==='fr'?'Exporter ma progression':'Export my progress'))throw Error('Profil incomplet')
    one('.danger').click()
@@ -175,7 +191,7 @@ child.on('exit',code=>finish('Chrome a quitté avec le code '+code))
 try{
  const message=await completed
  if(message!=='OK')throw Error('Test navigateur : '+message)
- console.log('Chrome : trois parcours FR + EN, tarif, langue, installation, support, résiliation, rétractation, chrono, brouillon, enchaînement, ascension, planning, persistance et suppression OK')
+ console.log('Chrome : trois parcours FR + EN, abonnement, lien direct, paiement fermé en découverte, langue, installation, support, résiliation, rétractation, chrono, brouillon, enchaînement, ascension, planning, persistance et suppression OK')
 }finally{
  clearTimeout(timeout)
  if(child.exitCode===null){child.kill();await once(child,'close').catch(()=>{})}

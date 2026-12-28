@@ -6,7 +6,7 @@ import {GuestSettings} from './guest'
 import {PaymentOptions} from './availability'
 import React,{useEffect,useState} from 'react'
 import {Bell,CalendarDays,Settings2,Download,ArrowRight,ChevronRight,LogOut,KeyRound,FileText,ShieldCheck,Check,Plus,LockKeyhole,Mail,LifeBuoy,Wallet} from 'lucide-react'
-import {api,ui,Button,Field,Label,saveFile,Logo,Footer,Choices} from './ui'
+import {api,ui,Button,Field,Label,saveFile,Logo,Footer,Choices,money} from './ui'
 import {modes} from './plan'
 export function Settings(){
  const {app,s,open,notify,showPreview}=ui(),a=app.profile
@@ -138,11 +138,12 @@ export function Reminders(){
 }
 const fields={company:'Nom légal ou raison sociale',form:'Forme juridique et capital si applicable',address:'Adresse du siège ou de domiciliation',register:'SIREN, immatriculation et ville du registre',vat:'N° TVA ou régime applicable',director:'Directeur de publication',phone:'Téléphone professionnel',support:'E-mail de support et de remboursement',mediator:'Médiateur de la consommation, adresse et site',host:'Hébergeur, raison sociale, adresse et téléphone',transfers:'Pays de traitement et garanties de transfert des données',data:'Durées de conservation, responsable et contact RGPD',guarantee:'Garantie légale des services numériques, encadré réglementaire et conditions applicables'}
 export function Admin(){
- const [stock,report]=useState(''),[reading,checking]=useState(false)
+ const [stock,report]=useState(''),[reading,checking]=useState(false),[budget,setBudget]=useState<any>()
  const verify=async()=>{
-  checking(true)
+  checking(true);setBudget(null);report('')
   try {
    const v=await api('admin-stock')
+   setBudget(v.budget)
    report((v.trial===3?tr('Essai de 3 jours · 3,99 € TTC / 30 j · '):'')+tr('Stock Whop disponible · ')+v.available+' / '+v.limit+(v.hidden?tr(' · Offre masquée'):''))
   } catch(e){report(e.message)} finally{checking(false)}
  }
@@ -154,8 +155,15 @@ export function Admin(){
  return <div className="stack"><Label>{tr("Accès propriétaire")}</Label><h2>{tr("Administration")}</h2>
  <p>{app.private?tr('Le test privé'):tr('L’environnement public')} {tr("contient")} {a.users} {tr("compte(s) et")} {a.devices.length} {tr("appareil(s) inscrit(s).")} {app.private?tr('Les ventes et les e-mails sortants sont désactivés.'):app.sales?tr('Les ventes sont activées.'):tr('Les ventes sont fermées.')}</p>
  {a.billingWarning&&<p className="warn" role="alert">{tr("Une incohérence d’abonnement demande une vérification sur Whop. Ne relance aucun paiement.")}</p>}
- <button className="link" disabled={reading} onClick={verify}>{reading?tr('Lecture de Whop…'):tr('Vérifier le stock Whop')}</button>
+ <button className="link" disabled={reading} onClick={verify}>{reading?tr('Lecture de Whop…'):tr('Vérifier les places et les paiements Whop')}</button>
  {stock&&<p role="status">{stock}</p>}
+ {budget&&<div className="box group">
+  <b>{tr('Encaissements bruts')} · {money(budget.collected/100)} / {money(budget.ceiling/100)}</b>
+  <small>{tr('Prochaines échéances estimées')} · {money(budget.next/100)}</small>
+  <small>{tr('Liens ou réservations en attente')} · {money(budget.reserved/100)}</small>
+  {!budget.canIssue&&<b>{tr('Plafond atteint ou réservé. L’application bloque les nouvelles commandes.')}</b>}
+  <p className="warn">{tr('Whop continue de gérer les renouvellements et les ventes directes. Cette vérification ne les arrête pas.')}</p>
+ </div>}
  <div className="hint">{tr("Ces informations apparaîtront sur les pages légales. Ne renseigne aucun mot de passe ni aucune clé. Vérifie les textes avant leur utilisation commerciale.")}</div>
  <details open><summary>{tr("Entreprise et support")} <Plus/></summary><form onSubmit={save} className="stack">{Object.entries(fields).map(([k,l])=><label key={k}>{tr(l)}{['guarantee','transfers','data','mediator','host'].includes(k)?<textarea rows={3} value={info[k]||''} maxLength={2000} onChange={e=>edit({...info,[k]:e.target.value})}/>:<input type={k==='support'?'email':'text'} value={info[k]||''} maxLength={300} onChange={e=>edit({...info,[k]:e.target.value})}/>}</label>)}<Button disabled={busy}>{tr("Enregistrer les informations")}</Button></form></details>
  <details><summary>{tr("État des services")} <Plus/></summary>{[[tr('Informations légales'),a.legal],[tr('Clé Whop paiement'),a.checkout],[tr('Clé Whop produits'),a.products],[a.sync?tr('Vérification directe des abonnements Whop'):tr('Signature des événements Whop'),a.sync||a.hook],[tr('Vérification des reçus activée'),a.paymentReconciliation],[tr('Expéditeur e-mail'),a.mail]].map(([k,b])=><div className="row status" key={k}><span>{tr(k)}</span><b>{b?tr('Renseigné'):tr('À configurer')}</b></div>)}
